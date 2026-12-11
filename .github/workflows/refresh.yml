@@ -3,7 +3,7 @@ name: Refresh prices
 on:
   schedule:
     # every 10 minutes, Monday to Friday, 13:00 to 21:59 UTC (covers 9:30 AM to 4:30 PM New York in summer and winter)
-    - cron: '*/10 13-21 * * 1-5'
+    - cron: '4-59/10 13-21 * * 1-5'
   workflow_dispatch:
     inputs:
       force:
