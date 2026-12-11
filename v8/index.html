@@ -1,0 +1,1516 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>v8 歷史買賣例子</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap">
+<style>
+/* Four tabs. 新手指南 is a long read; 歷史例子 lets you open every start date of every holding period (summary of all starts,
+   drawdown spread, the starts inside a result band, then one start in full: drawdowns, value chart, ledger);
+   其他方法 and 數據檢查 are reports. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #17202b; --muted: #5d6877; --line: #dde2e8; --grid: #e8ecf0;
+  --accent: #1f5f8b; --accent-soft: #e3eef6; --buy: #1f5f8b; --buy-soft: #e3eef6; --sell: #a8541b; --sell-soft: #f7e9df;
+  --tq: #7a8390; --good: #2f7a4f; --good-soft: #e3f1e8; --bad: #b0461b; --bad-soft: #f8e6dd;
+  --f-body: "IBM Plex Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-display: "Noto Serif TC", "Songti TC", serif;
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161c; --panel: #1a2029; --fg: #e6e9ee; --muted: #9aa4b2; --line: #2c3440; --grid: #262d38;
+  --accent: #7fb6dd; --accent-soft: #1e3242; --buy: #7fb6dd; --buy-soft: #1e3242; --sell: #e39a64; --sell-soft: #3a2a1f;
+  --tq: #7b8594; --good: #6cc394; --good-soft: #1d3327; --bad: #ec9a6c; --bad-soft: #3b261c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161c; --panel: #1a2029; --fg: #e6e9ee; --muted: #9aa4b2; --line: #2c3440; --grid: #262d38;
+  --accent: #7fb6dd; --accent-soft: #1e3242; --buy: #7fb6dd; --buy-soft: #1e3242; --sell: #e39a64; --sell-soft: #3a2a1f;
+  --tq: #7b8594; --good: #6cc394; --good-soft: #1d3327; --bad: #ec9a6c; --bad-soft: #3b261c; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; }
+h1 { font-family: var(--f-display); font-size: clamp(24px, 4vw, 32px); margin: 0; text-wrap: balance; line-height: 1.25; }
+h2 { font-family: var(--f-display); font-size: 19px; margin: 0; text-wrap: balance; line-height: 1.35; }
+h3 { font-size: 15.5px; margin: 0; }
+p { margin: 0; }
+.lede { color: var(--muted); margin: 6px 0 0; max-width: 72ch; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 600px; padding: 10px 0; margin-top: 10px; background: var(--bg); }
+.tabs a { text-decoration: none; text-align: center; white-space: nowrap; color: var(--fg); border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 7px 4px; font-size: 14.5px; }
+.tabs a[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tab { display: grid; gap: 20px; min-width: 0; }
+.tab[hidden] { display: none; }
+/* guide */
+.gsec { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; min-width: 0; scroll-margin-top: 64px; }
+.gsec .big { font-size: 16.5px; }
+.muted { color: var(--muted); font-size: 13.5px; }
+.cards3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .cards3 { grid-template-columns: minmax(0, 1fr); } }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; align-content: start; }
+.card .step { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+.rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .rules { grid-template-columns: minmax(0, 1fr); } }
+.rule { border: 1px solid var(--line); border-left: 4px solid var(--buy); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; min-width: 0; }
+.rule.sell { border-left-color: var(--sell); }
+.rule header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rule header h3 { flex: 1 1 auto; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+.tag.b { background: var(--buy-soft); color: var(--buy); } .tag.s { background: var(--sell-soft); color: var(--sell); }
+.eff { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; }
+.rule.buy .eff { color: var(--buy); } .rule.sell .eff { color: var(--sell); }
+.rule dl { margin: 0; display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 4px 10px; font-size: 14.5px; }
+.rule dt { color: var(--muted); font-size: 13px; padding-top: 1px; }
+.rule dd { margin: 0; }
+ol.math { margin: 0; padding-left: 1.6em; display: grid; gap: 6px; }
+ol.math.sm { gap: 2px; margin: 6px 0; }
+ol.math li::marker { color: var(--muted); }
+ol.math li { overflow-x: auto; overflow-y: hidden; }
+math { font-size: 1.05em; }
+.callout { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; min-width: 0; overflow-x: auto; }
+.examples4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .examples4 { grid-template-columns: minmax(0, 1fr); } }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+ol.audit { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; }
+.tablebox.fit { max-height: none; max-width: 640px; }
+table.grid td.hi { font-weight: 700; color: var(--accent); }
+.tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.tl li { display: grid; grid-template-columns: 6.6em 7.2em minmax(0, 1fr); gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: baseline; font-size: 14.5px; }
+.tl .d { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13.5px; }
+.tl .chg { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tl .chg.up { color: var(--buy); } .tl .chg.dn { color: var(--sell); }
+@media (max-width: 560px) { .tl li { grid-template-columns: 6.2em minmax(0, 1fr); } .tl .why { grid-column: 1 / -1; } }
+dl.faq { margin: 0; display: grid; gap: 4px; }
+dl.faq dt { font-weight: 600; margin-top: 8px; }
+dl.faq dd { margin: 0; }
+/* shared pieces (backtest tab and methods tab) */
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-variant-numeric: tabular-nums; text-align: left; }
+.chip small { display: block; font-size: 11.5px; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.chip[aria-pressed="true"] small { color: var(--bg); opacity: .85; }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+.chip.sm { font-size: 13px; padding: 4px 10px; }
+.chip:focus-visible, .btn:focus-visible, select:focus-visible, input:focus-visible, .chartbox:focus-visible, .acth:focus-visible, .seg button:focus-visible, .go:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; display: grid; gap: 12px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.stat { background: var(--panel); padding: 12px 14px; display: grid; gap: 2px; min-width: 0; align-content: start; }
+.stat .k { font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+.stat .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat .s { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat .v { font-size: 18px; } }
+.good { color: var(--good); } .bad { color: var(--bad); }
+.recon { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0; font-variant-numeric: tabular-nums; max-width: 560px; }
+.recon > div { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.recon > div:nth-child(even) { text-align: right; font-weight: 600; }
+.recon .sum { border-bottom: none; border-top: 2px solid var(--fg); font-weight: 600; }
+.recon .sub { font-size: 12.5px; color: var(--muted); display: block; font-weight: 400; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.bars { display: grid; gap: 8px; }
+.bars .b { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bars .track { height: 12px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.bars .fill { height: 100%; border-radius: 3px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); align-items: center; }
+.legend i { display: inline-block; width: 18px; height: 2px; vertical-align: middle; margin-right: 6px; border-radius: 1px; }
+.legend i.box { height: 10px; width: 14px; border-radius: 2px; }
+svg text { fill: var(--muted); font-size: 11px; font-family: var(--f-body); font-variant-numeric: tabular-nums; }
+svg text.lbl { fill: var(--fg); font-size: 11.5px; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tablebox { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; max-height: 70vh; }
+.tablebox.free { max-height: none; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 500; font-size: 12.5px; z-index: 1; }
+td.l, th.l { text-align: left; }
+td small, th small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+tr.grp td { background: var(--bg); font-weight: 600; text-align: left; color: var(--muted); font-size: 12.5px; letter-spacing: .04em; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.pill.b { background: var(--buy-soft); color: var(--buy); } .pill.s { background: var(--sell-soft); color: var(--sell); } .pill.n { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.pnl { display: inline-block; padding: 1px 7px; border-radius: 6px; font-weight: 600; }
+.pnl.g { background: var(--good-soft); color: var(--good); } .pnl.r { background: var(--bad-soft); color: var(--bad); }
+.how { font-size: 12.5px; color: var(--muted); }
+.note { font-size: 13px; color: var(--muted); max-width: 92ch; margin: 0; }
+.status { font-size: 14px; color: var(--muted); margin: 0; }
+.status:empty { display: none; }
+.mlist { display: grid; gap: 8px; }
+.mgrp { font-size: 12.5px; color: var(--muted); letter-spacing: .04em; font-weight: 600; margin-top: 8px; }
+.mcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.mcard.base { background: var(--accent-soft); border-color: transparent; }
+.mhead { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.mname { font-weight: 600; }
+.verdict { font-size: 13px; font-weight: 600; }
+.mnums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .mnums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mnums span { display: grid; } .mnums small { font-size: 11.5px; color: var(--muted); line-height: 1.35; } .mnums b { font-size: 15px; }
+.mnote { font-size: 12px; color: var(--muted); }
+#dtab td small { display: block; font-size: 11.5px; color: var(--muted); }
+.chartbox { position: relative; min-width: 0; touch-action: pan-y; }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); white-space: nowrap; z-index: 3; font-variant-numeric: tabular-nums; }
+.tip[hidden] { display: none; }
+.tip .t { color: var(--muted); font-size: 11.5px; }
+.tip .r { display: flex; align-items: center; gap: 6px; }
+.tip .r b { font-weight: 600; }
+.tip .r i { display: inline-block; width: 12px; height: 2px; border-radius: 1px; }
+.tip .r span { color: var(--muted); }
+.btn { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 8px; padding: 5px 11px; cursor: pointer; }
+.btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+select { font: inherit; font-size: 13.5px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 8px; padding: 4px 8px; }
+.dnote { font-size: 13.5px; }
+.dhead { display: grid; gap: 4px; }
+.hl { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; }
+@media (max-width: 760px) {
+  .tablebox.cards { border: 0; border-top: 1px solid var(--line); border-radius: 0; max-height: none; overflow: visible; }
+  #rgtab { min-width: 0; } #rgtab thead { display: none; }
+  #rgtab tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "k k" "v8 tq" "q avg" "yrs yrs"; gap: 2px 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  #rgtab td { display: block; border: 0; padding: 0; text-align: left; white-space: normal; }
+  #rgtab td[data-l]::before { content: attr(data-l) "　"; color: var(--muted); font-size: 12px; }
+  .r-k { grid-area: k; font-weight: 600; } .r-v8 { grid-area: v8; } .r-tq { grid-area: tq; } .r-q { grid-area: q; } .r-yrs { grid-area: yrs; font-size: 13px; } .r-avg { grid-area: avg; font-size: 13px; }
+  .cyt th, .cyt td { padding: 6px 6px; font-size: 13px; }
+}
+/* backtest query: two ways to pick a period, nothing else until one is picked */
+.qpanel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 14px; min-width: 0; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 4px; justify-self: start; max-width: 100%; }
+.seg button { flex: 1 1 auto; font: inherit; font-size: 14.5px; border: 0; background: transparent; color: var(--muted); border-radius: 7px; padding: 7px 14px; cursor: pointer; }
+.seg button[aria-selected="true"], .seg button[aria-checked="true"] { background: var(--panel); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
+.seg button:disabled { opacity: .45; cursor: not-allowed; }
+.qform { display: grid; gap: 12px; min-width: 0; }
+.qform[hidden] { display: none; }
+.fields { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+.field input[type="date"], .field input[type="number"], .field select { font: inherit; font-size: 15px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 42px; max-width: 100%; }
+.field[hidden] { display: none; }
+.pct-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--fg); font-size: 15px; }
+.pct-row input[type="range"] { accent-color: var(--accent); width: min(340px, 62vw); min-height: 32px; }
+.pct-row input[type="number"] { width: 5.2em; }
+.go { font: inherit; font-size: 15px; font-weight: 600; background: var(--accent); color: var(--bg); border: 0; border-radius: 8px; padding: 9px 20px; min-height: 42px; cursor: pointer; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.hint { font-size: 13px; color: var(--muted); margin: 0; max-width: 80ch; }
+.empty { border: 1px dashed var(--line); border-radius: 12px; padding: 28px 18px; text-align: center; color: var(--muted); }
+#btOut { display: grid; gap: 20px; scroll-margin-top: 64px; }
+#btOut[hidden] { display: none; }
+.rankbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 8px 16px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-variant-numeric: tabular-nums; font-size: 14px; }
+.rankbar[hidden] { display: none; }
+.rankbar small { display: block; color: var(--muted); font-size: 12px; }
+.rankbar .nav { display: flex; gap: 6px; }
+@media (max-width: 640px) { .rankbar { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rankbar .nav { grid-column: 1 / -1; } }
+details.more > summary { cursor: pointer; font-weight: 600; font-family: var(--f-display); font-size: 17px; }
+details.more[open] > summary { margin-bottom: 4px; }
+/* every action of the run: one line each, click to open the full working */
+.acts { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.act { border-bottom: 1px solid var(--line); }
+.act[hidden] { display: none; }
+.acth { width: 100%; font: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; padding: 10px 6px; display: grid; grid-template-columns: 8.4em minmax(0, 1fr) auto 1em; grid-template-areas: "dt ty am ch" ". sub sub sub"; gap: 3px 12px; align-items: baseline; border-radius: 6px; }
+.acth:hover { background: var(--bg); }
+.acth .dt { grid-area: dt; font-variant-numeric: tabular-nums; font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+.acth .ty { grid-area: ty; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; min-width: 0; }
+.acth .q { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.acth .am { grid-area: am; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.acth .sub { grid-area: sub; font-size: 13px; color: var(--muted); min-width: 0; }
+.acth .ch { grid-area: ch; color: var(--muted); transition: transform .15s; justify-self: end; }
+.acth[aria-expanded="true"] .ch { transform: rotate(90deg); }
+.act.m .acth .am { color: var(--muted); font-weight: 500; }
+@media (max-width: 560px) {
+  .acth { grid-template-columns: minmax(0, 1fr) auto 1em; grid-template-areas: "dt am ch" "ty ty ty" "sub sub sub"; }
+}
+.actb { padding: 6px 6px 18px; display: grid; gap: 14px; min-width: 0; }
+.actb[hidden] { display: none; }
+.dsec { display: grid; gap: 6px; min-width: 0; }
+.dsec h4 { margin: 0; font-size: 12.5px; color: var(--muted); letter-spacing: .05em; font-weight: 600; }
+.dsec ul { margin: 0; padding-left: 1.2em; display: grid; gap: 3px; }
+.dsec p { max-width: 80ch; }
+.kv { display: grid; grid-template-columns: minmax(7em, max-content) minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .kv { grid-template-columns: minmax(0, 1fr); gap: 0 0; } .kv dd { margin-bottom: 6px; } }
+ul.rs { list-style: none; padding: 0; }
+ul.rs li { padding-left: 1.3em; position: relative; }
+ul.rs li::before { content: "•"; position: absolute; left: .3em; color: var(--muted); }
+ul.rs li.up::before { content: "▲"; color: var(--buy); font-size: 11px; top: 2px; left: 0; }
+ul.rs li.dn::before { content: "▼"; color: var(--sell); font-size: 11px; top: 2px; left: 0; }
+table.ba { max-width: 520px; }
+table.ba td:first-child { color: var(--muted); }
+table.calc { font-size: 13.5px; }
+table.calc td { white-space: normal; text-align: left; vertical-align: top; }
+table.calc td:first-child { color: var(--muted); width: 38%; }
+table.calc td:last-child { font-weight: 600; white-space: nowrap; text-align: right; }
+table.calc tr.nt td { color: var(--muted); font-size: 12.5px; font-weight: 400; text-align: left; white-space: normal; }
+table.calc tr.tot td { border-top: 2px solid var(--fg); }
+@media (max-width: 560px) { table.calc td { padding: 6px 6px; } table.calc td:first-child { width: 34%; } }
+.dsec tr.hi td { background: var(--accent-soft); }
+.dsec table { font-size: 13px; }
+#eptab { min-width: 640px; }
+.qpanel h2 { margin-bottom: -4px; }
+.act .acth .am .bad { color: var(--sell); }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>v8 新手指南及歷史例子</h1>
+    <p class="lede">TQQQ 策略 v8：幾時買、幾時賣、每次買賣幾多 %。「歷史回測」可以自選任何一段日子，或者揀持有 1 至 20 年和排名（由 132,669 次回測排出），列出每一個買賣動作和它的全部資料。全部是歷史回測，不是投資建議。</p>
+    <nav class="tabs" role="tablist" aria-label="分頁">
+      <a href="#guide" role="tab" data-tab="guide" aria-selected="true">新手指南</a>
+      <a href="#bt" role="tab" data-tab="ex" aria-selected="false" id="exLink">歷史回測</a>
+      <a href="#methods" role="tab" data-tab="methods" aria-selected="false">其他方法</a>
+      <a href="#audit" role="tab" data-tab="audit" aria-selected="false">數據檢查</a>
+    </nav>
+  </header>
+
+  <div class="tab" id="tab-guide" role="tabpanel">
+<section class="gsec" id="g-one">
+  <h2>一句講晒</h2>
+  <p class="big">v8 每日只回答一個問題：<b>帳戶總值有幾多 % 應該放在 TQQQ？</b>這個數字叫「目標 %」，由 0% 到 100%。其餘的錢放 IEF（美國中期國債）或 SGOV（短期國庫券，當現金用）。</p>
+  <p>你不用自己計指標。每晚的推送會告訴你目標 %；你只要把 TQQQ 買到或賣到這個 %。下面解釋目標 % 為甚麼會升（買）、為甚麼會跌（賣），以及每次買賣幾多。</p>
+  <div class="cards3">
+    <div class="card"><span class="step">1</span><h3>看推送</h3><p>星期二至六，悉尼時間傍晚 6:44。對應美國前一晚的收市。</p></div>
+    <div class="card"><span class="step">2</span><h3>需要調整就買賣</h3><p>寫「✅ 不用調整」就甚麼都不做。寫「⚠️ 需要調整」，就在下一個美國交易日收市前，買或賣到目標 %。</p></div>
+    <div class="card"><span class="step">3</span><h3>每月加 $400</h3><p>每月第一個交易日入 $400，按目標 % 分配。</p></div>
+  </div>
+  <p class="muted">2010 年後平均每年約 13 次信號買賣，大部分日子推送都是「不用調整」。</p>
+</section>
+
+<section class="gsec" id="g-formula">
+  <h2>目標 % 怎樣計</h2>
+  <p>推送會替你計，這裏只是讓你明白。目標 % 由兩部分<b>取較大者</b>，不是相加：</p>
+  <ol class="math">
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>目標 TQQQ %</mtext><mo>=</mo><mi>max</mi><mo>⁡</mo><mrow><mo fence="true">(</mo><mtext>核心 %</mtext><mo separator="true">,</mo><mtext> 撈底 %</mtext><mo fence="true">)</mo></mrow></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{目標 TQQQ \%} = \max\left(\text{核心 \%},\ \text{撈底 \%}\right)</annotation></semantics></math></span></li>
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>核心 %</mtext><mo>=</mo><mfrac><mrow><mtext>亮燈數</mtext><mo>×</mo><mtext>波幅倍數</mtext></mrow><mn>3</mn></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{核心 \%} = \dfrac{\text{亮燈數} \times \text{波幅倍數}}{3}</annotation></semantics></math></span></li>
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>撈底 %</mtext><mo>=</mo><mfrac><mtext>已成交段數</mtext><mn>7</mn></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{撈底 \%} = \dfrac{\text{已成交段數}}{7}</annotation></semantics></math></span></li>
+  </ol>
+  <p><b>亮燈數</b>：三盞趨勢燈，0 至 3 盞。<b>波幅倍數</b>：市況越平靜越大，只有 0、1/3、2/3、1 四級。<b>撈底</b>：急跌時分 7 段買入，平時是 0。</p>
+  <h3>核心 % 對照表</h3>
+  <div class="tablebox fit"><table class="grid">
+    <thead><tr><th class="l">亮燈數</th><th>倍數 1</th><th>倍數 2/3</th><th>倍數 1/3</th><th>倍數 0</th></tr></thead>
+    <tbody>
+      <tr><td class="l">3 盞</td><td class="hi">100%</td><td>67%</td><td>33%</td><td>0%</td></tr>
+      <tr><td class="l">2 盞</td><td>67%</td><td>44%</td><td>22%</td><td>0%</td></tr>
+      <tr><td class="l">1 盞</td><td>33%</td><td>22%</td><td>11%</td><td>0%</td></tr>
+      <tr><td class="l">0 盞</td><td>0%</td><td>0%</td><td>0%</td><td>0%</td></tr>
+    </tbody></table></div>
+  <p class="muted">兩個例外：<b>過熱</b>時每盞燈最多算一半，所以核心最多 50%；<b>提早回補</b>時核心直接變 100%。兩者同時出現時，以提早回補為準（1990 年後只有 13 日，2010 年後沒有）。兩者都在下面解釋。</p>
+</section>
+
+<section class="gsec" id="g-buy">
+  <h2>幾時買：目標 % 上升的 6 種情況</h2>
+  <p>除了撈底，全部用<b>納指收市價</b>判斷；推送在收市後通知你，你在<b>下一個美國交易日收市前</b>買到新目標。</p>
+  <div class="rules">
+    <article class="rule buy"><header><span class="tag b">買 1</span><h3>趨勢燈亮</h3><span class="eff">每盞 +33%</span></header>
+      <dl><dt>幾時檢查</dt><dd>每星期第一個交易日，用上一個交易日的收市。其他日子燈不會變。</dd>
+      <dt>條件</dt><dd>50 日線高過 120 日線（第 1 盞）、150 日線（第 2 盞）、200 日線（第 3 盞），高過一條亮一盞。</dd>
+      <dt>買幾多</dt><dd>每亮一盞，核心 + 33% × 波幅倍數。倍數是 1 時就是 +33%；倍數 2/3 時 +22%。</dd></dl></article>
+    <article class="rule buy"><header><span class="tag b">買 2</span><h3>波幅回落</h3><span class="eff">每級 +11% × 燈數</span></header>
+      <dl><dt>幾時檢查</dt><dd>每個交易日。</dd>
+      <dt>條件</dt><dd>20 日波幅下降，波幅倍數升一級（0 → 1/3 → 2/3 → 1）。低過綠燈門檻就是 1。</dd>
+      <dt>買幾多</dt><dd>每升一級，核心 + 11% × 亮燈數。3 盞燈亮時每級 +33%。</dd></dl></article>
+    <article class="rule buy"><header><span class="tag b">買 3</span><h3>提早回補</h3><span class="eff">核心 → 100%</span></header>
+      <dl><dt>幾時檢查</dt><dd>每個交易日，只在核心未滿 100% 時。</dd>
+      <dt>條件</dt><dd>納指<b>連續 2 日</b>收市高過 20 日線，而且 20 日波幅低過 30%。</dd>
+      <dt>買幾多</dt><dd>核心直接買到 100%。之後只要收市跌穿 20 日線或波幅升到 30%，就取消（見「賣 3」）。</dd></dl></article>
+    <article class="rule buy"><header><span class="tag b">買 4</span><h3>過熱解除</h3><span class="eff">50% → 正常</span></header>
+      <dl><dt>條件</dt><dd>過熱期間（見「賣 4」），納指收市回落到 200 日線 +15% 以內。</dd>
+      <dt>買幾多</dt><dd>每盞燈不再限一半，核心回到對照表的數字（通常 100%）。</dd></dl></article>
+    <article class="rule buy"><header><span class="tag b">買 5</span><h3>急跌撈底</h3><span class="eff">每段 +14.3%</span></header>
+      <dl><dt>條件</dt><dd>52 週最高收市是最近 3 個月內創出的（「急跌窗口」），而納指跌到高位 −18%、−20%、−22%、−24%、−26%、−28%、−30%。</dd>
+      <dt>買幾多</dt><dd>每到一個價位買帳戶的 1/7（14.3%），7 段全買就是 100%。目標 = 核心和撈底取較大者，所以核心已經高過撈底時那段不用買。</dd>
+      <dt>怎樣落單</dt><dd>這是唯一<b>盤中</b>成交的買入：預先放好條件單或限價單，跌到就自動成交。</dd></dl></article>
+    <article class="rule buy"><header><span class="tag b">買 6</span><h3>每月入金</h3><span class="eff">+$400</span></header>
+      <dl><dt>幾時</dt><dd>每月第一個交易日。</dd>
+      <dt>買幾多</dt><dd>$400 按目標 % 分配：目標 100% 就全買 TQQQ；目標 67% 就 $268 買 TQQQ、$132 放 IEF 或 SGOV。如果 TQQQ 實際 % 已經偏離目標超過約 5 個百分點，就順便調回目標。</dd></dl></article>
+  </div>
+</section>
+
+<section class="gsec" id="g-sell">
+  <h2>幾時賣：目標 % 下降的 6 種情況</h2>
+  <p>全部用<b>納指收市價</b>判斷，在下一個美國交易日收市前賣到新目標。止蝕也是看收市價，不用放盤中止蝕單（回測：改用盤中止蝕單，結果差不多，所以用較簡單的收市判斷）。</p>
+  <div class="rules">
+    <article class="rule sell"><header><span class="tag s">賣 1</span><h3>趨勢燈熄</h3><span class="eff">每盞 −33%</span></header>
+      <dl><dt>幾時檢查</dt><dd>每星期第一個交易日。</dd>
+      <dt>條件</dt><dd>50 日線跌穿 120、150 或 200 日線，跌穿一條熄一盞。</dd>
+      <dt>賣幾多</dt><dd>每熄一盞，核心 − 33% × 波幅倍數。</dd></dl></article>
+    <article class="rule sell"><header><span class="tag s">賣 2</span><h3>波幅上升</h3><span class="eff">每級 −11% × 燈數</span></header>
+      <dl><dt>幾時檢查</dt><dd>每個交易日。</dd>
+      <dt>條件</dt><dd>20 日波幅升穿綠燈門檻，倍數跌到 2/3 或 1/3；升穿紅燈門檻就是 0。</dd>
+      <dt>賣幾多</dt><dd>每跌一級，核心 − 11% × 亮燈數。倍數 0 時核心是 0%。</dd></dl></article>
+    <article class="rule sell"><header><span class="tag s">賣 3</span><h3>提早回補取消</h3><span class="eff">100% → 燈數 × 倍數</span></header>
+      <dl><dt>條件</dt><dd>提早回補期間，納指收市跌穿 20 日線，或 20 日波幅升到 30% 或以上。</dd>
+      <dt>賣幾多</dt><dd>核心回到對照表的數字（可以是 0%）。提早回補大約 7 成會這樣失效，這是正常的：賺錢靠剩下 3 成趕上大升市。</dd></dl></article>
+    <article class="rule sell"><header><span class="tag s">賣 4</span><h3>過熱</h3><span class="eff">最多 50%</span></header>
+      <dl><dt>條件</dt><dd>納指收市高過 200 日線 30% 或以上。</dd>
+      <dt>賣幾多</dt><dd>每盞燈最多算一半，所以核心最多 50%。1990 年後只出現過 5 次（最近一次 2020 年 9 月）。</dd>
+      <dt>例外</dt><dd>過熱期間如果提早回補成立（見「買 3」），核心仍然會去到 100%。1990 年後只有 13 日是這樣（1995 年 9 月、1999 年 1 月和 12 月），2010 年後沒有出現過。</dd></dl></article>
+    <article class="rule sell"><header><span class="tag s">賣 5</span><h3>撈底止蝕</h3><span class="eff">每段 −14.3%</span></header>
+      <dl><dt>條件</dt><dd>某段成交後，納指<b>收市</b>跌穿那段的價位 × 0.85（即再跌 15%）。那段曾經升過 10% 之後，止蝕改為「買入後最高收市 × 0.88」（移動止蝕）。</dd>
+      <dt>賣幾多</dt><dd>賣出那一段（帳戶 1/7），同時<b>取消其餘未成交的撈底單</b>；要等納指回到 52 週高位 5% 以內才會重新啟動。</dd></dl></article>
+    <article class="rule sell"><header><span class="tag s">賣 6</span><h3>撈底完成</h3><span class="eff">撈底 % → 0</span></header>
+      <dl><dt>條件</dt><dd>納指收市回到 52 週高位 5% 以內。</dd>
+      <dt>賣幾多</dt><dd>撈底部分結束，目標只看核心 %。如果那時核心是 100%，就不用賣；如果核心是 0%，就全部賣出。</dd></dl></article>
+  </div>
+</section>
+
+<section class="gsec" id="g-vol">
+  <h2>波幅倍數怎樣計</h2>
+  <p>20 日波幅是最近 20 個交易日每日升跌有多劇烈（年化）：平靜時約 12%–18%，恐慌時 30% 以上。門檻會跟過去一年的平均波幅微調：</p>
+  <ol class="math">
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>綠燈門檻</mtext><mo>=</mo><mn>1.1</mn><mo>×</mo><mtext>過去一年平均波幅</mtext></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{綠燈門檻} = 1.1 \times \text{過去一年平均波幅}</annotation></semantics></math></span>，最低 20%、最高 25%</li>
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>紅燈門檻</mtext><mo>=</mo><mn>1.4</mn><mo>×</mo><mtext>過去一年平均波幅</mtext></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{紅燈門檻} = 1.4 \times \text{過去一年平均波幅}</annotation></semantics></math></span>，最低 28%、最高 32%</li>
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>倍數</mtext><mo>=</mo><mfrac><mrow><mtext>紅燈</mtext><mo>−</mo><mtext>20 日波幅</mtext></mrow><mrow><mtext>紅燈</mtext><mo>−</mo><mtext>綠燈</mtext></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{倍數} = \dfrac{\text{紅燈} - \text{20 日波幅}}{\text{紅燈} - \text{綠燈}}</annotation></semantics></math></span></li>
+    <li>把倍數四捨五入到 0、1/3、2/3 或 1：低過綠燈一定是 1，高過紅燈一定是 0。</li>
+  </ol>
+  <div class="callout"><b>例子（2026 年 10 月 27 日收市）</b>：20 日波幅 19.8%，綠燈 21.2%，紅燈 28.0%。19.8% 低過綠燈，所以倍數是 1。<br>
+  如果波幅升到 24%：<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><mn>28.0</mn><mo>−</mo><mn>24.0</mn></mrow><mrow><mn>28.0</mn><mo>−</mo><mn>21.2</mn></mrow></mfrac></mstyle><mo>=</mo><mstyle displaystyle="true" scriptlevel="0"><mfrac><mn>4.0</mn><mn>6.8</mn></mfrac></mstyle><mo>≈</mo><mn>0.59</mn></mrow><annotation encoding="application/x-tex">\dfrac{28.0 - 24.0}{28.0 - 21.2} = \dfrac{4.0}{6.8} \approx 0.59</annotation></semantics></math></span>，最接近 2/3，所以倍數是 2/3；三盞燈都亮的話，核心由 100% 減到 67%。</div>
+</section>
+
+<section class="gsec" id="g-size">
+  <h2>每次買賣幾多錢、幾多股</h2>
+  <p>不論買或賣，都用同一個方法：</p>
+  <ol class="math">
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>V</mi><mo>=</mo><mtext>TQQQ</mtext><mo>+</mo><mtext>IEF</mtext><mo>+</mo><mtext>SGOV</mtext><mo>+</mo><mtext>現金</mtext></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle V = \text{TQQQ} + \text{IEF} + \text{SGOV} + \text{現金}</annotation></semantics></math></span>（全部用市值，V 是帳戶總值）</li>
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>目標金額</mtext><mo>=</mo><mi>V</mi><mo>×</mo><mtext>目標 %</mtext></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{目標金額} = V \times \text{目標 \%}</annotation></semantics></math></span></li>
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>差額</mtext><mo>=</mo><mtext>目標金額</mtext><mo>−</mo><mtext>現有 TQQQ 市值</mtext></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{差額} = \text{目標金額} - \text{現有 TQQQ 市值}</annotation></semantics></math></span>：正數買，負數賣</li>
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>股數</mtext><mo>=</mo><mi mathvariant="normal">∣</mi><mtext>差額</mtext><mi mathvariant="normal">∣</mi><mo>÷</mo><mtext>TQQQ 價</mtext></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{股數} = |\text{差額}| \div \text{TQQQ 價}</annotation></semantics></math></span>，去掉小數</li>
+  </ol>
+  <div class="examples4">
+    <div class="callout"><b>例子 1：100% → 67%（賣）</b><br>帳戶 $20,000 全部是 TQQQ，假設 TQQQ $70。
+      <ol class="math sm"><li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>20</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>000</mn><mo>×</mo><mn>67</mn><mi mathvariant="normal">%</mi><mo>=</mo><mn>13</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>400</mn></mrow><annotation encoding="application/x-tex">20{,}000 \times 67\% = 13{,}400</annotation></semantics></math></span></li><li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>13</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>400</mn><mo>−</mo><mn>20</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>000</mn><mo>=</mo><mo>−</mo><mn>6</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>600</mn></mrow><annotation encoding="application/x-tex">13{,}400 - 20{,}000 = -6{,}600</annotation></semantics></math></span>（負數，賣）</li><li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>600</mn><mo>÷</mo><mn>70</mn><mo>≈</mo><mn>94.3</mn><mo>⇒</mo><mn>94</mn></mrow><annotation encoding="application/x-tex">6{,}600 \div 70 \approx 94.3 \Rightarrow 94</annotation></semantics></math></span> 股</li></ol>
+      賣得約 $6,580，按閒置資金規則買 IEF 或 SGOV。</div>
+    <div class="callout"><b>例子 2：0% → 33%（買）</b><br>帳戶 $20,000 全部是 SGOV。
+      <ol class="math sm"><li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>20</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>000</mn><mo>×</mo><mn>33</mn><mi mathvariant="normal">%</mi><mo>=</mo><mn>6</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>600</mn></mrow><annotation encoding="application/x-tex">20{,}000 \times 33\% = 6{,}600</annotation></semantics></math></span></li><li>先賣約 $6,600 SGOV</li><li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>600</mn><mo>÷</mo><mn>70</mn><mo>≈</mo><mn>94.3</mn><mo>⇒</mo><mn>94</mn></mrow><annotation encoding="application/x-tex">6{,}600 \div 70 \approx 94.3 \Rightarrow 94</annotation></semantics></math></span> 股 TQQQ</li></ol></div>
+    <div class="callout"><b>例子 3：撈底一段</b><br>帳戶 $20,000，核心 0%：每段約 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>20</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>000</mn><mo>÷</mo><mn>7</mn><mo>≈</mo><mn>2</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>857</mn></mrow><annotation encoding="application/x-tex">20{,}000 \div 7 \approx 2{,}857</annotation></semantics></math></span>。如果核心已經是 33%，頭兩段（14% 和 29%）都低過 33%，不用買；第 3 段（43%）才買到 43%。</div>
+    <div class="callout"><b>例子 4：每月 $400</b><br>目標 100%，TQQQ $70：<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>400</mn><mo>÷</mo><mn>70</mn><mo>≈</mo><mn>5.7</mn><mo>⇒</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">400 \div 70 \approx 5.7 \Rightarrow 5</annotation></semantics></math></span> 股，剩 $50 留到下個月。</div>
+  </div>
+  <p class="muted">小數、手續費和幾十美元的差距不用理，相差幾個百分點以內都算達標。如果 app 支援碎股，可以直接用金額買。</p>
+</section>
+
+<section class="gsec" id="g-ladder">
+  <h2>撈底 7 段：價位、金額和止蝕</h2>
+  <p>每段買帳戶的 1/7（14.3%）。以 2026 年 10 月 27 日收市計：52 週最高收市 31,224（10 月 6 日），急跌窗口到 2027 年 1 月初。實際數字每晚推送會重新計。</p>
+  <div class="tablebox fit"><table class="grid">
+    <thead><tr><th class="l">段</th><th>距高位</th><th>納指價位</th><th>止蝕：收市低過</th></tr></thead>
+    <tbody>
+      <tr><td class="l">1</td><td>−18%</td><td>25,604</td><td>21,764</td></tr>
+      <tr><td class="l">2</td><td>−20%</td><td>24,980</td><td>21,233</td></tr>
+      <tr><td class="l">3</td><td>−22%</td><td>24,355</td><td>20,702</td></tr>
+      <tr><td class="l">4</td><td>−24%</td><td>23,731</td><td>20,171</td></tr>
+      <tr><td class="l">5</td><td>−26%</td><td>23,106</td><td>19,640</td></tr>
+      <tr><td class="l">6</td><td>−28%</td><td>22,482</td><td>19,110</td></tr>
+      <tr><td class="l">7</td><td>−30%</td><td>21,857</td><td>18,579</td></tr>
+    </tbody></table></div>
+  <p>落單價：Webull 用 QQQ 觸發的條件單；富途每晚更新一張 TQQQ 當日限價單。「該 %」是那段價位離<b>今日收市</b>有幾遠，不是離高位：</p>
+  <ol class="math">
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>該 %</mtext><mo>=</mo><mfrac><mtext>撈底價位</mtext><mtext>今日納指收市</mtext></mfrac><mo>−</mo><mn>1</mn></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{該 \%} = \dfrac{\text{撈底價位}}{\text{今日納指收市}} - 1</annotation></semantics></math></span></li>
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>QQQ 觸發價</mtext><mo>=</mo><mtext>QQQ 今日收市</mtext><mo>×</mo><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mtext>該 %</mtext><mo stretchy="false">)</mo></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{QQQ 觸發價} = \text{QQQ 今日收市} \times (1 + \text{該 \%})</annotation></semantics></math></span></li>
+    <li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mtext>TQQQ 限價</mtext><mo>=</mo><mtext>TQQQ 今日收市</mtext><mo>×</mo><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mn>3</mn><mo>×</mo><mtext>該 %</mtext><mo stretchy="false">)</mo></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \text{TQQQ 限價} = \text{TQQQ 今日收市} \times (1 + 3 \times \text{該 \%})</annotation></semantics></math></span></li>
+  </ol>
+  <div class="callout"><b>例子：第 1 段</b>（10 月 27 日納指收市 29,651，QQQ 收市 721.25）
+    <ol class="math sm"><li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>25</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>604</mn><mo>÷</mo><mn>29</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>651</mn><mo>−</mo><mn>1</mn><mo>≈</mo><mo>−</mo><mn>13.65</mn><mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">25{,}604 \div 29{,}651 - 1 \approx -13.65\%</annotation></semantics></math></span></li><li><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>QQQ 觸發價</mtext><mo>=</mo><mn>721.25</mn><mo>×</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mn>0.1365</mn><mo stretchy="false">)</mo><mo>≈</mo><mn>622.80</mn></mrow><annotation encoding="application/x-tex">\text{QQQ 觸發價} = 721.25 \times (1 - 0.1365) \approx 622.80</annotation></semantics></math></span></li><li>假設 TQQQ 收市 $70：<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>70</mn><mo>×</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mn>3</mn><mo>×</mo><mn>0.1365</mn><mo stretchy="false">)</mo><mo>≈</mo><mn>41.33</mn></mrow><annotation encoding="application/x-tex">70 \times (1 - 3 \times 0.1365) \approx 41.33</annotation></semantics></math></span></li></ol>
+  TQQQ 是每日 3 倍，跌幾日後不會剛好是 3 倍，所以 TQQQ 限價單要每晚按推送更新。</div>
+  <p class="muted">急跌中納指距高位 10% 或以上時，推送會叫你把 IEF／SGOV 轉做美元現金（「急跌現金模式」），撈底單成交時才有錢；回到高位 5% 以內解除。</p>
+</section>
+
+<section class="gsec" id="g-idle">
+  <h2>不買 TQQQ 的錢放哪裏</h2>
+  <ul class="plain">
+    <li><b>IEF</b>：上個月 10 年期美債息低過過去 12 個月平均（債券趨勢向好）。</li>
+    <li><b>SGOV 或美元現金</b>：其他時候。2026 年 9 月債息 4.99%，高過 12 個月平均 4.37%，所以現在放 SGOV／現金。</li>
+    <li><b>全部美元現金</b>：急跌現金模式（見上）。</li>
+  </ul>
+  <p class="muted">債券信號每月初才會變；每月第一個美國工作日下午才公布上個月債息，推送會提你。</p>
+</section>
+
+<section class="gsec" id="g-real">
+  <h2>真實例子：v8 在三次大跌中怎樣買賣</h2>
+  <p>下面是回測中每一次目標 % 改變。日期是成交日：核心的買賣在那天收市成交（信號來自前一晚的推送），撈底在那天盤中成交。</p>
+  <div class="row" id="tlChips" role="group" aria-label="揀時期"></div>
+  <p class="muted" id="tlNote"></p>
+  <ol class="tl" id="tlList"></ol>
+</section>
+
+<section class="gsec" id="g-time">
+  <h2>每日時間表（悉尼時間）</h2>
+  <div class="tablebox fit"><table class="grid">
+    <thead><tr><th class="l">時間</th><th class="l">發生甚麼</th><th class="l">你要做的事</th></tr></thead>
+    <tbody>
+      <tr><td class="l">傍晚 6:44</td><td class="l">推送到手機</td><td class="l">看「不用調整」還是「需要調整」</td></tr>
+      <tr><td class="l">晚上</td><td class="l">—</td><td class="l">富途可先放收市競價單；要撈底就放好或更新撈底單</td></tr>
+      <tr><td class="l">美股開市</td><td class="l">撈底單盤中觸發</td><td class="l">不用盯盤</td></tr>
+      <tr><td class="l">收市前 10 分鐘</td><td class="l">—</td><td class="l">Webull 落市價或限價單（買入限價 = 現價 × 1.003）</td></tr>
+      <tr><td class="l">美股收市</td><td class="l">成交</td><td class="l">記錄日期、股數、成交價</td></tr>
+    </tbody></table></div>
+  <p>美股收市在悉尼是：11 月初至 3 月中<b>早上 8:00</b>；3 月中至 4 月初、10 月初至 11 月初<b>早上 7:00</b>；4 月初至 10 月初<b>早上 6:00</b>。（開市是收市前 6.5 小時。）推送在星期二至六發出；美國公眾假期不開市，那天不用做。</p>
+</section>
+
+<section class="gsec" id="g-faq">
+  <h2>常見問題</h2>
+  <dl class="faq">
+    <dt>錯過了收市怎樣辦？</dt><dd>在下一個交易日收市補做，不要因為價錢變了就不做。間中遲一日影響很小：回測中隨機有約 5% 的信號遲一日做，2010 年做到今日約少 4%，10 年中位數少 0%–4%。但如果<b>每次</b>都遲一日，2010 年做到今日少約 47%，2010 年後起點的 10 年中位數少約 40%：買入信號後的第 2 日，TQQQ 平均升 1.1%（2010 年後 98 次之中 63% 是升）。</dd>
+    <dt>推送沒有來？</dt><dd>保持現狀，等下一個推送。遲一日影響很小（見上）。</dd>
+    <dt>FRED 更新得慢，會不會影響？</dt><dd>不會。每晚推送先用 Nasdaq 官方網站的納指收市價和盤中最低價，FRED 用來核對和計 10 年債息；兩個來源的收市價是同一個官方數字（2016 年至今逐日比較，只有 3 日不同，其中一日是 Nasdaq 網站出錯）。FRED 未更新就用 Nasdaq 的數字照計，推送會註明。</dd>
+    <dt>第一筆 $10,000 要不要分幾個月慢慢入？</dt><dd>不用，一次過按目標 % 買。回測中一次過買在約 6 至 7 成的起點較好；分 3 或 6 個月入，中位數大多少 0%–6%。只有持有 1 年的最差情況好一點（−40% 變 −36%），3 年或以上差不多。</dd>
+    <dt>可以分兩三日慢慢買賣嗎？</dt><dd>不建議。回測中分 2 日買賣，2010 年做到今日少約 24%，2010 年後起點的 10 年中位數少約 23%。</dd>
+    <dt>可以用孖展（借錢）嗎？</dt><dd>不可以。TQQQ 已經是 3 倍。</dd>
+    <dt>連續幾次買入後很快要賣，是不是壞了？</dt><dd>不是。提早回補大約 7 成會失效，利潤主要來自少數幾次大升市。</dd>
+    <dt>可以每月多入一點嗎？</dt><dd>可以，規則照用。回測中每月入 $800（第一筆仍是 $10,000），2010 年做到今日多約 58%，10 年中位數多約 60%；第一筆改為 $20,000（每月 $400），多約 42%。多入的錢一樣會經歷同樣幅度的下跌。</dd>
+    <dt>不買 TQQQ 的錢可以放 QQQ 或 QLD 嗎？</dt><dd>不建議。v8 減倉的時候通常是市況差的時候，放 QQQ 會跟住跌：全部放 QQQ，10 年中位數少約 24%；放 QLD 少約一半。只在部分持倉時放 QQQ，亦少約 2%–10%。</dd>
+    <dt>75% 跟 v8、25% 長期每月買 TQQQ，會不會更好？</dt><dd>較差：2010 年做到今日少約 19%，10 年中位數少 7%–16%。純 TQQQ 歷史上試過跌 99%。</dd>
+    <dt>美國預扣稅會不會少了很多？</dt><dd>影響不大。富途說明美國國債 ETF 派息一般在下一年第一季退回預扣稅，TLT 由 2024 年 4 月起已不預扣（沒有提到 IEF 和 SGOV）；Webull 香港的說明沒有提退稅。最壞情況假設 IEF、SGOV 的利息和 TQQQ 派息都被扣 30% 而且完全不退：2010 年做到今日少約 3%，10 年中位數少約 1%–2%；1990 年做到今日少約 11%（1990 年代債息高）。扣 15% 大約減半。實際稅務以券商和稅務顧問為準。</dd>
+    <dt>例子中 2010 年做到今日有幾千萬，是不是真的會有這麼多？</dt><dd>不要這樣想。規則是用同一段歷史揀出來的（「樣本內」），而且單一條路徑對細節很敏感：改用納指官方收市價後，同一條路徑由約 $3,670 萬變約 $2,780 萬；提早回補的波幅上限由 30% 改為 31%，又會多約四成。應該看範圍：1990 年起持有 10 年，中位數約 $60 萬、最差 10% 約 $17 萬（本金 $58,000）；2010 年後起點持有 10 年，中位數約 $204 萬、最差 10% 約 $143 萬。將來亦可能比歷史上任何一次都差。</dd>
+    <dt>帳戶跌了 30%–40%？</dt><dd>歷史上每個長年期都經歷過。2010 年後最深跌過 45%，1990 年後 66%。只用幾年內不會用、跌一半也頂得住的錢。</dd>
+  </dl>
+</section>
+
+  </div>
+
+  <div class="tab" id="tab-ex" role="tabpanel" hidden>
+    <section class="qpanel" aria-labelledby="qTitle">
+      <h2 id="qTitle">揀一段時間來回測</h2>
+      <div class="seg" id="btMode" role="tablist" aria-label="揀法">
+        <button type="button" role="tab" data-m="d" aria-selected="true" aria-controls="fD">自選日期</button>
+        <button type="button" role="tab" data-m="y" aria-selected="false" aria-controls="fY">按持有年期和排名</button>
+      </div>
+
+      <div class="qform" id="fD" role="tabpanel">
+        <div class="presets" id="presets" role="group" aria-label="常用時段"></div>
+        <div class="fields">
+          <label class="field" for="dS">開始日期<input type="date" id="dS" min="1990-01-02" max="2026-10-26"></label>
+          <label class="field" for="dE">結束日期<input type="date" id="dE" min="1990-01-02" max="2026-10-26"></label>
+          <label class="field" for="dA">第一筆（美元）<input type="number" id="dA" min="0" max="100000000" step="100" value="10000" inputmode="numeric"></label>
+          <label class="field" for="dM">每月加（美元）<input type="number" id="dM" min="0" max="10000000" step="50" value="400" inputmode="numeric"></label>
+          <button type="button" class="go" id="goD">開始回測</button>
+        </div>
+        <p class="hint">可以揀 1990-01-02 至 2026-10-26 之間任何日子；不是交易日的話，開始日會移到下一個交易日，結束日會移到上一個交易日。第一筆在開始日按當日目標買入，之後每月第一個交易日入金。</p>
+      </div>
+
+      <div class="qform" id="fY" role="tabpanel" hidden>
+        <div class="fields">
+          <label class="field" for="yH">持有年期<select id="yH"></select></label>
+          <div class="field" id="yPopF">起點範圍
+            <div class="seg" id="yPop" role="radiogroup" aria-label="起點範圍">
+              <button type="button" role="radio" data-pop="p" aria-checked="true">2010 年 2 月後（真 TQQQ）</button>
+              <button type="button" role="radio" data-pop="a" aria-checked="false">1990 年起</button>
+            </div>
+          </div>
+        </div>
+        <div class="field">排名：1% 是最差，50% 是中間，100% 是最好
+          <div class="pct-row"><input type="range" id="yP" min="1" max="100" step="1" value="50" aria-label="排名百分比"><input type="number" id="yPn" min="1" max="100" step="1" value="50" inputmode="numeric" aria-label="排名百分比數字"> %</div>
+        </div>
+        <div class="presets" id="pPresets" role="group" aria-label="常用排名"></div>
+        <div class="fields"><button type="button" class="go" id="goY">顯示這一次</button></div>
+        <p class="hint" id="yHint">每個持有年期都由每一個交易日開始各回測一次（$10,000 起步，每月加 $400），再按最後金額由差到好排序。揀 10% 就是 100 次之中排第 10 差的那一次。</p>
+      </div>
+      <p class="status" id="btStatus" aria-live="polite"></p>
+    </section>
+
+    <div class="empty" id="btEmpty">揀好日期，或者持有年期和排名，再按「開始回測」。結果和每一個買賣動作會在這裏出現。</div>
+
+    <section id="btOut" hidden aria-live="polite">
+      <div class="dhead"><h2 id="oTitle"></h2><p class="muted" id="oSub"></p></div>
+      <div class="rankbar" id="rankbar" hidden></div>
+      <section class="stats" id="oStats"></section>
+
+      <section class="panel">
+        <div class="bar"><h2>帳戶價值和跌幅</h2><button type="button" class="btn" id="cTv" aria-pressed="false">表格</button></div>
+        <div class="legend"><span><i style="background:var(--accent)"></i>v8</span><span><i style="background:var(--tq)"></i>同期純 TQQQ 定投</span><span><i class="box" style="background:var(--muted);opacity:.25"></i>累計本金</span></div>
+        <div class="chartbox" id="chart" tabindex="0" aria-label="帳戶價值和跌幅圖；用左右鍵逐月移動"></div>
+        <div class="tablebox" id="cTable" hidden></div>
+        <p class="how">上圖是對數刻度；下圖是帳戶距之前最高點跌了幾多。淺色直帶是跌得最多的那一次（見頂至返回高位）。</p>
+      </section>
+
+      <details class="panel more" id="reconBox">
+        <summary>利潤從哪裏來</summary>
+        <div class="split"><div class="recon" id="recon"></div><div class="bars" id="bars"></div></div>
+        <p class="note">每筆賣出用平均成本法計：賣出價減當時持股的平均買入價，再乘股數。「仍持有」是最後一天手上 TQQQ 的市值減成本，未賣所以未實現。百分比是佔本金。</p>
+      </details>
+
+      <details class="panel more" id="epBox">
+        <summary>帳戶跌得最多的三次</summary>
+        <div class="tablebox free"><table id="eptab">
+          <thead><tr><th class="l">次序</th><th>見頂</th><th>谷底</th><th>跌幅</th><th>由頂跌到底</th><th>返回高位</th><th>谷底後用了</th></tr></thead>
+          <tbody id="eprows"></tbody></table></div>
+        <p class="note">帳戶總值（連每月入金）由之前最高點跌落的幅度。「返回高位」是帳戶總值第一次重回之前最高點的日子；每月入金會幫帳戶較快返回高位。</p>
+      </details>
+
+      <section class="panel" id="actPanel">
+        <div class="bar"><h2 id="actTitle">每一個買賣動作</h2></div>
+        <div class="presets" id="actFilter" role="group" aria-label="只看某類動作"></div>
+        <p class="dnote" id="sellSum"></p>
+        <p class="hint" id="adjNote" hidden>TQQQ 價格和股數已按之後的拆股和派息調整到 2026-10-26 的單位，所以早年的價錢看起來很低、股數很多；每筆的美元金額是真實的。</p>
+        <p class="how">撳任何一行可以打開那一次的全部資料：成交價、股數、手續費、持倉前後、賺蝕，以及觸發那次買賣的指標數值和計算。</p>
+        <ol class="acts" id="acts"></ol>
+        <div class="fields"><button type="button" class="btn" id="actMore" hidden></button></div>
+      </section>
+
+      <p class="note">價格已按拆股和派息調整（以 2026-10-26 收市為準），所以比當年報價低；回測用碎股計，實際買賣要去掉小數。2010 年 2 月前 TQQQ 未上市，價格按納指 3 倍每日回報減費用模擬。核心倉位的買賣在信號翌日收市成交；撈底是前一晚放好的條件單，在交易時段內觸發成交。手續費按成交金額 0.05% 計；現金按 3 個月美國國庫券息率計利息；債券是 IEF（2002 年 8 月前由 10 年期國債息估算）。</p>
+    </section>
+  </div>
+
+  <div class="tab" id="tab-methods" role="tabpanel" hidden>
+    <section class="gsec">
+      <h2>有沒有更好的買賣方法？</h2>
+      <p>v8 的信號不變，只改「怎樣買、怎樣賣」，用同一套歷史數據比較 30 種做法，再用打亂次序的模擬市況和 1972–91 年納斯達克綜合指數（未用來揀規則的數據）覆核。</p>
+      <div class="callout"><b>結論：繼續用現行做法。</b>收到信號後，在下一個交易日收市一次過買賣到目標 %；撈底用預先放好的條件單；止蝕只看收市價。沒有一種做法在各段時間都穩定地更好。</div>
+      <p id="mSummary"></p>
+      <div class="mlist" id="mrows"></div>
+      <p class="muted">第一行是現行做法的金額，其餘是比現行多或少幾多 %。全部是 $10,000 起步、每月加 $400：「10 年中位數」是每個起點各做 10 年後排正中間的結果；「一直做到今日」是 2010 年 2 月開始一個帳戶做到 2026 年 10 月；「樣本外」是 1972–91 年（未用來揀規則）一個帳戶的結果。用每日按目標調倉的快速計法比較，和例子的逐股模擬略有分別。</p>
+    </section>
+    <section class="gsec" id="m-rate">
+      <h2>利率升跌有沒有影響？可唔可以靠利率賺多啲？</h2>
+      <p>用 1990 至 2026 年的數據，按當時的利率狀態把日子分組，計 v8、純 TQQQ 和 QQQ 在每種狀態下的年均回報（不計每月入金）。「國庫券息率」是 3 個月美國國庫券。</p>
+      <div class="tablebox fit cards"><table id="rgtab">
+        <thead><tr><th class="l">利率狀態（年均回報）</th><th>共幾年</th><th>v8</th><th>純 TQQQ</th><th>QQQ</th><th>v8 平均持有 TQQQ</th></tr></thead>
+        <tbody id="rgrows"></tbody></table></div>
+      <p>利率對 TQQQ 本身影響好大：大幅減息通常發生在股災（2001、2008、2020），純 TQQQ 在減息期年均跌 29%；加息期亦只得 −4%。但 v8 的趨勢燈和波幅倍數已經在大跌前減倉、跌完撈底，所以減息期反而年均 +64%，加息期仍有 +33%。</p>
+      <div class="callout"><b>結論：不加利率規則。</b>下面 17 種「按利率加減 TQQQ」或「改變閒錢放法」的做法，1990 年後全部沒有穩定地賺多過 v8。唯一在舊數據（1972–91 年）明顯有幫助的是「加息期 TQQQ 最多 2/3」，因為 1973–74 年和 1987 年股災之前都在加息；但 1990 年後它令 1995 年和 2023 年兩個大升年少賺約兩成，整體少 6%–22%。</div>
+      <div class="mlist" id="rrows"></div>
+      <p class="muted">第一張卡是 v8 現行的金額，其餘是比 v8 多或少幾多 %。「2010 年做到今日」和「1990 年做到今日」是一個帳戶 $10,000 起步、每月加 $400 一直做到 2026 年 10 月；「樣本外」是 1972–91 年納斯達克綜合指數；「最大跌幅」是 2010 年後策略本身最深的一次下跌。用每日按目標調倉的快速計法。</p>
+      <h3>「加息期最多 2/3」每年比 v8 多或少幾多 %（只列有分別的年份）</h3>
+      <div class="split">
+        <div style="display:grid;gap:6px;min-width:0"><h3>1990 年後</h3><div class="tablebox free"><table class="cyt"><thead><tr><th class="l">年份</th><th>v8</th><th>加息期 ≤ 2/3</th><th>比 v8</th></tr></thead><tbody id="cy1"></tbody></table></div></div>
+        <div style="display:grid;gap:6px;min-width:0"><h3>1972–91 年（樣本外）</h3><div class="tablebox free"><table class="cyt"><thead><tr><th class="l">年份</th><th>v8</th><th>加息期 ≤ 2/3</th><th>比 v8</th></tr></thead><tbody id="cy2"></tbody></table></div></div>
+      </div>
+      <p class="muted">好處集中在少數加息後股災的年份（1973、1987），代價是加息尾段的大升市（1995、2023）少賺。未來會不會再出現 1970 年代式的通脹加息，沒有人知道；如果想要這份「保險」，代價大約是 1990 年後的回報少 6%–22%。</p>
+    </section>
+    <section class="gsec">
+      <h2>第一筆 $10,000：一次過入，還是分幾個月？</h2>
+      <p>其餘按 v8 照做，只改第一筆錢的入法；未入的錢放短期國庫券。下表是每個起點各回測一次後的中位數，下面細字是最差 10%。</p>
+      <div class="tablebox fit"><table id="dtab">
+        <thead><tr><th class="l">持有</th><th>一次過</th><th>分 3 個月</th><th>分 6 個月</th></tr></thead>
+        <tbody id="drows"></tbody>
+      </table></div>
+      <p class="muted" id="dnote"></p>
+    </section>
+  </div>
+
+  <div class="tab" id="tab-audit" role="tabpanel" hidden>
+<section class="gsec">
+  <h2>2026 年 10 月 31 日第四次檢查：歷史回測分頁改版，再由規則原文核對一次</h2>
+  <p>今次把「歷史例子」改為「歷史回測」：可以自選任何日期，或者揀持有年期和排名，再逐個打開每一個買賣動作。同時另寫一套程式，由規則原文重新計一次。v8 的買賣規則沒有改，回測數字亦沒有變。</p>
+  <h3>改了甚麼</h3>
+  <ol class="audit">
+    <li><b>自選日期</b>：1990 年 1 月 2 日至 2026 年 10 月 26 日之間任何一段，亦可以改第一筆和每月入金的金額。</li>
+    <li><b>按持有年期和排名</b>：持有 1 至 20 年，排名 1%（最差）至 100%（最好）；可以一位一位向前或向後看。</li>
+    <li><b>每一個動作都可以打開</b>：成交價、股數、手續費、持倉前後、平均成本和賺蝕；觸發那次買賣的指標（三組趨勢燈的移動平均線、20 日波幅和門檻、波幅倍數的計算、過熱、提早回補、52 週高位、急跌窗口、撈底 7 段的價位和止蝕位、債券燈的債息）；以及「買賣幾多」的逐步計算。撈底段成交但不用加買（核心已經較高）的日子亦會列出。</li>
+    <li>拿走了「所有起點的分佈」、「結果組別」和「組內所有起點」等表；揀好之後才顯示結果。</li>
+  </ol>
+  <h3>今次核對了甚麼</h3>
+  <ul class="plain">
+    <li><b>由規則原文另寫一套 v8</b>（Python，不共用任何程式碼）：1990 年 1 月 3 日至 2026 年 10 月 26 日共 9,271 個交易日，每日的 TQQQ 目標 % 和債券／現金分配，和網頁、回測全部一致。</li>
+    <li><b>網頁顯示的指標</b>（新寫的網頁信號程式）和回測由 1987 年起 10,030 個交易日逐日比較：目標 %、核心 %、撈底持倉、債券／現金全部一致。</li>
+    <li><b>每一筆買賣的數字</b>：在瀏覽器把 1990 年至今整段（1,079 筆）和另外 12 段（包括最差和最好的 10 年、最差的 20 年）每一筆重新核對：股數 × 價錢、現金變化、持倉加起來等於帳戶總值、「買賣幾多」的計算重現實際成交金額，全部相差少過 1 仙；入金總數等於本金。</li>
+    <li><b>132,669 個起點</b>用網頁程式重算，和預先計好的結果全部一致；每日推送程式用 1990 年至今的數據逐日重播 9,272 日，目標 % 亦全部一致。</li>
+    <li><b>數據</b>：交易日曆沒有週末或次序錯誤，3 次長休市（2001 年 9 月、2007 年 1 月 2 日、2012 年 10 月颶風）正確；每週和每月第一個交易日的標記正確。2010 年後 TQQQ 每年回報和公布的總回報吻合（例如 2022 年 −79.1%、2023 年 +198.3%）；IEF 每年回報和公布數字相差約 1 個百分點以內；現金利息用 3 個月國庫券息率。</li>
+  </ul>
+  <h3>找到的問題</h3>
+  <ul class="plain">
+    <li><b>規則一個少見的情況寫得不夠清楚。</b>過熱期間（納指高過 200 日線 30% 或以上）如果 20 日波幅高到倍數變 0，但連續 2 日收市高過 20 日線而波幅低過 30%，提早回補會令核心去到 100%，高過過熱上限 50%。程式一直是這樣做，但新手指南沒有寫明。1990 年後只有 13 日（1995 年 9 月有 3 日、1999 年 1 月有 1 日、1999 年 12 月有 9 日），2010 年後沒有出現過。如果改為「過熱期間提早回補最多 50%」，2010 年做到今日的結果完全一樣，1990 年做到今日少約 3%。規則暫時不改，新手指南已補上說明。</li>
+    <li><b>「止蝕另加 0.3% 滑價」的說法不適用於 v8。</b>v8 的止蝕看收市價，在翌日收市賣出，回測一直按普通的 0.05% 成本計；0.3% 只用在「其他方法」裏比較盤中止蝕單的那一種做法。已更正下面的說明。</li>
+    <li>沒有發現程式或數據錯誤：回測、網頁、每日推送和另寫的程式四者一致。</li>
+  </ul>
+  <h3>仍然要知道的限制</h3>
+  <ul class="plain">
+    <li>1999 年 3 月前的納指數據沒有開市價：如果當日開市已低過撈底價位，回測仍按價位成交，不按更低的開市價，偏保守。</li>
+    <li>網頁的價格數據到 2026 年 10 月 26 日。股數用碎股計；價錢已按拆股和派息調整，早年的價錢看起來很低。</li>
+  </ul>
+</section>
+<section class="gsec">
+  <h2>2026 年 10 月 30 日第三次更新：改用納指官方收市價，修正撈底止蝕的程式錯誤</h2>
+  <p>起因：FRED 每日更新得慢，研究改用其他數據源時，發現回測本身用的納指價格並不是官方收市價，於是由數據開始全部重新計和覆核。v8 的買賣規則沒有改。</p>
+  <h3>改了甚麼</h3>
+  <ol class="audit">
+    <li><b>回測改用納指 100 官方收市價。</b>之前 1999 年 3 月後的納指是由 QQQ 價格推算的。QQQ 在 2004 年 12 月前於美國證券交易所上市，收市時間是下午 4:15，比納指遲 15 分鐘，所以 1999–2004 年 QQQ 的每日升跌和官方納指平均相差 0.3–0.9 個百分點（最多一日 6.7 個百分點，2000 年 1 月 7 日）。之前寫的「和真實納指相差少於 1%」是錯的。現在 1985 年 11 月至 2012 年 6 月用納指每日數據檔，2012 年 7 月起用 FRED（即 Nasdaq 公布的收市價），和每日推送一樣。</li>
+    <li><b>FRED 本身亦有錯。</b>2003 年 1 月至 2005 年 5 月，FRED 的納指每日數字有雜訊（和其他來源每日相差可達 2%），2009 年前另有約 20 日數字重複或前後對調。這段時間改用納指每日數據檔：它和 QQQ 吻合，其他日子和 FRED 一分不差。2016 年至今把 FRED 和 Nasdaq 網站逐日比較，只有 3 日不同（其中 2021 年 5 月 14 日是 Nasdaq 網站停在舊數字，FRED 正確）。</li>
+    <li><b>修正撈底止蝕的程式錯誤。</b>在一日內大跌 9% 以上的日子，盤中買入的撈底段被錯誤地用「買入前一日的收市價」計移動止蝕，止蝕位一買入就高過買入價，第二日便會被止蝕，同時取消其餘撈底單。例子：2020 年 3 月 16 日第 5 段在 7,143 買入，止蝕位應是 6,072（買入價 × 0.85），程式卻計成 7,036（3 月 13 日收市 7,995 × 0.88）。用舊數據時（3 月 13 日收市 7,843，錯誤止蝕位 6,902），3 月 16 日收市 6,903.8 剛好高過不足兩點，所以沒有出事；用官方收市價就會被止蝕。現在移動止蝕只計買入之後的收市；前一晚已經觸發止蝕的話，當日其餘撈底單亦不會成交。1990 年後受影響的只有 2020 年 3 月（另外是 1987 年 10 月 20 日）。每日推送的程式有同一個問題，已一併修正。</li>
+    <li><b>2012 年後的盤中最低價</b>（用來判斷撈底單有沒有成交）由 QQQ 的盤中價推算，改為按最近 5 日納指和 QQQ 收市的比例換算，避免某一日兩者收市有差距（例如 2020 年 3 月 13 日相差 1.6%）影響翌日的判斷。</li>
+    <li><b>2010 年前模擬 TQQQ 的派息假設</b>按官方收市重新估算：1999–2004 年每年 0.08%、2005–2010 年 0.53%（之前是 0.09% 和 0.47%）。</li>
+  </ol>
+  <h3>數字變了多少（逐股模擬，$10,000 起步、每月加 $400）</h3>
+  <ul class="plain">
+    <li>2010 年 2 月開始一個帳戶做到 2026 年 10 月：約 $3,674 萬 → 約 $2,781 萬（少 24%）。1990 年開始：約 $80.5 億 → 約 $45.1 億。</li>
+    <li>1990 年起持有 10 年：中位數 $64.4 萬 → $59.5 萬（少 8%）；最差 10% $20.4 萬 → $17.0 萬。2010 年後起點持有 10 年：中位數 $257 萬 → $204 萬（少 21%）；最差 10% $175 萬 → $143 萬。</li>
+    <li>持有 1 年蝕錢的機會：1990 年起 22.1% → 22.3%；2010 年後 14.7% → 15.5%。一個帳戶最大跌幅：2010 年後 −45%，1990 年後 −66%（差不多不變）。</li>
+    <li>分別主要來自兩年：2003 年由 +149% 變 +104%（官方納指當年的 20 日波幅較高，較多日子減倉）；2020 年由 +357% 變 +293%（修正止蝕錯誤後，3 月的撈底一樣在低位全部成交；分別是 5 月的提早回補遲了一星期，因為 20 日波幅用官方收市計是 30.4%–30.5%，剛好未低過 30%）。</li>
+  </ul>
+  <h3>今次核對了甚麼</h3>
+  <ul class="plain">
+    <li><b>網頁內重算和預先計好的結果一致</b>：用網頁的同一套程式把 132,669 個起點全部重算，最後金額、純 TQQQ 定投、本金、年化、最大跌幅、見頂／谷底／返回日期全部一致。</li>
+    <li><b>另外寫的模擬器</b>獨立重算 3,000 個起點：全部一致。</li>
+    <li><b>新版每日推送程式</b>（另外寫的，用 FRED 和 Nasdaq 的數據格式）用同一套官方數據逐日重播 1990 年至今 9,272 個交易日，目標 % 和回測全部一致；另外在 2020 年 3 月股災、2022 年、2025 年 4 月等 11 個日子比較撈底段和止蝕位，亦全部一致；FRED 遲一日或者 Nasdaq 取不到數據時亦能照計。</li>
+    <li><b>其他人建議的測試</b>（遲一日、間中遲一日、閒置資金放 QQQ／QLD、75% v8 + 25% 純 TQQQ、每月 $800、首筆 $20,000、美國預扣稅）全部用新數據重算，結果見「其他方法」和新手指南的常見問題。</li>
+  </ul>
+  <h3>仍然要知道的限制</h3>
+  <ul class="plain">
+    <li>v8 的規則是用 1990–2026 年這段歷史揀出來的，再用同一段歷史回測（「樣本內」），回測數字會偏高。</li>
+    <li>結果對細節很敏感：同一條 2010 年路徑，改用官方收市價少 24%；提早回補的波幅上限由 30% 改為 31%，又會多約四成。所以要看範圍（最差 10% 至中位數），不要只看一個數字。</li>
+    <li>2010 年 2 月前 TQQQ 未上市，用納指 3 倍每日回報減費用模擬；和 2010 年後真實 TQQQ 比較，模擬每年少約 0–3 個百分點，偏保守。</li>
+    <li>2012 年後的盤中最低價由 QQQ 推算，和真正的納指盤中最低價可能有少許出入，只影響撈底價位剛好在附近的日子。</li>
+    <li>每邊交易成本按 0.05% 計（v8 的止蝕看收市價，在翌日收市賣出，亦按 0.05% 計）；未扣美國預扣稅（最壞情況估計：2010 年做到今日少約 3%，見常見問題）。</li>
+  </ul>
+</section>
+<section class="gsec">
+  <h2>2026 年 10 月 29 日第二次更新：每一個起點都可以看</h2>
+  <p>今次改了「歷史例子」的做法，再把全部數字重新計和覆核一次。v8 的買賣規則沒有改。</p>
+  <h3>改了甚麼</h3>
+  <ol class="audit">
+    <li><b>每一個起點都計晒。</b>以前每個年期只揀 15 個例子；現在持有 1 至 20 年，由 1990 年 1 月起每一個交易日開始各回測一次，共 132,669 次。網頁可以按組別（最差一次、最差 5%、最差 10%、中位數附近、最好 10%、最好 5%、最好一次、全部）逐頁看，亦可以只看某一年開始的起點；點任何一個都可以看到全部買賣。</li>
+    <li><b>「最好一次」「最差一次」改為真正排第 1、2、3。</b>以前為了顯示三個不同時期，第 2、3 個例子要和第 1 個相隔一年，又不可以和其他組別重複，所以有時比「最好 10%」的例子還差。現在三個都是真正排最前（或最後）的三次，起點可能只相隔一兩日。「2010 年 2 月後」和「1990 年起」兩個起點範圍分開排名，所有組別都用同一個範圍。</li>
+    <li><b>新增跌幅資料：</b>每個起點跌得最多那一次的見頂日、谷底日、幾時返回高位；所有起點的最大跌幅分佈（和純 TQQQ 定投比較）；每個例子跌得最多的三次。</li>
+    <li><b>買賣紀錄新增：</b>每次賣出的賺蝕佔賣出部分成本幾多 %、佔帳戶幾多 %；到那天為止所有賺錢和蝕錢賣出的累計（佔本金）；每筆之後帳戶比本金多幾多 %、距之前最高點幾多 %。</li>
+    <li><b>新增利率測試</b>（見「其他方法」）：17 種按利率加減 TQQQ 或改變閒錢放法的做法，1990 年後全部沒有穩定地好過 v8，所以規則不變。</li>
+  </ol>
+  <h3>今次核對了甚麼</h3>
+  <ul class="plain">
+    <li><b>網頁內重算和預先計好的結果一致</b>：網頁打開例子時，會在你的瀏覽器重新模擬一次。用同一套網頁程式把 132,669 個起點全部重算，最後金額、純 TQQQ 定投、本金、年化、最大跌幅、見頂／谷底／返回日期全部一致。</li>
+    <li><b>另外寫的模擬器</b>（不共用程式）獨立重算 3,000 個起點（每個年期 150 個，包括第一個和最後一個）：上面各項全部一致。</li>
+    <li><b>舊版 300 個例子</b>用新程式重算：最後金額、賺蝕金額和次數、最大跌幅完全一樣；「會不會蝕錢」的比例亦和之前一樣。</li>
+    <li><b>TQQQ 價格數據</b>：2010 年有幾日 TQQQ 收市升跌和「3 倍 QQQ」相差約 1–2.5 個百分點，翌日向相反方向補回（例如 2010 年 10 月 18 日收市價不變，19 日一次過跌）。這是 TQQQ 剛上市、成交疏落時的真實收市價，兩日合計一致，只影響剛好在那幾日開始或結束的少數例子（約 1%）。2020 年 3 月亦有幾日相差 1.5–6.5 個百分點，屬當時極端波動下的真實成交價，保留不改。</li>
+  </ul>
+</section>
+<section class="gsec">
+  <h2>2026 年 10 月 29 日第一次全面重新檢查</h2>
+  <p>網頁和手機 PDF 的全部數字都重新計過一次，並且用另外寫的程式獨立覆核。下面是找到並已改正的問題，以及核對過沒有問題的地方。</p>
+  <h3>改正了的地方</h3>
+  <ol class="audit">
+    <li><b>回測信號改用納指 100 價格指數，和每日推送一樣。</b>之前回測用「QQQ 連股息」的價格計 50／120／150／200 日線和距高位 %，但推送用的是 FRED 的納指價格指數（不連股息）。兩者每年只差約 0.5%–1%，但在兩條線差不多的日子，信號會早或遲幾日：1990 年後約 1.6% 的交易日目標 % 不同。影響：2010 年開始一個帳戶做到今日，由約 $4,190 萬變約 $3,730 萬（少 11%）；2010 年後起點持有 10 年的中位數少約 12%；1990 年後起點的長年期中位數反而多 2%–7%。現在回測、例子和推送用同一個指數，例子就是你跟推送會得到的結果。</li>
+    <li><b>TQQQ 2023 至 2025 年少計了派息。</b>2022 年 12 月至 2025 年 12 月的 TQQQ 數據只有價格，漏了 13 次派息，所以 2023 年回報計成 +193%（應為 +198%）、2024 年 +56%（應為 +58%）、2025 年 +33%（應為 +34%）。已補回，現在 2011 至 2026 年每年回報都和公開數據一致。單計這一項，持有到 2026 年的例子最後金額高約 1%–4%。</li>
+    <li><b>價格路徑統一。</b>2010 年前的模擬 TQQQ 價格和計回報用的數據有細微出入，2026 年的價格也沒有計入 3 次派息。現在全部用同一條「拆股及派息調整價」（以 2026 年 10 月 26 日收市 $68.43 為準）。單計這一項，1990 至 2009 年起點的例子變動約 0.1%–2%。</li>
+    <li><b>排名改用逐股模擬。</b>以前用「每日調倉」的快速計法排名，再用逐股模擬顯示金額，所以少數「最差一次」其實是第 2 或第 3 差，部分百分位差 1–2 點。現在排名和顯示的金額用同一個計法。連同上面三項，很多例子換了起點（同一個百分位附近的另一次）。</li>
+    <li><b>股數顯示。</b>2010 年前的大股數以前只保留 5 個有效數字（例如 988,290.00 股），現在準確到小數後兩位。賺蝕剛好 $0 的賣出，以前顯示「賺 $0」卻計入「蝕錢賣出」次數，現在一致算作賺錢。</li>
+    <li><b>手機 PDF 的「會不會蝕錢」和「每年升跌」改用逐股模擬</b>，和例子一致。例如 2000 年由 −12% 改為 −16%，2011 年由 −32% 改為 −27%，2020 年由 +380% 改為 +347%，2025 年由 +66% 改為 +70%；蝕錢的年份由 12 年變 11 年。</li>
+  </ol>
+  <h3>核對過沒有問題的地方</h3>
+  <ul class="plain">
+    <li><b>另外寫一個模擬器重算全部 300 個例子</b>：最後金額相差少於 0.01%，年化回報相差少於 0.05 個百分點；本金、股數、最大跌幅、每筆賺蝕、賺蝕次數全部一致；「現金利息減手續費」和獨立計算相差少於 $1。</li>
+    <li><b>每日推送的程式（另外寫的）和回測比較</b>：用同一套納指數據，1990 年至今 9,272 個交易日，核心倉位 100% 一致。唯一分別是撈底成交：推送只有收市價，回測用盤中最低價，共 376 日不同。</li>
+    <li><b>市場數據</b>：QQQ 和 TQQQ 每年回報和公開數據一致（例如 TQQQ 2022 年 −79.1%、2023 年 +198%）；IEF 每年相差 0–1 個百分點（用每週數據，年頭年尾會攤分）。</li>
+    <li><b>沒有漏日子</b>：只有 911、2007 年 1 月 2 日（福特國葬）和 2012 年颶風 Sandy 休市。</li>
+  </ul>
+</section>
+
+  </div>
+
+  <p class="note">以上全部是歷史回測和模擬，不保證將來有同樣回報；不是投資或稅務建議，製作者不是持牌財務顧問。</p>
+</div>
+
+<script>
+// Exact account replay for v8 examples, shared by Node (precompute + checks) and the published page (on-demand ledgers).
+// Same rules as sim7.js: $10,000 at the start, $400 at each month start; trade to target when the target changes; at a month
+// start without a change, full rebalance if drift > 10%, else the new cash goes toward the targets; ladder fills intraday.
+// Adds: average-cost P&L per sale (% of the sold lot's cost, % of the account), cumulative gains and losses, account drawdown
+// episodes (peak / trough / recovery), drawdown without deposits (unit value), and an underwater series for the chart.
+(function (root) {
+  const COST = 0.0005, SLIP = 0.003;
+  // B: {D, px, bpx, rf, ms}; W: {wT(i), wB(i), ev(i)} accessors; o: {initial, monthly, band, ledger: [], curve: [], daily: []}
+  function simulate(B, W, i0, i1, o) {
+    o = o || {};
+    const initial = o.initial ?? 10000, monthly = o.monthly ?? 400, band = o.band ?? 0.10, L = o.ledger, curve = o.curve, daily = o.daily;
+    let shT = 0, unB = 0, cash = 0, contrib = 0, lastT = NaN, lastB = NaN;
+    let peak = 0, peakI = i0, mdd = 0, ep = null; const eps = [];            // account value incl. deposits
+    let units = 0, navPk = 0, navMdd = 0;                                    // unit value (deposits excluded)
+    let S = 0, BT = 0, U = 0, BB = 0, real = 0, gain = 0, loss = 0, nW = 0, nL = 0, bondReal = 0, ddSince = 0;
+    const flows = [], y0 = Date.parse(B.D[i0]);
+    const val = (i, pxT) => shT * (pxT === undefined ? B.px[i] : pxT) + unB * B.bpx[i] + cash;
+    let depToday = 0;
+    const trade = (i, dT, dB, pxT, why, extra) => {
+      extra = extra || {};
+      const Vb = val(i, pxT), c = Math.abs(dT) * (COST + (extra.slip || 0)) + Math.abs(dB) * COST;
+      const shB = shT, uB = unB, cashB = cash;
+      shT += dT / pxT; unB += dB / B.bpx[i]; cash -= dT + dB + c;
+      // average-cost bookkeeping (TQQQ and bonds)
+      let pnl = null, pctPos = null, pctAcct = null;
+      if (dT > 0.5) { S += dT / pxT; BT += dT; extra.avg = BT / S; }
+      else if (dT < -0.5) { const sold = -dT / pxT, avg = S > 0 ? BT / S : 0, cost = sold * avg; extra.avg = avg; extra.cost = cost; pnl = sold * pxT - cost; BT -= cost; S -= sold; if (S < 1e-9) { S = 0; BT = 0; }
+        real += pnl; if (Math.round(pnl) >= 0) { gain += pnl; nW++; } else { loss += pnl; nL++; } pctPos = cost > 0 ? pnl / cost : null; pctAcct = Vb > 0 ? pnl / Vb : null; }
+      if (dB > 0.5) { U += dB / B.bpx[i]; BB += dB; }
+      else if (dB < -0.5) { const sold = -dB / B.bpx[i], avg = U > 0 ? BB / U : 0; bondReal += -dB - sold * avg; BB -= sold * avg; U -= sold; if (U < 1e-9) { U = 0; BB = 0; } }
+      if (L && (Math.abs(dT) > 0.5 || Math.abs(dB) > 0.5)) { const V = val(i, pxT);
+        L.push({i, why, dT, dB, pxT, sh: dT / pxT, V, wT: shT * pxT / V, wB: unB * B.bpx[i] / V, pnl, pctPos, pctAcct, real, gain, loss, contrib, peak, k: extra.k, lev: extra.lev, txt: extra.txt, intraday: !!extra.intraday,
+          Vb, fee: c, shB, shA: shT, uB, uA: unB, cashB, cashA: cash, bpx: B.bpx[i], dep: depToday, xT: extra.xT, xB: extra.xB, curT: extra.curT, curB: extra.curB, prevT: extra.prevT, drift: extra.drift, avgB: extra.avg, cost: extra.cost}); }
+    };
+    for (let i = i0; i <= i1; i++) {
+      depToday = 0;
+      if (i > i0) {
+        cash *= 1 + B.rf[i - 1];
+        const evs = W.ev(i);
+        if (evs) for (const e of evs) { // intraday ladder fills, bonds at yesterday's price for the account value
+          const p = B.px[i - 1] * e.f, V = shT * p + unB * B.bpx[i - 1] + cash;
+          const c0 = Math.abs(e.u * V - shT * p) * (COST + (e.typ === 'stop' ? SLIP : 0)), tgt = e.u * (V - c0), d = tgt - shT * p;
+          const need = d + Math.abs(d) * COST - Math.max(cash, 0), dB = d > 0 && need > 0 ? -Math.min(unB * B.bpx[i], need / (1 - COST)) : 0;
+          trade(i, d, dB, p, e.typ === 'buy' ? 'ladderBuy' : 'ladderStop', {k: e.k, lev: e.lev, txt: e.txt, slip: e.typ === 'stop' ? SLIP : 0, intraday: true, xT: e.u, prevT: lastT, curT: V > 0 ? shT * p / V : 0, curB: V > 0 ? unB * B.bpx[i - 1] / V : 0});
+          lastT = e.u;
+        }
+      }
+      const ms = i === i0 || B.ms[i] === 1;
+      if (ms) { const add = i === i0 ? initial : monthly; const vPre = val(i); depToday = add;
+        if (i === i0) units = add; else units += add / (vPre / units);
+        cash += add; contrib += add; flows.push([(Date.parse(B.D[i]) - y0) / 3.15576e10, -add]); }
+      const xT = W.wT(i), xB = W.wB(i), V = val(i), curT = shT * B.px[i] / V, curB = unB * B.bpx[i] / V;
+      const changed = i === i0 || Math.abs(xT - lastT) > 1e-9 || Math.abs(xB - lastB) > 1e-9;
+      const net = (tT, tB) => { const c = COST * (Math.abs(tT * V - shT * B.px[i]) + Math.abs(tB * V - unB * B.bpx[i])), V2 = V - c; return [tT * V2 - shT * B.px[i], tB * V2 - unB * B.bpx[i]]; };
+      const ctx = {xT, xB, curT, curB, prevT: lastT, prevB: lastB}, nL0 = L ? L.length : 0;
+      if (changed) { const [a, b] = net(xT, xB); trade(i, a, b, B.px[i], i === i0 ? 'start' : 'signal', ctx); }
+      else if (ms) {
+        const drift = Math.abs(curT - xT) + Math.abs(curB - xB); ctx.drift = drift;
+        if (drift > band) { const [a, b] = net(xT, xB); trade(i, a, b, B.px[i], 'rebal', ctx); }
+        else { const nT = Math.max(0, xT * V - shT * B.px[i]), nB = Math.max(0, xB * V - unB * B.bpx[i]), tot = nT + nB, bud = Math.max(0, Math.min(cash, tot) / (1 + COST));
+          if (tot > 0 && bud > 0.5) trade(i, nT / tot * bud, nB / tot * bud, B.px[i], 'monthly', ctx); }
+      }
+      if (L && ms && L.length === nL0) L.push({i, why: 'deposit', dT: 0, dB: 0, pxT: B.px[i], sh: 0, V: val(i), wT: shT * B.px[i] / val(i), wB: unB * B.bpx[i] / val(i), pnl: null, real, gain, loss, contrib, peak,
+        Vb: val(i), fee: 0, shB: shT, shA: shT, uB: unB, uA: unB, cashB: cash, cashA: cash, bpx: B.bpx[i], dep: depToday, xT, xB, curT, curB, intraday: false});
+      lastT = xT; lastB = xB;
+      const Vn = val(i); if (daily) daily.push(Vn);
+      // drawdown episodes of the account value (deposits included): a new high closes the open episode
+      if (Vn >= peak) { if (ep) { ep.rec = i; eps.push(ep); ep = null; } peak = Vn; peakI = i; }
+      else { const d = Vn / peak - 1; if (!ep) ep = {pk: peakI, pkV: peak, tr: i, trV: Vn, dd: d, rec: -1}; else if (d < ep.dd) { ep.tr = i; ep.trV = Vn; ep.dd = d; } }
+      const dNow = peak > 0 ? Vn / peak - 1 : 0; if (dNow < mdd) mdd = dNow; if (dNow < ddSince) ddSince = dNow;
+      const nav = Vn / units; if (nav > navPk) navPk = nav; navMdd = Math.min(navMdd, nav / navPk - 1);
+      if (curve && (ms || i === i1)) { curve.push([B.D[i], Math.round(Vn), contrib, +(ddSince * 100).toFixed(1)]); ddSince = 0; }
+    }
+    if (ep) eps.push(ep);
+    const V = val(i1); flows.push([(Date.parse(B.D[i1]) - y0) / 3.15576e10, V]);
+    eps.sort((a, b) => a.dd - b.dd);
+    const pxEnd = B.px[i1], unreal = S * pxEnd - BT, bondPnl = bondReal + (U * B.bpx[i1] - BB);
+    return {final: V, contrib, acctDD: mdd, navDD: navMdd, eps, flows, shT, unB, cash, pxT: pxEnd, pxB: B.bpx[i1],
+      gain, loss, nW, nL, real, unreal, bond: bondPnl, other: V - contrib - real - unreal - bondPnl};
+  }
+  function xirr(flows) { const f = r => flows.reduce((a, [y, v]) => a + v / Math.pow(1 + r, y), 0); let lo = -0.99, hi = 10; if (f(lo) * f(hi) > 0) return NaN; for (let k = 0; k < 200; k++) { const m = (lo + hi) / 2; if (f(lo) * f(m) <= 0) hi = m; else lo = m; } return (lo + hi) / 2; }
+  const api = {simulate, xirr, COST, SLIP};
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SimCore = api;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+// Shared by the published page and the Node checks: rebuild the base series from base.json, rank every start of a holding period,
+// cut the result bands, summarise drawdowns, and replay one start with the shared simulator (sim_core.js) for its ledger.
+(function (root) {
+  const POST_FROM = '2010-02-11';
+  function buildBase(b) {
+    const n = b.px.length, D = new Array(n); let t = Date.parse(b.d0 + 'T00:00:00Z'); D[0] = b.d0;
+    for (let k = 1; k < n; k++) { t += b.days[k - 1] * 864e5; D[k] = new Date(t).toISOString().slice(0, 10); }
+    const ms = new Uint8Array(n), msP = new Int32Array(n);
+    for (let k = 1; k < n; k++) { ms[k] = D[k].slice(5, 7) !== D[k - 1].slice(5, 7) ? 1 : 0; msP[k] = msP[k - 1] + ms[k]; }
+    const fill = ch => { const a = new Float64Array(n); let q = 0; for (let k = 0; k < n; k++) { while (q + 1 < ch.length && ch[q + 1][0] <= k) q++; a[k] = ch[q][1]; } return a; };
+    const wT = fill(b.wT), wB = fill(b.wB);
+    const EV = new Map(b.ev.map(([k, es]) => [k, es.map(e => ({f: e.f, u: e.u, typ: e.s ? 'stop' : 'buy', k: e.k, txt: e.t}))]));
+    const RS = new Map(b.rs);
+    const B = {D, px: Float64Array.from(b.px), bpx: Float64Array.from(b.bpx), rf: Float64Array.from(b.rf), ms};
+    const postK = D.findIndex(d => d >= POST_FROM);
+    return {n, D, ms, msP, wT, wB, EV, RS, B, postK, end: b.end,
+      W8: {wT: k => wT[k], wB: k => wB[k], ev: k => EV.get(k)}, WT: {wT: () => 1, wB: () => 0, ev: () => undefined}};
+  }
+  // one holding period: per-start arrays (start k = index in the base series)
+  function horizon(X, w) {
+    const N = w.n, rows = new Array(N);
+    for (let k = 0; k < N; k++) { const e = k + w.e[k];
+      rows[k] = {k, s: k, e, contrib: 10000 + 400 * (X.msP[e] - X.msP[k]), f: w.f[k], t: w.t[k], irr: w.r[k] / 10, dd: w.d[k] / 10, nd: w.nd[k] / 10, td: w.td[k] / 10,
+        pk: w.p[k] < 0 ? -1 : k + w.p[k], tr: w.q[k] < 0 ? -1 : k + w.q[k], rec: w.v[k] < 0 ? -1 : k + w.v[k]}; }
+    return rows;
+  }
+  // population: 'p' = starts from 2010-02-11 (real TQQQ), 'a' = every start from 1990-01-02; sorted by final amount (ties: earlier start first)
+  function population(X, rows, pop) {
+    const list = (pop === 'p' ? rows.filter(r => r.s >= X.postK) : rows).map(r => Object.assign({}, r)); // copies: ranks differ by population
+    list.sort((a, b) => a.f - b.f || a.s - b.s);
+    const N = list.length; list.forEach((r, i) => { r.pos = i; r.pct = N > 1 ? i / (N - 1) * 100 : 50; r.worst = i + 1; r.best = N - i; });
+    return list;
+  }
+  const BANDS = {
+    w1: {lab: '最差一次', sub: '第 1–3 差', range: N => [0, Math.min(3, N)]},
+    w5: {lab: '最差 5%', sub: '最低 5%', range: N => [0, Math.ceil(0.05 * N)]},
+    w10: {lab: '最差 10%', sub: '最低 10%', range: N => [0, Math.ceil(0.10 * N)]},
+    mid: {lab: '中位數附近', sub: '第 45–55 百分位', range: N => [Math.floor(0.45 * N), Math.max(Math.floor(0.45 * N) + 1, Math.floor(0.55 * N))]},
+    b10: {lab: '最好 10%', sub: '最高 10%', range: N => [N - Math.ceil(0.10 * N), N]},
+    b5: {lab: '最好 5%', sub: '最高 5%', range: N => [N - Math.ceil(0.05 * N), N]},
+    b1: {lab: '最好一次', sub: '第 1–3 好', range: N => [N - Math.min(3, N), N]},
+    all: {lab: '全部', sub: '100%', range: N => [0, N]},
+  };
+  const BAND_ORDER = ['w1', 'w5', 'w10', 'mid', 'b10', 'b5', 'b1', 'all'];
+  function band(list, b) { const [lo, hi] = BANDS[b].range(list.length); return list.slice(lo, hi); }
+  const QS = [0, 5, 10, 25, 50, 75, 90, 95, 100];
+  const at = (sorted, q) => sorted[Math.round(q / 100 * (sorted.length - 1))];
+  // drawdown summary over a population: percentiles of the account's deepest fall (v8 and TQQQ DCA), 5% histogram, durations
+  function ddSummary(X, list) {
+    const N = list.length, byD = list.slice().sort((a, b) => a.dd - b.dd || a.s - b.s), byT = list.slice().sort((a, b) => a.td - b.td || a.s - b.s);
+    const hist = (key) => { const h = new Array(20).fill(0); for (const r of list) h[Math.min(19, Math.floor(r[key] / 5))]++; return h; };
+    const days = (a, b) => (Date.parse(X.D[b]) - Date.parse(X.D[a])) / 864e5;
+    const fall = [], back = []; let open = 0;
+    for (const r of list) { if (r.pk < 0) continue; fall.push(days(r.pk, r.tr)); if (r.rec >= 0) back.push(days(r.tr, r.rec)); else open++; }
+    const med = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.floor((s.length - 1) / 2)]; };
+    return {N, q: [0, 10, 25, 50, 75, 90, 100].map(q => ({q, v8: at(byD, q), tq: at(byT, q)})), h8: hist('dd'), hT: hist('td'),
+      over: [20, 30, 40, 50].map(x => ({x, v8: list.filter(r => r.dd >= x).length / N, tq: list.filter(r => r.td >= x).length / N})),
+      fallMed: med(fall), backMed: med(back), open: open / N, recovered: back.length / N};
+  }
+  function coverage(X, list, sel) { // per start year: windows in the population, and how many of them fall in the selected band
+    const tot = new Map(), hit = new Map();
+    for (const r of list) { const y = X.D[r.s].slice(0, 4); tot.set(y, (tot.get(y) || 0) + 1); }
+    for (const r of sel) { const y = X.D[r.s].slice(0, 4); hit.set(y, (hit.get(y) || 0) + 1); }
+    return [...tot.keys()].sort().map(y => ({y, n: tot.get(y), k: hit.get(y) || 0}));
+  }
+  // ledger wording (same as ledgerY.js): the reasons that point the same way as the trade come first
+  function why(X, r) {
+    if (r.why === 'start') return '開始：$10,000 按當時目標倉位買入';
+    if (r.why === 'monthly') return '月初入金 $400，按目標倉位買入';
+    if (r.why === 'rebal') return '月初倉位偏離目標超過 10%，調回目標';
+    if (r.why === 'ladderBuy' || r.why === 'ladderStop') return r.txt;
+    const U = X.RS.get(r.i) || []; if (!U.length) return '收市時微調到目標倉位';
+    const up = r.dT >= 0, main = U.filter(x => !!x[1] === up).map(x => x[0]), other = U.filter(x => !!x[1] !== up).map(x => x[0]);
+    return main.length ? main.join('；') + (other.length ? `（同日亦有：${other.join('；')}）` : '') : U.map(x => x[0]).join('；');
+  }
+  function replay(X, Sim, s, e) {
+    const L = [], d8 = [], dT = [];
+    const r = Sim.simulate(X.B, X.W8, s, e, {ledger: L, daily: d8}), t = Sim.simulate(X.B, X.WT, s, e, {daily: dT});
+    for (const x of L) x.text = why(X, x);
+    return {r, t, L, d8, dT, irr: Sim.xirr(r.flows)};
+  }
+  const api = {buildBase, horizon, population, band, BANDS, BAND_ORDER, QS, at, ddSummary, coverage, why, replay, POST_FROM};
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ExCore = api;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+// v8 daily signal state, computed from the Nasdaq-100 official close and the monthly 10-year Treasury yield.
+// Same rules and the same order of steps as the daily push script (push/push_main.js) and the backtest engine (eng7.js with V8):
+// on each trading day i the target comes from the close of day i-1 (traded at the close of day i); ladder orders placed after
+// close i-1 fill during day i at min(open, level) when the low reaches 0.1% below the level.
+// Shared by the published page (to explain every trade) and the Node checks (sig_check.js: must equal the engine on every day).
+(function (root) {
+  const LV = [-0.18, -0.20, -0.22, -0.24, -0.26, -0.28, -0.30], NL = LV.length, W1 = 1 / NL, PAIRS = [120, 150, 200];
+  const prevM = s => { let [y, m] = s.split('-').map(Number); m--; if (!m) { m = 12; y--; } return `${y}-${String(m).padStart(2, '0')}`; };
+  // S = {D: ['YYYY-MM-DD', ...], C: closes, O: open / previous close, L: low / previous close (1 = no intraday data), gs: [['YYYY-MM', yield %], ...]}
+  function build(S) {
+    const D = S.D, n = D.length, C = Float64Array.from(S.C), O = Float64Array.from(S.O), Lo = Float64Array.from(S.L);
+    const sma = k => { const a = new Float64Array(n).fill(NaN); let s = 0; for (let i = 0; i < n; i++) { s += C[i]; if (i >= k) s -= C[i - k]; if (i >= k - 1) a[i] = s / k; } return a; };
+    const S20 = sma(20), S50 = sma(50), SL = [sma(120), sma(150), sma(200)], S200 = SL[2];
+    const lr = new Float64Array(n); for (let i = 1; i < n; i++) lr[i] = Math.log(C[i] / C[i - 1]);
+    const V20 = new Float64Array(n).fill(NaN); { let s = 0, q = 0; for (let i = 1; i < n; i++) { s += lr[i]; q += lr[i] * lr[i]; if (i > 20) { s -= lr[i - 20]; q -= lr[i - 20] * lr[i - 20]; } if (i >= 20) V20[i] = Math.sqrt(Math.max(0, (q - s * s / 20) / 19) * 252); } }
+    const VA = new Float64Array(n).fill(NaN); { let sm = 0, c = 0; for (let i = 0; i < n; i++) { if (!isNaN(V20[i])) { sm += V20[i]; c++; } if (i >= 252 && !isNaN(V20[i - 252])) { sm -= V20[i - 252]; c--; } if (c >= 200) VA[i] = sm / c; } }
+    const HI = new Float64Array(n), HIi = new Int32Array(n); { const q = []; for (let i = 0; i < n; i++) { while (q.length && C[q[q.length - 1]] <= C[i]) q.pop(); q.push(i); if (q[0] <= i - 252) q.shift(); HI[i] = C[q[0]]; HIi[i] = q[0]; } }
+    const DD = new Float64Array(n); for (let i = 0; i < n; i++) DD[i] = C[i] / HI[i] - 1;
+    const wd = d => new Date(d + 'T00:00:00Z').getUTCDay();
+    const newWeek = i => i > 0 && (wd(D[i]) <= wd(D[i - 1]) || (Date.parse(D[i]) - Date.parse(D[i - 1])) > 3 * 864e5);
+    const fastFrom = j => { for (let q = j; q >= Math.max(0, j - 63); q--) if (C[q] >= HI[j] * 0.999) return q; return -1; }; // latest close at the high within 63 days
+    const fastOk = j => fastFrom(j) >= 0;
+    const gsM = new Map(S.gs);
+    const bondInfo = d => { const m = prevM(d.slice(0, 7)), y = gsM.get(m); let s = 0, c = 0, mm = m; for (let k = 0; k < 12; k++) { const v = gsM.get(mm); if (v !== undefined) { s += v; c++; } mm = prevM(mm); }
+      return {m, y, avg: c ? s / c : NaN, up: y !== undefined && c === 12 && y < s / c}; };
+    // per-day state (index = trading day i; values describe the target for day i, computed from close i-1)
+    const tgt = new Float64Array(n).fill(NaN), core = new Float64Array(n).fill(NaN), lad = new Float64Array(n), gmA = new Float64Array(n).fill(NaN),
+      vinA = new Float64Array(n).fill(NaN), voutA = new Float64Array(n).fill(NaN), tOnA = new Uint8Array(n), wkA = new Uint8Array(n), hotA = new Uint8Array(n),
+      earlyA = new Uint8Array(n), runA = new Int16Array(n * 3), xkA = new Float64Array(n * 3), cashA = new Uint8Array(n), bondA = new Uint8Array(n),
+      actA = new Uint8Array(n), armA = new Uint8Array(n), warm = new Uint8Array(n);
+    const LAD = new Map(); // i -> {ent, stp, mx, fills: [{k, P, f, open, low}], stops: [{k, stop, entry, trailing}], done: [k...], rearm: bool}
+    const act = new Array(NL).fill(0), arm = new Array(NL).fill(1), ent = new Array(NL).fill(0), stp = new Array(NL).fill(0), mx = new Array(NL).fill(0);
+    let gm = 1, tOn = null, hot = false, cashOn = false; const run = [0, 0, 0];
+    const ladP = () => Math.min(1, act.reduce((a, b) => a + b, 0) * W1);
+    const live = () => act.some((a, k) => !a && arm[k]);
+    for (let i = 1; i < n; i++) {
+      const j = i - 1;
+      if (j < 260 || isNaN(S200[j]) || isNaN(VA[j])) { warm[i] = 1; continue; }
+      const c = C[j], nw = new Array(NL).fill(0), rec = {fills: [], stops: [], done: [], rearm: false};
+      // 1) resting ladder orders fill during day i, unless a stop at close j cancels them (that stop is judged on close j, before day i)
+      const pend = DD[j] <= -0.05 && act.some((a, k) => a && c < stp[k]);
+      if (fastOk(j) && !pend) {
+        for (let k = 0; k < NL; k++) if (!act[k] && arm[k]) { const P = HI[j] * (1 + LV[k]), low = Lo[i] * c, open = O[i] * c;
+          if (low <= P * 0.999) { const f = Math.min(open, P); act[k] = 1; nw[k] = 1; ent[k] = f; stp[k] = f * 0.85; mx[k] = f; rec.fills.push({k, P, f, open, low}); } } }
+      // 2) core from close j: trend lights (first trading day of each week), volatility multiplier, overheat cap, early rebuy
+      const wkNew = newWeek(i);
+      if (tOn === null) tOn = SL.map(a => S50[j] > a[j]);
+      if (wkNew) tOn = SL.map(a => S50[j] > a[j]);
+      const vin = Math.min(0.25, Math.max(0.20, 1.1 * VA[j])), vout = Math.min(0.32, Math.max(0.28, 1.4 * VA[j]));
+      const e = c / S200[j] - 1; hot = hot ? e >= 0.15 : e >= 0.30; const x0 = hot ? 0.5 : 1;
+      gm = Math.round(Math.min(1, Math.max(0, (vout - V20[j]) / (vout - vin))) * 3) / 3;
+      let sum = 0, early = false;
+      for (let k = 0; k < 3; k++) { const cap = tOn[k] ? gm : 0; let xk = Math.min(x0, cap); const ok = cap < x0 && c > S20[j] && V20[j] < 0.30;
+        run[k] = ok ? run[k] + 1 : 0; if (run[k] >= 2) { xk = 1; early = true; } sum += xk; runA[i * 3 + k] = run[k]; xkA[i * 3 + k] = xk; }
+      const xc = sum / 3;
+      // 3) ladder bookkeeping on close j (tranches bought during day i are not judged on close j)
+      if (DD[j] > -0.05) { for (let k = 0; k < NL; k++) { if (!arm[k]) rec.rearm = true; arm[k] = 1; } for (let k = 0; k < NL; k++) if (!nw[k] && act[k]) { act[k] = 0; rec.done.push(k); } }
+      for (let k = 0; k < NL; k++) if (act[k] && !nw[k] && c < stp[k]) { act[k] = 0; rec.stops.push({k, stop: stp[k], entry: ent[k], trailing: stp[k] > ent[k] * 0.851}); for (let q = 0; q < NL; q++) arm[q] = 0; }
+      for (let k = 0; k < NL; k++) if (act[k] && !nw[k]) { mx[k] = Math.max(mx[k], c); if (mx[k] >= ent[k] * 1.10) stp[k] = Math.max(stp[k], mx[k] * 0.88); }
+      const lv = live(); if (!cashOn) cashOn = lv && DD[j] <= -0.10 && fastOk(j); else if (!lv || DD[j] > -0.05 || !fastOk(j)) cashOn = false;
+      const lp = ladP();
+      tgt[i] = Math.max(xc, lp); core[i] = xc; lad[i] = lp; gmA[i] = gm; vinA[i] = vin; voutA[i] = vout; tOnA[i] = (tOn[0] ? 1 : 0) | (tOn[1] ? 2 : 0) | (tOn[2] ? 4 : 0);
+      wkA[i] = wkNew ? 1 : 0; hotA[i] = hot ? 1 : 0; earlyA[i] = early ? 1 : 0; cashA[i] = cashOn ? 1 : 0; bondA[i] = !cashOn && bondInfo(D[i]).up ? 1 : 0;
+      let am = 0, rm = 0; for (let k = 0; k < NL; k++) { if (act[k]) am |= 1 << k; if (arm[k]) rm |= 1 << k; } actA[i] = am; armA[i] = rm;
+      if (am || rec.fills.length || rec.stops.length || rec.done.length || rec.rearm) LAD.set(i, {...rec, ent: ent.slice(), stp: stp.slice(), mx: mx.slice()});
+    }
+    return {n, D, C, O, Lo, S20, S50, SL, S200, V20, VA, HI, HIi, DD, tgt, core, lad, gmA, vinA, voutA, tOnA, wkA, hotA, earlyA, runA, xkA, cashA, bondA, actA, armA, warm, LAD,
+      LV, PAIRS, fastFrom, bondInfo, newWeek};
+  }
+  // the bond / cash split of the money not in TQQQ, as the engine does it: (1 - target) in bonds when the bond light is on and not in cash mode
+  const wB = (G, i) => G.bondA[i] ? 1 - G.tgt[i] : 0;
+  const frac = g => g >= 0.99 ? '1' : g >= 0.6 ? '2/3' : g >= 0.3 ? '1/3' : '0';
+  const p1 = x => (x * 100).toFixed(1) + '%', n0 = x => Math.round(x).toLocaleString('en-US');
+  // what changed between day i-1 and day i (each item: text, +1 buy side / -1 sell side / 0 neutral)
+  function reasons(G, i) {
+    const R = [], j = i - 1; if (G.warm[i] || G.warm[i - 1] || isNaN(G.tgt[i - 1])) return R;
+    for (let k = 0; k < 3; k++) { const a = (G.tOnA[i - 1] >> k) & 1, b = (G.tOnA[i] >> k) & 1;
+      if (a !== b) R.push([b ? `第 ${k + 1} 盞趨勢燈亮：50 日線（${n0(G.S50[j])}）升穿 ${G.PAIRS[k]} 日線（${n0(G.SL[k][j])}）` : `第 ${k + 1} 盞趨勢燈熄：50 日線（${n0(G.S50[j])}）跌穿 ${G.PAIRS[k]} 日線（${n0(G.SL[k][j])}）`, b ? 1 : -1]); }
+    if (frac(G.gmA[i - 1]) !== frac(G.gmA[i])) R.push([`波幅倍數 ${frac(G.gmA[i - 1])} → ${frac(G.gmA[i])}：20 日波幅 ${p1(G.V20[j])}（綠燈 ${p1(G.vinA[i])}、紅燈 ${p1(G.voutA[i])}）`, G.gmA[i] > G.gmA[i - 1] ? 1 : -1]);
+    if (G.hotA[i - 1] !== G.hotA[i]) R.push(G.hotA[i] ? [`過熱：納指高過 200 日線 ${p1(G.C[j] / G.S200[j] - 1)}（30% 或以上），每盞燈最多算一半`, -1] : [`過熱解除：納指回落到 200 日線 +${p1(G.C[j] / G.S200[j] - 1)}（低過 15%）`, 1]);
+    for (let k = 0; k < 3; k++) { const a = G.runA[(i - 1) * 3 + k] >= 2, b = G.runA[i * 3 + k] >= 2;
+      if (!a && b) R.push([`提早回補（第 ${k + 1} 組）：連續 2 日收市高過 20 日線（${n0(G.S20[j])}），20 日波幅 ${p1(G.V20[j])} 低過 30%`, 1]);
+      if (a && !b && G.xkA[i * 3 + k] < 1 - 1e-9) R.push([G.C[j] <= G.S20[j] ? `提早回補取消（第 ${k + 1} 組）：收市 ${n0(G.C[j])} 跌穿 20 日線 ${n0(G.S20[j])}` : G.V20[j] >= 0.30 ? `提早回補取消（第 ${k + 1} 組）：20 日波幅升到 ${p1(G.V20[j])}` : `提早回補結束（第 ${k + 1} 組）：交回趨勢燈和波幅倍數`, -1]); }
+    const L = G.LAD.get(i);
+    if (L) { for (const s of L.stops) R.push([s.trailing ? `撈底第 ${s.k + 1} 段移動止蝕：收市 ${n0(G.C[j])} 低過止蝕位 ${n0(s.stop)}（買入後最高收市 × 0.88），其餘撈底單取消` : `撈底第 ${s.k + 1} 段止蝕：收市 ${n0(G.C[j])} 低過止蝕位 ${n0(s.stop)}（買入價 ${n0(s.entry)} × 0.85），其餘撈底單取消`, -1]);
+      if (L.done.length) R.push([`撈底完成：納指收市 ${n0(G.C[j])} 回到 52 週高位 ${n0(G.HI[j])} 的 5% 以內，撈底部分結束，交回核心`, -1]); }
+    if (G.cashA[i - 1] !== G.cashA[i]) R.push(G.cashA[i] ? [`急跌現金模式：納指距 52 週高位 ${p1(-G.DD[j])}（10% 或以上），閒置資金轉做現金，準備撈底單`, 0] : ['急跌現金模式解除：閒置資金按債券燈放回 IEF 或現金', 0]);
+    if (G.bondA[i - 1] !== G.bondA[i] && !(G.cashA[i - 1] !== G.cashA[i])) { const b = G.bondInfo(G.D[i]);
+      R.push(G.bondA[i] ? [`債券燈亮：${b.m} 平均 10 年債息 ${b.y.toFixed(2)}% 低過 12 個月平均 ${b.avg.toFixed(2)}%，閒置資金買 IEF`, 0] : [`債券燈熄：${b.m} 平均 10 年債息 ${b.y.toFixed(2)}% 不低過 12 個月平均 ${b.avg.toFixed(2)}%，IEF 轉回現金`, 0]); }
+    return R;
+  }
+  const api = {build, wB, reasons, frac, LV};
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SigCore = api;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+const TL = {"c2020":[{"date":"2020-02-25","from":100,"to":67,"dd":-0.091,"ddSig":-0.066,"fill":false,"why":["波幅倍數 1 → 2/3（20 日波幅 23.4%，綠燈 20.0%、紅燈 28.0%）"],"core":67,"lad":0},{"date":"2020-02-26","from":67,"to":33,"dd":-0.087,"ddSig":-0.091,"fill":false,"why":["波幅倍數 2/3 → 1/3（20 日波幅 24.3%，綠燈 20.0%、紅燈 28.0%）"],"core":33,"lad":0},{"date":"2020-02-27","from":33,"to":67,"dd":-0.132,"ddSig":-0.087,"fill":false,"why":["波幅倍數 1/3 → 2/3（20 日波幅 23.6%，綠燈 20.0%、紅燈 28.0%）"],"core":67,"lad":0},{"date":"2020-02-28","from":67,"to":0,"dd":-0.129,"ddSig":-0.132,"fill":false,"why":["波幅倍數 2/3 → 0（20 日波幅 29.4%，綠燈 20.0%、紅燈 28.0%）","急跌現金模式：債券轉現金"],"core":0,"lad":0},{"date":"2020-03-09","from":0,"to":14,"dd":-0.182,"ddSig":-0.122,"fill":true,"why":["撈底第 1 段成交（距高位 -18.4%）"],"core":0,"lad":1},{"date":"2020-03-12","from":14,"to":57,"dd":-0.253,"ddSig":-0.176,"fill":true,"why":["撈底第 2 段成交（距高位 -23.2%）","撈底第 3 段成交（距高位 -23.2%）","撈底第 4 段成交（距高位 -24.0%）"],"core":0,"lad":4},{"date":"2020-03-16","from":57,"to":86,"dd":-0.278,"ddSig":-0.177,"fill":true,"why":["撈底第 5 段成交（距高位 -26.5%）","撈底第 6 段成交（距高位 -28.0%）"],"core":0,"lad":6},{"date":"2020-03-23","from":86,"to":100,"dd":-0.279,"ddSig":-0.28,"fill":true,"why":["急跌現金模式解除","撈底第 7 段成交（距高位 -30.0%）"],"core":0,"lad":7},{"date":"2020-05-12","from":100,"to":0,"dd":-0.062,"ddSig":-0.043,"fill":false,"why":["撈底完成：回到高位 5% 內"],"core":0,"lad":0},{"date":"2020-05-21","from":0,"to":100,"dd":-0.035,"ddSig":-0.024,"fill":false,"why":["提早回補：連續 2 日收市高過 20 日線，波幅 24.9% \u003c 30%"],"core":100,"lad":0},{"date":"2020-06-29","from":100,"to":67,"dd":-0.024,"ddSig":-0.035,"fill":false,"why":["波幅倍數 1 → 2/3（20 日波幅 26.5%，綠燈 25.0%、紅燈 32.0%）"],"core":67,"lad":0},{"date":"2020-07-01","from":67,"to":100,"dd":0,"ddSig":-0.005,"fill":false,"why":["提早回補：連續 2 日收市高過 20 日線，波幅 27.4% \u003c 30%"],"core":100,"lad":0}],"c2022":[{"date":"2021-12-08","from":100,"to":67,"dd":-0.011,"ddSig":-0.015,"fill":false,"why":["波幅倍數 1 → 2/3（20 日波幅 21.8%，綠燈 20.0%、紅燈 28.0%）"],"core":67,"lad":0},{"date":"2021-12-09","from":67,"to":100,"dd":-0.026,"ddSig":-0.011,"fill":false,"why":["提早回補：連續 2 日收市高過 20 日線，波幅 21.6% \u003c 30%"],"core":100,"lad":0},{"date":"2021-12-10","from":100,"to":67,"dd":-0.015,"ddSig":-0.026,"fill":false,"why":["提早回補取消：收市跌穿 20 日線"],"core":67,"lad":0},{"date":"2021-12-16","from":67,"to":33,"dd":-0.043,"ddSig":-0.017,"fill":false,"why":["波幅倍數 2/3 → 1/3（20 日波幅 24.1%，綠燈 20.0%、紅燈 28.0%）"],"core":33,"lad":0},{"date":"2021-12-22","from":33,"to":0,"dd":-0.024,"ddSig":-0.035,"fill":false,"why":["波幅倍數 1/3 → 0（20 日波幅 26.9%，綠燈 20.0%、紅燈 28.0%）"],"core":0,"lad":0},{"date":"2021-12-27","from":0,"to":100,"dd":0,"ddSig":-0.016,"fill":false,"why":["提早回補：連續 2 日收市高過 20 日線，波幅 27.3% \u003c 30%"],"core":100,"lad":0},{"date":"2022-01-06","from":100,"to":33,"dd":-0.049,"ddSig":-0.048,"fill":false,"why":["波幅倍數 2/3 → 1/3（20 日波幅 24.2%，綠燈 20.0%、紅燈 28.0%）","提早回補取消：收市跌穿 20 日線"],"core":33,"lad":0},{"date":"2022-01-10","from":33,"to":67,"dd":-0.058,"ddSig":-0.059,"fill":false,"why":["波幅倍數 1/3 → 2/3（20 日波幅 23.8%，綠燈 20.0%、紅燈 28.0%）"],"core":67,"lad":0},{"date":"2022-01-31","from":67,"to":33,"dd":-0.099,"ddSig":-0.128,"fill":false,"why":["波幅倍數 2/3 → 1/3（20 日波幅 26.2%，綠燈 20.0%、紅燈 28.0%）"],"core":33,"lad":0},{"date":"2022-02-01","from":33,"to":0,"dd":-0.094,"ddSig":-0.099,"fill":false,"why":["波幅倍數 1/3 → 0（20 日波幅 29.6%，綠燈 20.0%、紅燈 28.0%）"],"core":0,"lad":0},{"date":"2022-02-23","from":0,"to":14,"dd":-0.185,"ddSig":-0.163,"fill":true,"why":["撈底第 1 段成交（距高位 -18.0%）"],"core":0,"lad":1},{"date":"2022-02-24","from":14,"to":29,"dd":-0.157,"ddSig":-0.185,"fill":true,"why":["撈底第 2 段成交（距高位 -21.1%）"],"core":0,"lad":2},{"date":"2022-04-25","from":29,"to":0,"dd":-0.183,"ddSig":-0.194,"fill":false,"why":["撈底第 1 段移動止蝕","撈底第 2 段移動止蝕"],"core":0,"lad":0},{"date":"2022-07-19","from":0,"to":100,"dd":-0.261,"ddSig":-0.283,"fill":false,"why":["波幅倍數 1/3 → 1（20 日波幅 25.7%，綠燈 25.0%、紅燈 32.0%）","提早回補：連續 2 日收市高過 20 日線，波幅 25.7% \u003c 30%"],"core":100,"lad":0},{"date":"2022-08-23","from":100,"to":0,"dd":-0.223,"ddSig":-0.222,"fill":false,"why":["波幅倍數 1 → 2/3（20 日波幅 28.1%，綠燈 25.0%、紅燈 32.0%）","提早回補取消：收市跌穿 20 日線"],"core":0,"lad":0},{"date":"2022-09-26","from":0,"to":11,"dd":-0.321,"ddSig":-0.318,"fill":false,"why":["趨勢燈亮：50 日線升穿 120 日線","波幅倍數 0 → 1/3（20 日波幅 29.8%，綠燈 25.0%、紅燈 32.0%）"],"core":11,"lad":0},{"date":"2022-09-27","from":11,"to":22,"dd":-0.32,"ddSig":-0.321,"fill":false,"why":["波幅倍數 1/3 → 2/3（20 日波幅 26.9%，綠燈 25.0%、紅燈 32.0%）"],"core":22,"lad":0},{"date":"2022-09-30","from":22,"to":11,"dd":-0.338,"ddSig":-0.326,"fill":false,"why":["波幅倍數 2/3 → 1/3（20 日波幅 29.7%，綠燈 25.0%、紅燈 32.0%）"],"core":11,"lad":0},{"date":"2022-10-04","from":11,"to":0,"dd":-0.301,"ddSig":-0.322,"fill":false,"why":["波幅倍數 1/3 → 0（20 日波幅 31.4%，綠燈 25.0%、紅燈 32.0%）"],"core":0,"lad":0},{"date":"2022-10-12","from":0,"to":22,"dd":-0.349,"ddSig":-0.349,"fill":false,"why":["波幅倍數 0 → 2/3（20 日波幅 27.3%，綠燈 25.0%、紅燈 32.0%）"],"core":22,"lad":0},{"date":"2022-10-17","from":22,"to":0,"dd":-0.333,"ddSig":-0.355,"fill":false,"why":["趨勢燈熄：50 日線跌穿 120 日線","波幅倍數 2/3 → 1/3（20 日波幅 30.0%，綠燈 25.0%、紅燈 32.0%）"],"core":0,"lad":0},{"date":"2022-12-15","from":0,"to":100,"dd":-0.315,"ddSig":-0.291,"fill":false,"why":["提早回補：連續 2 日收市高過 20 日線，波幅 23.7% \u003c 30%"],"core":100,"lad":0},{"date":"2022-12-16","from":100,"to":0,"dd":-0.321,"ddSig":-0.315,"fill":false,"why":["提早回補取消：收市跌穿 20 日線"],"core":0,"lad":0},{"date":"2023-01-12","from":0,"to":100,"dd":-0.28,"ddSig":-0.283,"fill":false,"why":["提早回補：連續 2 日收市高過 20 日線，波幅 25.7% \u003c 30%"],"core":100,"lad":0}],"c2025":[{"date":"2025-03-07","from":100,"to":67,"dd":-0.089,"ddSig":-0.096,"fill":false,"why":["波幅倍數 1 → 2/3（20 日波幅 21.8%，綠燈 20.0%、紅燈 28.0%）"],"core":67,"lad":0},{"date":"2025-03-11","from":67,"to":33,"dd":-0.126,"ddSig":-0.124,"fill":false,"why":["波幅倍數 2/3 → 1/3（20 日波幅 25.1%，綠燈 20.0%、紅燈 28.0%）","急跌現金模式：債券轉現金"],"core":33,"lad":0},{"date":"2025-03-18","from":33,"to":0,"dd":-0.121,"ddSig":-0.107,"fill":false,"why":["波幅倍數 1/3 → 0（20 日波幅 26.7%，綠燈 20.2%、紅燈 28.0%）"],"core":0,"lad":0},{"date":"2025-03-26","from":0,"to":100,"dd":-0.102,"ddSig":-0.085,"fill":false,"why":["提早回補：連續 2 日收市高過 20 日線，波幅 28.5% \u003c 30%"],"core":100,"lad":0},{"date":"2025-03-27","from":100,"to":0,"dd":-0.107,"ddSig":-0.102,"fill":false,"why":["提早回補取消：收市跌穿 20 日線"],"core":0,"lad":0},{"date":"2025-04-04","from":0,"to":29,"dd":-0.215,"ddSig":-0.165,"fill":true,"why":["撈底第 1 段成交（距高位 -18.8%）","撈底第 2 段成交（距高位 -20.0%）"],"core":0,"lad":2},{"date":"2025-04-07","from":29,"to":57,"dd":-0.214,"ddSig":-0.215,"fill":true,"why":["趨勢燈熄：50 日線跌穿 120 日線","撈底第 3 段成交（距高位 -24.2%）","撈底第 4 段成交（距高位 -24.2%）"],"core":0,"lad":4},{"date":"2025-05-12","from":57,"to":100,"dd":-0.059,"ddSig":-0.095,"fill":false,"why":["波幅倍數 1/3 → 1（20 日波幅 23.8%，綠燈 24.7%、紅燈 31.4%）","提早回補：連續 2 日收市高過 20 日線，波幅 23.8% \u003c 30%"],"core":100,"lad":4}]};
+const METHODS = {"rows":[{"label":"現行 v8：收到信號後，下一個交易日收市一次過買賣","group":"成交時間","f2010":28974462.116422903,"f1990":4882450720.1005,"dd":-0.44966685811864826,"oos":1824467.455313622,"tpy":17.149698015530632,"med10A":602868.7938191254,"med10P":2133394.3592846957,"verdict":"基準"},{"label":"改為下一個交易日開市成交","group":"成交時間","f2010":29408034.809738945,"f1990":3982773299.6003914,"dd":-0.4452443103911863,"oos":null,"tpy":17.339948231233823,"med10A":562844.2785069097,"med10P":2382948.7327269497,"verdict":"好壞參半：2010 年後較好，1990 年後較差"},{"label":"收市前約 15 分鐘看信號，當日收市成交","group":"成交時間","f2010":24439925.946883436,"f1990":4126644772.3372407,"dd":-0.41984132897401694,"oos":4285300.6661902685,"tpy":17.339948231233823,"med10A":607088.9655419986,"med10P":2173005.5769675206,"verdict":"好壞參半，而且要在悉尼清晨收市前 15 分鐘睇市落單"},{"label":"每次都遲一日（信號後第 2 個收市才做）","group":"成交時間","f2010":15453315.894865006,"f1990":2530209528.956509,"dd":-0.46793112552915683,"oos":1238539.3123204648,"tpy":17.149698015530632,"med10A":553978.2104949509,"med10P":1281208.8480309322,"verdict":"差好多"},{"label":"間中遲一日（約 5% 的信號，20 次隨機模擬的平均）","group":"成交時間","f2010":27743162.652900554,"f1990":4679244893.978906,"dd":null,"oos":null,"tpy":null,"med10A":601158.5421801239,"med10P":2051070.7466899226,"verdict":"影響細"},{"label":"分 2 日買賣（每日做一半）","group":"分段","f2010":21889555.10453448,"f1990":3943974357.3838587,"dd":-0.4339799997118414,"oos":1536340.7892890163,"tpy":28.320103537532358,"med10A":612064.3722248343,"med10P":1634367.6090538707,"verdict":"較差：2010 年後少約兩成"},{"label":"分 3 日買賣","group":"分段","f2010":18892859.92482912,"f1990":4320504016.278883,"dd":-0.43750456152832906,"oos":1388700.6927054783,"tpy":33.07635893011217,"med10A":664184.1075565484,"med10P":1427258.0666354983,"verdict":"較差：2010 年後少約三成"},{"label":"只有買入分 2 日","group":"分段","f2010":22493782.981916875,"f1990":3842160998.442699,"dd":-0.4611579521592879,"oos":1635572.666903234,"tpy":22.58541846419327,"med10A":579585.582025699,"med10P":1702692.472153946,"verdict":"較差"},{"label":"只有賣出分 2 日","group":"分段","f2010":27128447.006179377,"f1990":4588446300.466374,"dd":-0.4464556802959897,"oos":1690832.855297577,"tpy":23.292062122519415,"med10A":618038.5242131995,"med10P":2024492.8192120558,"verdict":"稍差"},{"label":"買入掛限價：比昨收低 2%，買不到就收市買","group":"限價單","f2010":19141207.29970532,"f1990":2867569711.1363664,"dd":-0.4665935266731529,"oos":1697572.2751362023,"tpy":17.149698015530632,"med10A":590229.7731369764,"med10P":1735989.8766632904,"verdict":"較差"},{"label":"買入掛限價：比昨收低 4%","group":"限價單","f2010":22170278.35561982,"f1990":3104196879.820554,"dd":-0.46385149489037514,"oos":1781025.3265163596,"tpy":17.149698015530632,"med10A":555709.6953102021,"med10P":1872300.0606530781,"verdict":"較差"},{"label":"賣出掛限價：比昨收高 2%，賣不到就收市賣","group":"限價單","f2010":29498702.11528739,"f1990":3203262466.610501,"dd":-0.44297110364006453,"oos":1613284.9344163968,"tpy":17.149698015530632,"med10A":549125.3704596166,"med10P":2171772.5014299704,"verdict":"好壞參半：1990 年後較差"},{"label":"賣出掛限價：比昨收高 4%","group":"限價單","f2010":26567134.01895187,"f1990":3030862223.3441806,"dd":-0.43261700524759683,"oos":1674444.2712035996,"tpy":17.149698015530632,"med10A":552905.036078133,"med10P":1952249.9198860943,"verdict":"較差"},{"label":"買賣都掛 2% 限價","group":"限價單","f2010":19499989.423861213,"f1990":1882192071.8255112,"dd":-0.45644832680507863,"oos":1501759.6453014677,"tpy":17.149698015530632,"med10A":505176.5060546766,"med10P":1766594.6343252973,"verdict":"較差"},{"label":"撈底止蝕改用盤中止蝕單","group":"止蝕","f2010":28746435.58336234,"f1990":5311295442.210121,"dd":-0.44966685811864815,"oos":1856011.0271970346,"tpy":17.149698015530632,"med10A":631505.8062664368,"med10P":2118987.00935667,"verdict":"差不多：1990 年後略好，2010 年後略差"},{"label":"提早回補的波幅上限改用紅燈門檻（不是 30%）","group":"提早回補（買入條件）","f2010":30307668.46796692,"f1990":5093195671.613585,"dd":-0.4458703874267873,"oos":1824467.455313622,"tpy":16.606125970664365,"med10A":631538.1461788231,"med10P":2270506.564120037,"verdict":"歷史略好，但打亂次序的模擬市況多數較差"},{"label":"同上，再加「連續 2 日失效才取消」","group":"提早回補（買入條件）","f2010":31764930.810886204,"f1990":6336887669.2295885,"dd":-0.4229302676606247,"oos":1341142.037941364,"tpy":15.682053494391718,"med10A":677218.1480589095,"med10P":2357284.1435977635,"verdict":"歷史較好但樣本外差 26%：很可能是巧合"},{"label":"只限熄燈的組別、1 日收市高過 20 日線就回補","group":"提早回補（買入條件）","f2010":30814991.621550262,"f1990":6086747201.905398,"dd":-0.43850075582308223,"oos":2556760.36389928,"tpy":17.149698015530632,"med10A":619102.3674089313,"med10P":2044558.8119725818,"verdict":"打和：模擬市況一半贏一半輸"},{"label":"提早回補的波幅上限由 30% 改為 31%","group":"提早回補（買入條件）","f2010":41176409.34886284,"f1990":8282331489.5927925,"dd":-0.44931703048231564,"oos":1824467.455313622,"tpy":16.905090595340813,"med10A":684171.3668444009,"med10P":2818095.666551281,"verdict":"候選：歷史和模擬市況都較好，但只差在邊緣日子，未採用"},{"label":"目標變動 12% 或以下就不做","group":"少做交易","f2010":28363571.506633583,"f1990":4926558840.7361355,"dd":-0.456370690327883,"oos":1856832.8305158154,"tpy":16.79637618636756,"med10A":614424.3521824974,"med10P":2055756.4235853185,"verdict":"差不多"},{"label":"目標變動 20% 或以下就不做","group":"少做交易","f2010":28800091.71727664,"f1990":4657735020.48033,"dd":-0.45637069032788313,"oos":1910198.2214491365,"tpy":16.008196721311478,"med10A":602330.8845851361,"med10P":2050386.7846025215,"verdict":"差不多"},{"label":"不設過熱上限（升到幾高都持有 100%）","group":"獲利","f2010":26735896.87968825,"f1990":3256966957.092374,"dd":-0.44966685811864826,"oos":1935448.4405773284,"tpy":17.258412424503884,"med10A":564187.8691775342,"med10P":1969264.7098258005,"verdict":"較差"},{"label":"過熱：高過 200 日線 25% 就減到一半","group":"獲利","f2010":31237814.052364912,"f1990":6357885532.93736,"dd":-0.4496668581186479,"oos":1701116.7363075134,"tpy":17.2855910267472,"med10A":659598.4672817042,"med10P":2088744.744105449,"verdict":"不穩定：樣本外較差"},{"label":"過熱：高過 200 日線 40% 才減","group":"獲利","f2010":26735896.8796844,"f1990":3582817829.4605722,"dd":-0.44966685811864804,"oos":1935448.4405773284,"tpy":17.31276962899051,"med10A":596409.568880129,"med10P":1969264.7098249574,"verdict":"較差"},{"label":"過熱時減到 2/3（少減一點）","group":"獲利","f2010":27764174.633028254,"f1990":4386807706.145634,"dd":-0.44966685811864826,"oos":1862933.2003507188,"tpy":17.122519413287318,"med10A":602437.4406395385,"med10P":2044683.0130659044,"verdict":"稍差"},{"label":"過熱時減到 1/3（多減一點）","group":"獲利","f2010":30188021.085283987,"f1990":5177433992.2841015,"dd":-0.44966685811864804,"oos":1784715.3116977182,"tpy":16.578947368421055,"med10A":598325.4760890765,"med10P":2221840.781414713,"verdict":"差不多"},{"label":"閒置資金（不買 TQQQ 的錢）全部放 QQQ","group":"閒置資金和組合","f2010":20765035.917937897,"f1990":1480241893.3320735,"dd":null,"oos":null,"tpy":null,"med10A":457551.6486155481,"med10P":1584074.3727245813,"verdict":"差好多"},{"label":"閒置資金全部放 QLD（2 倍）","group":"閒置資金和組合","f2010":12544936.714613909,"f1990":145229806.00863412,"dd":null,"oos":null,"tpy":null,"med10A":302523.4888011534,"med10P":1036351.8728174594,"verdict":"差好多"},{"label":"只在部分持倉時（目標介乎 0% 和 100%），餘下放 QQQ","group":"閒置資金和組合","f2010":27689184.53066692,"f1990":4156116463.018201,"dd":null,"oos":null,"tpy":null,"med10A":589540.3115797692,"med10P":1916304.128028682,"verdict":"較差"},{"label":"只在部分持倉時，餘下放 QLD","group":"閒置資金和組合","f2010":25807913.528567657,"f1990":3619621622.7533064,"dd":null,"oos":null,"tpy":null,"med10A":588138.8900029961,"med10P":1673192.1201215985,"verdict":"較差"},{"label":"75% 跟 v8 + 25% 每月買純 TQQQ（兩個戶口）","group":"閒置資金和組合","f2010":23543792.69879153,"f1990":3665744856.534695,"dd":null,"oos":null,"tpy":null,"med10A":559020.9214241576,"med10P":1789853.927240046,"verdict":"較差"}],"dca":{"1y1990":{"lumpWin3":61,"lumpWin6":66,"lump":19347,"m3":19074,"m6":18600,"lumpP10":13101,"m3P10":13151,"m6P10":13053,"lumpMin":8902,"m3Min":9546,"m6Min":9235},"1y2010":{"lumpWin3":65,"lumpWin6":73,"lump":21461,"m3":21276,"m6":20447,"lumpP10":13937,"m3P10":13997,"m6P10":14042,"lumpMin":9623,"m3Min":9793,"m6Min":9612},"3y1990":{"lumpWin3":61,"lumpWin6":66,"lump":50621,"m3":50190,"m6":49276,"lumpP10":26535,"m3P10":26409,"m6P10":26477,"lumpMin":17180,"m3Min":17267,"m6Min":16894},"3y2010":{"lumpWin3":65,"lumpWin6":74,"lump":64730,"m3":63942,"m6":62878,"lumpP10":43228,"m3P10":42326,"m6P10":40549,"lumpMin":28215,"m3Min":29228,"m6Min":29435},"5y1990":{"lumpWin3":61,"lumpWin6":66,"lump":109068,"m3":108440,"m6":107121,"lumpP10":48906,"m3P10":48916,"m6P10":49027,"lumpMin":28038,"m3Min":28065,"m6Min":27899},"5y2010":{"lumpWin3":66,"lumpWin6":74,"lump":186054,"m3":182812,"m6":175522,"lumpP10":89266,"m3P10":89184,"m6P10":86673,"lumpMin":57114,"m3Min":58435,"m6Min":58472},"10y1990":{"lumpWin3":59,"lumpWin6":63,"lump":595149,"m3":593506,"m6":586379,"lumpP10":169409,"m3P10":168393,"m6P10":164568,"lumpMin":78304,"m3Min":78304,"m6Min":79475},"10y2010":{"lumpWin3":62,"lumpWin6":69,"lump":2043822,"m3":2006784,"m6":2011379,"lumpP10":1431919,"m3P10":1403514,"m6P10":1380681,"lumpMin":432062,"m3Min":425712,"m6Min":438487}},"summary":"用納指官方收市價重新計之後，結論不變：沒有一種「怎樣買賣」的改法在 2010 年後、1990 年後和 1972–91 年樣本外都穩定地更好。每次都遲一日做是最傷的（2010 年做到今日少 47%）；間中遲一日影響好細。開市成交、收市前成交、盤中止蝕單都是某些時段好、某些時段差。閒置資金放 QQQ／QLD 或者撥 25% 買純 TQQQ 都較差。唯一值得留意的是提早回補的波幅上限：由 30% 改為 31%，10 年中位數 +32%（2010 起）和 +13%（1990 起），2,000 條打亂次序的模擬市況中，持有 5 年或以上有 7 至 9 成多較好；但用舊數據時 31% 在 2010 年後反而較差，而且分別只來自 29 段「波幅剛好在 30%–31% 之間」的日子，所以暫時列為候選，未改規則。"};
+const RATE = {"regimes":[{"k":"T-bill 12 個月升 >1 點（加息期）","yrs":6.3,"v8":32.7,"tq":-3.8,"q":10.6,"avgT":65},{"k":"T-bill 12 個月變動 −1 至 +1 點","yrs":23.5,"v8":32.4,"tq":35.5,"q":19.3,"avgT":80},{"k":"T-bill 12 個月跌 >1 點（減息期）","yrs":7,"v8":63.5,"tq":-29.1,"q":4,"avgT":53},{"k":"10 年債息高過一年平均（上升趨勢）","yrs":16.6,"v8":34.2,"tq":21.6,"q":15.7,"avgT":77},{"k":"10 年債息低過一年平均（下降趨勢）","yrs":20.2,"v8":41,"tq":6.3,"q":13.9,"avgT":68},{"k":"T-bill ≥ 4%（高息）","yrs":13.6,"v8":35.8,"tq":12.3,"q":18.4,"avgT":69},{"k":"T-bill \u003c 2%（低息）","yrs":16.4,"v8":44.1,"tq":16.7,"q":13.4,"avgT":75},{"k":"孳息曲線倒掛（3 個月息 > 10 年息）","yrs":3.6,"v8":83.1,"tq":14.8,"q":17.9,"avgT":78}],"rules":[{"label":"v8 現行：債券趨勢向上時閒錢放 IEF，否則現金","group":"基準","verdict":"現行（基準）","f2010":28974462.116422903,"f1990":4882450720.1005,"oos":1824467.455313622,"ddPost":-0.44966685811864826,"ddAll":-0.6590301003162267,"note":""},{"label":"3 個月國庫券息率比一年前高 1 點以上（加息期）：TQQQ 最多 2/3","group":"加息時減少 TQQQ","verdict":"1990 後較差；只在 1972–91 較好","f2010":27094560.104395945,"f1990":3792088458.770441,"oos":3096883.0617776015,"ddPost":-0.44966685811864837,"ddAll":-0.6590301003162262,"note":""},{"label":"同上，TQQQ 最多 1/3","group":"加息時減少 TQQQ","verdict":"1990 後差好多；只在 1972–91 較好","f2010":21969412.10189629,"f1990":2453319277.727118,"oos":6001570.047806092,"ddPost":-0.44966685811864826,"ddAll":-0.6590301003162264,"note":""},{"label":"比一年前高 2 點以上：TQQQ 最多 1/2","group":"加息時減少 TQQQ","verdict":"1990 後較差；只在 1972–91 較好","f2010":21620875.949639168,"f1990":3474308362.1103897,"oos":3204748.70290454,"ddPost":-0.44966685811864804,"ddAll":-0.6590301003162263,"note":""},{"label":"比半年前高 1 點以上：TQQQ 最多 1/2","group":"加息時減少 TQQQ","verdict":"1990 後較差；只在 1972–91 較好","f2010":23046192.74469801,"f1990":3131263272.5551634,"oos":4324618.212938914,"ddPost":-0.44966685811864804,"ddAll":-0.6590301003162264,"note":""},{"label":"國庫券息率 5% 或以上（高息）：TQQQ 最多 2/3","group":"加息時減少 TQQQ","verdict":"較差（包括 1972–91）","f2010":23957750.669054054,"f1990":2592403961.3183064,"oos":1419490.0291292984,"ddPost":-0.4496668581186485,"ddAll":-0.5850059114152351,"note":""},{"label":"10 年債息 3 個月內升 0.75 點以上：TQQQ 最多 1/2","group":"債息急升或曲線倒掛時減少 TQQQ","verdict":"較差","f2010":22651274.556451928,"f1990":4319604579.823523,"oos":null,"ddPost":-0.4496668581186485,"ddAll":-0.670420820622911,"note":"1972–91 數據沒有 10 年債息，不能做樣本外"},{"label":"10 年債息 6 個月內升 1 點以上：TQQQ 最多 1/2","group":"債息急升或曲線倒掛時減少 TQQQ","verdict":"不穩定：2010 起較差，1990 起較好","f2010":23158983.3987303,"f1990":5307248538.790446,"oos":null,"ddPost":-0.4496668581186489,"ddAll":-0.6590301003162267,"note":"1972–91 數據沒有 10 年債息，不能做樣本外"},{"label":"10 年債息高過一年平均：TQQQ 最多 2/3","group":"債息急升或曲線倒掛時減少 TQQQ","verdict":"差好多","f2010":13436357.882807072,"f1990":1589112057.490589,"oos":null,"ddPost":-0.44966685811864837,"ddAll":-0.6124575196811768,"note":"1972–91 數據沒有 10 年債息，不能做樣本外"},{"label":"孳息曲線倒掛（3 個月息高過 10 年息）：TQQQ 最多 2/3","group":"債息急升或曲線倒掛時減少 TQQQ","verdict":"較差","f2010":19345464.851489186,"f1990":2945033273.628519,"oos":null,"ddPost":-0.4496668581186486,"ddAll":-0.6590301003162267,"note":"1972–91 數據沒有 10 年債息，不能做樣本外"},{"label":"比半年前低 0.5 點以上（減息期）：不理波幅倍數","group":"減息時加大 TQQQ","verdict":"較差，跌幅更深","f2010":18146853.787335552,"f1990":1741077155.2111304,"oos":null,"ddPost":-0.665286315809359,"ddAll":-0.665286315809359,"note":"1972–91 指數波幅偏低，規則幾乎不會觸發"},{"label":"比一年前低 1 點以上：不理波幅倍數","group":"減息時加大 TQQQ","verdict":"差好多，跌幅更深","f2010":11688909.989652522,"f1990":1389617889.312769,"oos":null,"ddPost":-0.7056680285147898,"ddAll":-0.7056680285147898,"note":"1972–91 指數波幅偏低，規則幾乎不會觸發"},{"label":"10 年債息低過一年平均：波幅倍數最少 2/3","group":"減息時加大 TQQQ","verdict":"較差，跌幅更深","f2010":16330137.542521227,"f1990":1800211039.4145126,"oos":null,"ddPost":-0.5687378645205856,"ddAll":-0.6590301003162267,"note":"1972–91 數據沒有 10 年債息，不能做樣本外"},{"label":"全部放 SGOV／現金","group":"閒置資金放哪裏","verdict":"1990 起較差；只在 1972–91 較好","f2010":28305211.203405276,"f1990":4137476055.437007,"oos":2014717.5823435083,"ddPost":-0.4679782020287264,"ddAll":-0.6562031772102617,"note":""},{"label":"全部放 IEF","group":"閒置資金放哪裏","verdict":"稍差","f2010":27913798.391084887,"f1990":4967937021.2434025,"oos":1740038.3796230105,"ddPost":-0.44966685811864815,"ddAll":-0.6598510646984583,"note":""},{"label":"減息期才放 IEF","group":"閒置資金放哪裏","verdict":"1990 起較差；只在 1972–91 較好","f2010":28554344.67757856,"f1990":4315961706.193899,"oos":2024732.0986543987,"ddPost":-0.4679782020287272,"ddAll":-0.6606333627286609,"note":""},{"label":"債券趨勢向上或減息期放 IEF","group":"閒置資金放哪裏","verdict":"差不多（只有 2002 年多約 4%）","f2010":28979247.4431352,"f1990":5102949069.699012,"oos":1869766.095771123,"ddPost":-0.44966685811864826,"ddAll":-0.6590544570488277,"note":""},{"label":"孳息曲線正常才放 IEF","group":"閒置資金放哪裏","verdict":"1990 後較差","f2010":26186287.2292026,"f1990":4368886053.879738,"oos":2014717.5823435083,"ddPost":-0.4496668581186478,"ddAll":-0.6598510646984583,"note":""}],"capYears":{"post":[{"y":"1994","v8":-28.7,"cap":-26.5,"d":3.1},{"y":"1995","v8":76.2,"cap":37.6,"d":-21.9},{"y":"2000","v8":-9.5,"cap":-8.6,"d":1},{"y":"2004","v8":-7.4,"cap":-12.6,"d":-5.6},{"y":"2005","v8":-9.6,"cap":-6.9,"d":3},{"y":"2006","v8":-2.4,"cap":-1.3,"d":1.1},{"y":"2018","v8":-9.2,"cap":6.5,"d":17.3},{"y":"2022","v8":-6.4,"cap":-8.7,"d":-2.5},{"y":"2023","v8":150.5,"cap":105.5,"d":-18}],"oos":[{"y":"1973","v8":-46.6,"cap":-41.2,"d":10.1},{"y":"1974","v8":-10.4,"cap":-6.5,"d":4.4},{"y":"1977","v8":7.8,"cap":0.8,"d":-6.5},{"y":"1978","v8":9.3,"cap":9.9,"d":0.5},{"y":"1979","v8":73.5,"cap":46.7,"d":-15.4},{"y":"1980","v8":51.5,"cap":97.4,"d":30.3},{"y":"1981","v8":-22,"cap":-13.1,"d":11.4},{"y":"1984","v8":-24.4,"cap":-16.9,"d":9.9},{"y":"1987","v8":-51.7,"cap":-29.3,"d":46.4},{"y":"1988","v8":19.6,"cap":17.3,"d":-1.9},{"y":"1989","v8":34.8,"cap":22.1,"d":-9.4}]},"iefYears":[{"y":"2002","v8":5.7,"ief":10}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const money = x => (x < 0 ? '−' : '') + '$' + Math.round(Math.abs(x)).toLocaleString('en-US');
+const signed = x => (Math.round(x) > 0 ? '+' : Math.round(x) < 0 ? '−' : '') + '$' + Math.round(Math.abs(x)).toLocaleString('en-US');
+const short = x => { const a = Math.abs(x), s = x < 0 ? '−' : ''; return s + (a >= 1e9 ? '$' + (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? '$' + (a / 1e6).toFixed(a >= 1e7 ? 1 : 2) + 'M' : a >= 1e3 ? '$' + Math.round(a / 1e3) + 'k' : '$' + Math.round(a)); };
+const pct = (x, d = 1) => { const v = +(x * 100).toFixed(d); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}) + '%'; };
+const pctBig = x => Math.abs(x) >= 10 ? pct(x, 0) : pct(x, 1);
+const fpx = p => p >= 1 ? '$' + p.toFixed(2) : '$' + p.toPrecision(4);
+const ymd = d => d.replace(/-/g, '');
+const dur = days => days < 45 ? `${Math.round(days)} 日` : days < 730 ? `${Math.round(days / 30.44)} 個月` : `${(days / 365.25).toFixed(1)} 年`;
+const dayDiff = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
+const ddf = x => x > -0.0005 ? '在高位' : '−' + (-x * 100).toFixed(1) + '%';
+let tab = 'guide';
+
+// ---------- tabs ----------
+function setTab(t) {
+  tab = t;
+  for (const id of ['guide', 'ex', 'methods', 'audit']) $('tab-' + id).hidden = id !== t;
+  document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-selected', String(a.dataset.tab === t)));
+}
+function route() {
+  const h = location.hash;
+  let m = /^#bt(?:-d-(\d{8})-(\d{8})(?:-a(\d+)-m(\d+))?|-y(\d{1,2})-([pa])-(n?)(\d{1,6}))?$/.exec(h);
+  if (m) { setTab('ex');
+    if (m[1]) runD(m[1], m[2], m[3] ? +m[3] : 10000, m[4] ? +m[4] : 400);
+    else if (m[5]) runY(Math.min(20, Math.max(1, +m[5])), m[6], m[7] ? {n: +m[8]} : {p: Math.min(100, Math.max(1, +m[8]))});
+    else load().catch(() => {});
+    return; }
+  // links from earlier versions of this page
+  m = /^#y(\d{1,2})-(w1|w5|w10|mid|b10|b5|b1|all)-(p|a)(?:-pg\d+)?(?:-s(\d{8}))?$/.exec(h);
+  if (m) { const hh = Math.min(20, Math.max(1, +m[1])), pop = hh > 16 ? 'a' : m[3];
+    if (m[4]) { setTab('ex'); popOf(hh, pop).then(L => { const k = kGE(iso(m[4])), r = L.find(z => z.s === k); location.replace(r ? `#bt-d-${m[4]}-${ymd(X.D[r.e])}` : `#bt-y${hh}-${pop}-50`); }).catch(() => location.replace('#bt')); return; }
+    location.replace(`#bt-y${hh}-${pop}-${{w1: 1, w5: 3, w10: 5, mid: 50, b10: 95, b5: 98, b1: 100, all: 50}[m[2]]}`); return; }
+  m = /^#y(\d+)-(p0|p10|p50|p90|p100)-e([123])$/.exec(h);
+  if (m) { const hh = Math.min(20, Math.max(1, +m[1])); location.replace(`#bt-y${hh}-${hh > 16 ? 'a' : 'p'}-${Math.max(1, +m[2].slice(1))}`); return; }
+  if (h === '#methods' || h === '#m-rate') { setTab('methods'); if (h === '#m-rate') $('m-rate').scrollIntoView(); return; }
+  if (h === '#audit') { setTab('audit'); return; }
+  setTab('guide');
+  if (h.startsWith('#g-')) { const el = document.getElementById(h.slice(1)); if (el) el.scrollIntoView(); }
+}
+
+// ---------- guide: real timelines ----------
+const TLN = {c2020: ['2020 新冠股災', '2020 年 2 月底納指急跌約 30%。v8 先減到 0%，3 月分 7 段撈底買回 100%；5 月撈底完成時一度全部賣出，兩日後提早回補再買回 100%。'],
+  c2022: ['2022 熊市', '2022 年是慢慢跌的熊市（納指最多跌約 35%）。v8 大部分時間持有 0%，中間幾次回補失效，2023 年 1 月重新買入。'],
+  c2025: ['2025 關稅急跌', '2025 年 3 至 4 月納指由高位急跌約 23%。v8 先減到 0%（中間一次回補失效），4 月撈底 4 段（57%），5 月中回到 100%。']};
+function timeline(k) {
+  document.querySelectorAll('#tlChips .chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+  $('tlNote').textContent = TLN[k][1];
+  $('tlList').innerHTML = TL[k].map(r => `<li><span class="d">${r.date}</span><span class="chg ${r.to > r.from ? 'up' : 'dn'}">${r.from}% → ${r.to}%</span><span class="why">${r.why.join('；')}${r.fill ? '' : `<span class="how">（信號日收市距 52 週高位 ${pct(r.ddSig)}）</span>`}</span></li>`).join('');
+}
+$('tlChips').innerHTML = Object.entries(TLN).map(([k, v]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="false">${v[0]}</button>`).join('');
+$('tlChips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) timeline(b.dataset.k); });
+timeline('c2020');
+
+// ---------- methods and interest rates ----------
+const pctv = (x, y) => { if (!x || !y) return '<b>—</b>'; const r = Math.round((x / y - 1) * 100); return `<b class="${r > 0 ? 'good' : r < 0 ? 'bad' : ''}">${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}%</b>`; };
+const vcls = v => /^(好壞參半|差不多|不穩定|候選|打和)/.test(v) ? '' : /較差|差好多/.test(v) ? 'bad' : /稍好/.test(v) ? 'good' : '';
+(function methods() {
+  const rows = METHODS.rows, b = rows[0]; let g = '';
+  const labs = ['10 年中位數·2010 起', '10 年中位數·1990 起', '2010 年做到今日', '1972–91 樣本外'], keys = ['med10P', 'med10A', 'f2010', 'oos'];
+  $('mrows').innerHTML = rows.map((r, k) => { let out = '';
+    if (r.group !== g) { g = r.group; out += `<div class="mgrp">${g}</div>`; }
+    const nums = keys.map((key, q) => `<span><small>${labs[q]}</small>${k ? pctv(r[key], b[key]) : `<b>${r[key] ? short(r[key]) : '—'}</b>`}</span>`).join('');
+    return out + `<div class="mcard${k ? '' : ' base'}"><div class="mhead"><span class="mname">${r.label}</span><span class="verdict ${vcls(r.verdict)}">${k ? r.verdict : '現行（基準）'}</span></div><div class="mnums">${nums}</div></div>`; }).join('');
+  const D = METHODS.dca, lab = {1: '1 年', 3: '3 年', 5: '5 年', 10: '10 年'};
+  const cell = (m, p) => `${short(m)}<small>最差 10%：${short(p)}</small>`;
+  $('drows').innerHTML = ['1990', '2010'].map(from => `<tr class="grp"><td colspan="4">${from} 年起的每一個起點</td></tr>` + [1, 3, 5, 10].map(h => { const o = D[h + 'y' + from];
+    return `<tr><td class="l">${lab[h]}</td><td>${cell(o.lump, o.lumpP10)}</td><td>${cell(o.m3, o.m3P10)}</td><td>${cell(o.m6, o.m6P10)}</td></tr>`; }).join('')).join('');
+  const w3 = Object.values(D).map(o => o.lumpWin3), w6 = Object.values(D).map(o => o.lumpWin6);
+  $('dnote').textContent = `一次過入在 ${Math.min(...w3)}%–${Math.max(...w3)}% 的起點好過分 3 個月入，在 ${Math.min(...w6)}%–${Math.max(...w6)}% 的起點好過分 6 個月入。分開入只有持有 1 年的最差情況好一點；中位數大多較低。所以一次過按目標 % 買。`;
+  $('mSummary').innerHTML = METHODS.summary;
+  // interest rates
+  const RN = {'T-bill 12 個月升 >1 點（加息期）': '加息期：國庫券息率比一年前高 1 點以上', 'T-bill 12 個月變動 −1 至 +1 點': '平穩期：一年內變動不超過 1 點', 'T-bill 12 個月跌 >1 點（減息期）': '減息期：比一年前低 1 點以上',
+    '10 年債息高過一年平均（上升趨勢）': '10 年債息高過一年平均（上升趨勢）', '10 年債息低過一年平均（下降趨勢）': '10 年債息低過一年平均（下降趨勢）', 'T-bill ≥ 4%（高息）': '高息：國庫券息率 4% 或以上', 'T-bill < 2%（低息）': '低息：國庫券息率低過 2%', '孳息曲線倒掛（3 個月息 > 10 年息）': '孳息曲線倒掛（3 個月息高過 10 年息）'};
+  const sg = v => `<span class="${v > 0 ? '' : 'bad'}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(0)}%</span>`;
+  $('rgrows').innerHTML = RATE.regimes.map(r => `<tr><td class="l r-k">${RN[r.k] || r.k}</td><td class="r-yrs" data-l="共">${r.yrs.toFixed(1)} 年</td><td class="r-v8" data-l="v8">${sg(r.v8)}</td><td class="r-tq" data-l="純 TQQQ">${sg(r.tq)}</td><td class="r-q" data-l="QQQ">${sg(r.q)}</td><td class="r-avg" data-l="v8 平均持有 TQQQ">${r.avgT}%</td></tr>`).join('');
+  const R0 = RATE.rules[0]; g = '';
+  const rl = ['2010 年做到今日', '1990 年做到今日', '1972–91 樣本外', '2010 後最大跌幅'];
+  $('rrows').innerHTML = RATE.rules.map((r, k) => { let out = '';
+    if (k && r.group !== g) { g = r.group; out += `<div class="mgrp">${g}</div>`; }
+    const v = k ? [pctv(r.f2010, R0.f2010), pctv(r.f1990, R0.f1990), r.oos ? pctv(r.oos, R0.oos) : '<b>—</b>'] : [`<b>${short(r.f2010)}</b>`, `<b>${short(r.f1990)}</b>`, `<b>${short(r.oos)}</b>`];
+    v.push(`<b>−${Math.abs(Math.round(r.ddPost * 100))}%</b>`);
+    return out + `<div class="mcard${k ? '' : ' base'}"><div class="mhead"><span class="mname">${r.label}</span><span class="verdict ${vcls(r.verdict)}">${r.verdict}</span></div><div class="mnums">${v.map((x, q) => `<span><small>${rl[q]}</small>${x}</span>`).join('')}</div>${r.note ? `<div class="mnote">${r.note}</div>` : ''}</div>`; }).join('');
+  const yr = a => a.map(o => `<tr><td class="l">${o.y}</td><td>${pct(o.v8 / 100, 1)}</td><td>${pct(o.cap / 100, 1)}</td><td class="${o.d > 0 ? 'good' : 'bad'}">${o.d > 0 ? '+' : '−'}${Math.abs(o.d).toFixed(1)}%</td></tr>`).join('');
+  $('cy1').innerHTML = yr(RATE.capYears.post); $('cy2').innerHTML = yr(RATE.capYears.oos);
+})();
+
+// ---------- 歷史回測: data ----------
+// base.json: prices, v8 targets and ladder fills from 1990 (the trades); sig.json: Nasdaq-100 closes from 1985 (every indicator behind
+// each trade, recomputed here by SigCore and checked in Node to give the same targets on every day); w{h}.json: every start of a holding period.
+let X = null, G = null, G0 = 0; const W = new Map(), POPS = new Map();
+async function getJSON(name) {
+  if (typeof ALLDATA !== 'undefined') return ALLDATA[name];
+  const r = await fetch(`data2/${name}.json`); if (!r.ok) throw new Error(r.status); return r.json();
+}
+const unpackSig = s => { const D = [s.d0]; let t = Date.parse(s.d0 + 'T00:00:00Z'); for (const g of s.days) { t += g * 864e5; D.push(new Date(t).toISOString().slice(0, 10)); }
+  return {D, C: s.C, O: s.O.map(x => 1 + x / 1e7), L: s.L.map(x => 1 + x / 1e7), gs: s.gs}; };
+let loading = null;
+function load() {
+  if (!loading) loading = (async () => {
+    X = ExCore.buildBase(await getJSON('base'));
+    G = SigCore.build(unpackSig(await getJSON('sig'))); G0 = G.D.indexOf(X.D[0]);
+    if (G0 < 0 || G.D[G0 + X.n - 1] !== X.D[X.n - 1]) throw new Error('dates');
+  })().catch(e => { loading = null; throw e; });
+  return loading;
+}
+async function popOf(h, pop) {
+  const key = h + pop; if (POPS.has(key)) return POPS.get(key);
+  await load(); if (!W.has(h)) W.set(h, ExCore.horizon(X, await getJSON('w' + h)));
+  const L = ExCore.population(X, W.get(h), pop); POPS.set(key, L); return L;
+}
+// ---------- helpers ----------
+function tipAt(box, tip, x, y) { const bw = box.clientWidth, tw = tip.offsetWidth, th = tip.offsetHeight; let left = x + 14; if (left + tw > bw) left = Math.max(0, x - tw - 14); tip.style.left = left + 'px'; tip.style.top = Math.max(0, y - th - 8) + 'px'; }
+const BT_FIRST = '1990-01-02', BT_LAST = '2026-10-26', COST = SimCore.COST;
+const WD = '日一二三四五六', wday = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
+const iso = s8 => s8.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+const kGE = d => { if (d > X.D[X.n - 1]) return -1; let lo = 0, hi = X.n - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (X.D[m] < d) lo = m + 1; else hi = m; } return lo; };
+const kLE = d => { if (d < X.D[0]) return -1; let lo = 0, hi = X.n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (X.D[m] > d) hi = m - 1; else lo = m; } return lo; };
+const money2 = x => (x < -0.004 ? '−' : '') + '$' + Math.abs(x).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const signed2 = x => (x > 0.004 ? '+' : x < -0.004 ? '−' : '') + '$' + Math.abs(x).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const nx = (x, d = 2) => x.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}), ndx = x => nx(x, x >= 1000 ? 0 : 2);
+const shs = x => Math.abs(x).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const p0 = x => Math.round(x * 100) + '%', p1 = x => (x * 100).toFixed(1) + '%', p2 = x => (x * 100).toFixed(2) + '%';
+const frac = g => SigCore.frac(g);
+const kv = rows => `<dl class="kv">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+const sec = (t, body) => `<div class="dsec"><h4>${t}</h4>${body}</div>`;
+const yrsOf = (s, e) => dayDiff(X.D[s], X.D[e]) / 365.25;
+const pctRank = (idx, N) => N > 1 ? 1 + idx / (N - 1) * 99 : 50;
+
+// ---------- form ----------
+let mode = 'd', res = null, scrollOnShow = false, yPop = 'p';
+const PAGE = 80;
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('#btMode button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.m === m)));
+  $('fD').hidden = m !== 'd'; $('fY').hidden = m !== 'y';
+}
+$('btMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
+const addYears = (d, y) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCFullYear(t.getUTCFullYear() + y); return t.toISOString().slice(0, 10); };
+const PRESETS = [['TQQQ 上市至今', '2010-02-11', BT_LAST], ['最近 1 年', addYears(BT_LAST, -1), BT_LAST], ['最近 3 年', addYears(BT_LAST, -3), BT_LAST], ['最近 5 年', addYears(BT_LAST, -5), BT_LAST],
+  ['最近 10 年', addYears(BT_LAST, -10), BT_LAST], ['2020 新冠股災', '2020-01-02', '2020-12-31'], ['2022 熊市', '2021-11-01', '2023-06-30'], ['2025 關稅急跌', '2025-01-02', '2025-12-31'], ['1990 至今', BT_FIRST, BT_LAST]];
+$('presets').innerHTML = PRESETS.map(([l, a, b], k) => `<button type="button" class="chip sm" data-k="${k}">${l}<small>${a.slice(0, 7)} 至 ${b.slice(0, 7)}</small></button>`).join('');
+$('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const [, a, z] = PRESETS[+b.dataset.k]; $('dS').value = a; $('dE').value = z; goDates(); });
+$('dS').value = '2010-02-11'; $('dE').value = BT_LAST;
+function readMoney(id, def) { const v = Math.round(+$(id).value); return Number.isFinite(v) && v >= 0 ? v : def; }
+function goDates() {
+  const a = $('dS').value, b = $('dE').value, A = readMoney('dA', 10000), M = readMoney('dM', 400);
+  if (!a || !b) { $('btStatus').textContent = '請揀開始和結束日期。'; return; }
+  if (b <= a) { $('btStatus').textContent = '結束日期要遲過開始日期。'; return; }
+  if (A + M <= 0) { $('btStatus').textContent = '第一筆和每月加不可以都是 0。'; return; }
+  go(`#bt-d-${ymd(a)}-${ymd(b)}${A !== 10000 || M !== 400 ? `-a${A}-m${M}` : ''}`);
+}
+$('goD').addEventListener('click', goDates);
+for (const id of ['dS', 'dE', 'dA', 'dM']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') goDates(); });
+$('yH').innerHTML = Array.from({length: 20}, (_, k) => `<option value="${k + 1}"${k === 9 ? ' selected' : ''}>${k + 1} 年</option>`).join('');
+function setPop(p) { yPop = p; document.querySelectorAll('#yPop button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pop === p))); }
+function syncPop() { const h = +$('yH').value, b = document.querySelector('#yPop button[data-pop="p"]'); b.disabled = h > 16; if (h > 16 && yPop === 'p') setPop('a');
+  $('yHint').textContent = h > 16 ? '持有 17 年或以上：2010 年 2 月後的起點未夠年期，只可以用 1990 年起的起點（2010 年前為模擬 TQQQ）。' :
+    '每個持有年期都由每一個交易日開始各回測一次（$10,000 起步，每月加 $400），再按最後金額由差到好排序。揀 10% 就是 100 次之中排第 10 差的那一次。'; }
+$('yH').addEventListener('change', syncPop);
+$('yPop').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) setPop(b.dataset.pop); });
+const clampP = v => Math.min(100, Math.max(1, Math.round(+v) || 50));
+$('yP').addEventListener('input', () => { $('yPn').value = $('yP').value; });
+$('yPn').addEventListener('change', () => { const v = clampP($('yPn').value); $('yPn').value = v; $('yP').value = v; });
+$('yPn').addEventListener('keydown', e => { if (e.key === 'Enter') { $('yPn').dispatchEvent(new Event('change')); goRank(); } });
+const PP = [[1, '最差'], [10, '10%'], [25, '25%'], [50, '中位數'], [75, '75%'], [90, '90%'], [100, '最好']];
+$('pPresets').innerHTML = PP.map(([v, l]) => `<button type="button" class="chip sm" data-v="${v}">${l}<small>${v}%</small></button>`).join('');
+$('pPresets').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('yP').value = $('yPn').value = b.dataset.v; goRank(); });
+function goRank() { const h = +$('yH').value, p = clampP($('yPn').value); go(`#bt-y${h}-${h > 16 ? 'a' : yPop}-${p}`); }
+$('goY').addEventListener('click', goRank);
+const go = hsh => { scrollOnShow = true; $('btStatus').textContent = ''; if (location.hash === hsh) route(); else location.hash = hsh; };
+
+// ---------- runs ----------
+async function ready() {
+  if (X && G) return true;
+  $('btStatus').textContent = '載入數據中…';
+  try { await load(); $('btStatus').textContent = ''; return true; }
+  catch (e) { $('btStatus').textContent = '數據載入失敗，請重新整理頁面再試。'; return false; }
+}
+async function runD(s8, e8, A, M) {
+  setMode('d'); if (!(await ready())) return;
+  const s = kGE(iso(s8)), e = kLE(iso(e8));
+  if (s < 0 || e < 0 || e <= s) { $('btStatus').textContent = `請揀 ${X.D[0]} 至 ${X.D[X.n - 1]} 之間、最少相隔兩個交易日的日期。`; return; }
+  $('dS').value = X.D[s]; $('dE').value = X.D[e]; $('dA').value = A; $('dM').value = M;
+  const S0 = iso(s8), E0 = iso(e8);
+  const moved = [S0 < X.D[0] ? `數據由 ${X.D[0]} 開始，開始日改為 ${X.D[s]}` : X.D[s] !== S0 ? `開始日 ${S0} 不是交易日，改為 ${X.D[s]}` : '',
+    E0 > X.D[X.n - 1] ? `數據只到 ${X.D[X.n - 1]}，結束日改為 ${X.D[e]}` : X.D[e] !== E0 ? `結束日 ${E0} 不是交易日，改為 ${X.D[e]}` : ''].filter(Boolean).join('；');
+  $('btStatus').textContent = moved ? moved + '。' : '';
+  show(s, e, A, M, {mode: 'd'});
+}
+async function runY(h, pop, q) {
+  setMode('y'); $('yH').value = h; if (h > 16) pop = 'a'; setPop(pop); syncPop();
+  if (!(await ready())) return;
+  let L; try { $('btStatus').textContent = POPS.has(h + pop) ? '' : '載入中…'; L = await popOf(h, pop); $('btStatus').textContent = ''; }
+  catch (e) { $('btStatus').textContent = '數據載入失敗，請重新整理頁面再試。'; return; }
+  const N = L.length, idx = q.n ? Math.min(N, Math.max(1, q.n)) - 1 : Math.round((q.p - 1) / 99 * (N - 1)), r = L[idx], pr = q.n ? pctRank(idx, N) : q.p;
+  $('yP').value = $('yPn').value = Math.round(pr);
+  show(r.s, r.e, 10000, 400, {mode: 'y', h, pop, L, idx, pr, r});
+}
+function replayFull(s, e, A, M) {
+  const L = [], d8 = [], dT = [];
+  const r = SimCore.simulate(X.B, X.W8, s, e, {initial: A, monthly: M, ledger: L, daily: d8});
+  const t = SimCore.simulate(X.B, X.WT, s, e, {initial: A, monthly: M, daily: dT});
+  return {r, t, L, d8, dT, irr: SimCore.xirr(r.flows)};
+}
+function show(s, e, A, M, ctx) {
+  const o = replayFull(s, e, A, M);
+  res = {s, e, a0: A, m0: M, o, ctx, f: 'all', lim: PAGE};
+  $('exLink').href = location.hash;
+  $('btEmpty').hidden = true; $('btOut').hidden = false;
+  buildActs(); renderHead(); renderStats(); renderChart(); renderRecon(); renderEps(); renderActs();
+  scrollOnShow = false; requestAnimationFrame(() => $('btOut').scrollIntoView({block: 'start'}));
+}
+
+// ---------- result: head, rank, stats ----------
+function renderHead() {
+  const {s, e, ctx, a0: A, m0: M} = res, y = yrsOf(s, e), synth = X.D[s] < ExCore.POST_FROM;
+  $('oTitle').textContent = `${X.D[s]} 至 ${X.D[e]}（${y >= 1 ? y.toFixed(1) + ' 年' : Math.round(y * 12) + ' 個月'}）`;
+  const amt = `第一筆 ${money(A)}，每月第一個交易日加 ${money(M)}`;
+  $('oSub').textContent = (ctx.mode === 'y' ? `持有 ${ctx.h} 年、${ctx.pop === 'p' ? '2010 年 2 月後' : '1990 年起'}的起點排名 ${Math.round(ctx.pr)}%。` : '') + amt + '。' + (synth ? '2010 年 2 月前 TQQQ 為模擬價。' : '');
+  const rb = $('rankbar');
+  if (ctx.mode !== 'y') { rb.hidden = true; rb.innerHTML = ''; return; }
+  const L = ctx.L, N = L.length, i = ctx.idx, at = q => L[Math.round(q * (N - 1))].f;
+  rb.hidden = false;
+  rb.innerHTML = `<div><small>持有 ${ctx.h} 年，共 ${N.toLocaleString('en-US')} 個起點</small>排第 ${(i + 1).toLocaleString('en-US')} 差、第 ${(N - i).toLocaleString('en-US')} 好</div>` +
+    `<div><small>同年期最差／中位數／最好</small>${short(at(0))}／${short(at(0.5))}／${short(at(1))}</div>` +
+    `<div><small>最差 10%／最好 10% 的分界</small>${short(at(0.1))}／${short(at(0.9))}</div>` +
+    `<div class="nav"><button type="button" class="btn" data-d="-1" ${i <= 0 ? 'disabled' : ''}>‹ 差一位</button><button type="button" class="btn" data-d="1" ${i >= N - 1 ? 'disabled' : ''}>好一位 ›</button></div>`;
+}
+$('rankbar').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (!b || b.disabled || !res || res.ctx.mode !== 'y') return; const c = res.ctx;
+  scrollOnShow = false; location.hash = `#bt-y${c.h}-${c.pop}-n${c.idx + 1 + +b.dataset.d}`; });
+function counts() {
+  const c = {buy: 0, sell: 0, lad: 0, stop: 0, mo: 0, bond: 0};
+  for (const a of res.A) { if (a.kind === 'info') continue; if (a.cat.has('mo')) { c.mo++; continue; } if (a.t === 'b') c.buy++; else if (a.t === 's') c.sell++; else c.bond++; if (a.kind === 'lad') c.lad++; if (a.isStop) c.stop++; }
+  return c;
+}
+function renderStats() {
+  const {o, a0: A, m0: M} = res, R = o.r, T = o.t, prof = R.final - R.contrib, nM = Math.round((R.contrib - A) / (M || 1));
+  const e0 = R.eps[0], epTxt = e0 && e0.dd < 0 ? `${X.D[e0.pk]} 見頂 → ${X.D[e0.tr]} 谷底` : '沒有由高位回落';
+  const hold = R.shT > 1e-9 ? `TQQQ ${shs(R.shT)} 股 × ${fpx(R.pxT)}` : '沒有持有 TQQQ', bondV = R.unB * R.pxB;
+  const idle = [bondV > 0.5 ? `債券 ${money(bondV)}` : '', R.cash > 1 ? `現金 ${money(R.cash)}` : ''].filter(Boolean).join('，');
+  const items = [
+    ['投入本金', money(R.contrib), M ? `${money(A)} + ${money(M)} × ${nM} 個月` : '一次過'],
+    ['最後金額', money(R.final), hold + (idle ? '；' + idle : '')],
+    ['盈利', `<span class="${prof >= 0 ? 'good' : 'bad'}">${signed(prof)}</span>`, `本金的 ${pctBig(R.final / R.contrib - 1)}`],
+    ['年化回報', pct(o.irr), '計入每次入金的時間'],
+    ['帳戶最大跌幅', '−' + (-R.acctDD * 100).toFixed(1) + '%', epTxt],
+    ['不計入金的最大跌幅', '−' + (-R.navDD * 100).toFixed(1) + '%', '只看策略本身'],
+    ['同期純 TQQQ 定投', money(T.final), `v8 是它的 <span class="${R.final >= T.final ? 'good' : 'bad'}">${(R.final / T.final).toFixed(2)} 倍</span>；它最大跌 −${(-T.acctDD * 100).toFixed(1)}%`],
+  ];
+  const c = res.cnt = counts();
+  items.push(['買賣次數', `${c.buy + c.sell} 次`, `買 TQQQ ${c.buy} 次（撈底 ${c.lad} 段）、賣 ${c.sell} 次（止蝕 ${c.stop} 次）；另入金 ${c.mo} 次`]);
+  $('oStats').innerHTML = items.map(([k, v, sub]) => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${sub}</span></div>`).join('');
+}
+function renderRecon() {
+  const R = res.o.r, c = R.contrib, prof = R.final - c, hold = R.shT > 1e-9 ? `${shs(R.shT)} 股 × ${fpx(R.pxT)}` : '沒有持股';
+  const parts = [['賺錢的賣出', `${R.nW} 次`, R.gain], ['蝕錢的賣出', `${R.nL} 次`, R.loss], ['仍持有的 TQQQ（未實現）', `最後 ${hold}`, R.unreal], ['債券賺蝕', '已實現加未實現', R.bond], ['現金利息減手續費', '其他', R.other]];
+  $('recon').innerHTML = parts.map(([k, s, v]) => `<div>${k}<span class="sub">${s}</span></div><div class="${v > 0.5 ? 'good' : v < -0.5 ? 'bad' : ''}">${signed(v)}<span class="sub">本金的 ${pct(v / c)}</span></div>`).join('') +
+    `<div class="sum">總利潤<span class="sub">最後金額 ${money(R.final)} 減本金 ${money(c)}</span></div><div class="sum ${prof >= 0 ? 'good' : 'bad'}">${signed(prof)}<span class="sub">本金的 ${pctBig(prof / c)}</span></div>`;
+  const mx = Math.max(1, ...parts.map(p => Math.abs(p[2])));
+  $('bars').innerHTML = parts.slice(0, 3).map(([k, , v]) => `<div class="b"><span>${k.replace('（未實現）', '')}</span><div class="track"><div class="fill" style="width:${(Math.abs(v) / mx * 100).toFixed(1)}%;background:var(${v >= 0 ? '--good' : '--bad'})"></div></div><span class="${v >= 0 ? 'good' : 'bad'}">${short(v)}</span></div>`).join('') +
+    `<p class="how">綠色是賺，橙色是蝕。</p>`;
+}
+function renderEps() {
+  const R = res.o.r, eps = R.eps.filter(ep => ep.dd < 0).slice(0, 3);
+  $('eprows').innerHTML = eps.length ? eps.map((ep, k) => `<tr><td class="l">第 ${k + 1} 深</td><td>${X.D[ep.pk]}<small>${money(ep.pkV)}</small></td><td>${X.D[ep.tr]}<small>${money(ep.trV)}</small></td><td class="bad">−${(-ep.dd * 100).toFixed(1)}%</td><td>${dur(dayDiff(X.D[ep.pk], X.D[ep.tr]))}</td><td>${ep.rec < 0 ? '期末仍未返回' : X.D[ep.rec]}</td><td>${ep.rec < 0 ? `期末仍低 ${(-(R.final / ep.pkV - 1) * 100).toFixed(1)}%` : dur(dayDiff(X.D[ep.tr], X.D[ep.rec]))}</td></tr>`).join('') :
+    `<tr><td class="l" colspan="7">這段期間帳戶沒有由高位回落。</td></tr>`;
+}
+// value chart (log) over an underwater chart, one crosshair for both
+function renderChart() {
+  const {o, s, e, a0: A, m0: M} = res, box = $('chart'), n = e - s + 1, D = X.D;
+  const v8 = o.d8, tq = o.dT, cb = new Float64Array(n); { let c = 0; for (let k = 0; k < n; k++) { c += k === 0 ? A : X.ms[s + k] ? M : 0; cb[k] = c; } }
+  const dd = a => { const out = new Float64Array(n); let pk = 0; for (let k = 0; k < n; k++) { pk = Math.max(pk, a[k]); out[k] = pk > 0 ? a[k] / pk - 1 : 0; } return out; };
+  const u8 = dd(v8), uT = dd(tq);
+  const Wd = Math.max(300, Math.round(box.clientWidth || 1000)), small = Wd < 600, L = small ? 50 : 60, Rm = 10, T1 = 10, H1 = small ? 190 : 250, gap = 26, H2 = small ? 110 : 140, B = 24, H = T1 + H1 + gap + H2 + B;
+  const t0 = Date.parse(D[s]), t1 = Date.parse(D[e]), xt = k => L + (Wd - L - Rm) * (Date.parse(D[s + k]) - t0) / Math.max(1, t1 - t0);
+  let lo = Infinity, hi = 0; for (let k = 0; k < n; k++) { lo = Math.min(lo, v8[k], tq[k], cb[k]); hi = Math.max(hi, v8[k], tq[k], cb[k]); }
+  const llo = Math.log10(Math.max(1, lo)), lhi = Math.log10(Math.max(hi, 10)), y1 = v => T1 + H1 * (1 - (Math.log10(Math.max(v, 1)) - llo) / (lhi - llo || 1));
+  let dmin = 0; for (let k = 0; k < n; k++) dmin = Math.min(dmin, u8[k], uT[k]); const dlo = Math.min(-0.1, Math.floor(dmin * 10) / 10), Y2 = T1 + H1 + gap, y2 = v => Y2 + H2 * (v / dlo);
+  const step = n > 3000 ? 2 : 1, path = (a, yf) => { let p = ''; for (let k = 0; k < n; k += (k + step >= n || k === 0 ? 1 : step)) p += (p ? 'L' : 'M') + xt(k).toFixed(1) + ',' + yf(a[k]).toFixed(1); return p; };
+  let g = '';
+  const e1 = Math.floor(llo), e2 = Math.ceil(lhi), mults = lhi - llo < 1.2 ? [1, 2, 5] : [1, 3];
+  for (let ex = e1; ex <= e2; ex++) for (const m of mults) { const v = m * 10 ** ex, lv = Math.log10(v); if (lv < llo - 1e-9 || lv > lhi + 1e-9) continue; const yy = y1(v).toFixed(1);
+    g += `<line x1="${L}" x2="${Wd - Rm}" y1="${yy}" y2="${yy}" stroke="var(--grid)"/><text x="${L - 6}" y="${+yy + 4}" text-anchor="end">${short(v)}</text>`; }
+  for (let v = 0; v >= dlo - 1e-9; v -= (dlo < -0.6 ? 0.2 : 0.1)) { const yy = y2(v).toFixed(1); g += `<line x1="${L}" x2="${Wd - Rm}" y1="${yy}" y2="${yy}" stroke="var(--grid)"/><text x="${L - 6}" y="${+yy + 4}" text-anchor="end">${v === 0 ? '0%' : '−' + Math.round(-v * 100) + '%'}</text>`; }
+  const y0 = +D[s].slice(0, 4), yN = +D[e].slice(0, 4), span = yN - y0, ys = span > 24 ? 5 : span > 12 ? 4 : span > 6 ? 2 : 1;
+  if (span < 2) { const mstep = n < 70 ? 1 : small ? 3 : 2; for (let k = 1; k < n; k++) if (D[s + k].slice(5, 7) !== D[s + k - 1].slice(5, 7)) { const mo = +D[s + k].slice(5, 7); if ((mo - 1) % mstep === 0) g += `<text x="${xt(k).toFixed(1)}" y="${H - 6}" text-anchor="middle">${D[s + k].slice(0, 7)}</text>`; } }
+  else for (let yy = y0 + 1; yy <= yN; yy += ys) { const k = D.indexOf(D.slice(s, e + 1).find(d => d >= yy + '-01-01')); if (k >= 0) g += `<text x="${xt(k - s).toFixed(1)}" y="${H - 6}" text-anchor="middle">${yy}</text>`; }
+  const ep = o.r.eps[0]; let band = '', marks = '';
+  if (ep && ep.dd < 0) { const a = xt(ep.pk - s), b = xt((ep.rec < 0 ? e : ep.rec) - s);
+    band = `<rect x="${a.toFixed(1)}" y="${T1}" width="${Math.max(1, b - a).toFixed(1)}" height="${H1}" fill="var(--accent)" opacity=".07"/><rect x="${a.toFixed(1)}" y="${Y2}" width="${Math.max(1, b - a).toFixed(1)}" height="${H2}" fill="var(--accent)" opacity=".07"/>`;
+    const pts = [[ep.pk, '見頂'], [ep.tr, '谷底']]; if (ep.rec >= 0) pts.push([ep.rec, '返回']);
+    const anc = xx => xx < L + 24 ? 'start' : xx > Wd - Rm - 24 ? 'end' : 'middle';
+    for (const [i, lab] of pts) { const xx = xt(i - s), yy = y1(v8[i - s]);
+      let a2 = lab === '見頂' ? 'end' : lab === '返回' ? 'start' : 'middle', tx = lab === '見頂' ? xx - 7 : lab === '返回' ? xx + 7 : xx;
+      if (a2 === 'end' && xx < L + 34) { a2 = 'start'; tx = xx + 7; } if (a2 === 'start' && lab === '返回' && xx > Wd - Rm - 34) { a2 = 'end'; tx = xx - 7; } if (a2 === 'middle') a2 = anc(xx);
+      marks += `<circle cx="${xx.toFixed(1)}" cy="${yy.toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/><text class="lbl" x="${tx.toFixed(1)}" y="${(lab === '谷底' ? yy + 18 : yy - 8).toFixed(1)}" text-anchor="${a2}">${lab}</text>`; }
+    const xt2 = xt(ep.tr - s); marks += `<text class="lbl" x="${xt2.toFixed(1)}" y="${Math.min(Y2 + H2 - 2, y2(ep.dd) + 14).toFixed(1)}" text-anchor="${anc(xt2)}">−${(-ep.dd * 100).toFixed(1)}%</text>`; }
+  const area = a => path(a, y2) + `L${xt(n - 1).toFixed(1)},${y2(0).toFixed(1)}L${xt(0).toFixed(1)},${y2(0).toFixed(1)}Z`;
+  const cArea = path(cb, y1) + `L${xt(n - 1).toFixed(1)},${(T1 + H1).toFixed(1)}L${xt(0).toFixed(1)},${(T1 + H1).toFixed(1)}Z`;
+  box.innerHTML = `<svg viewBox="0 0 ${Wd} ${H}" width="100%" role="img" aria-label="帳戶價值（上，對數刻度）和距高位跌幅（下）">${band}${g}
+    <path d="${cArea}" fill="var(--muted)" opacity=".12"/>
+    <path d="${path(tq, y1)}" fill="none" stroke="var(--tq)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="${path(v8, y1)}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+    <line x1="${L}" x2="${Wd - Rm}" y1="${y2(0)}" y2="${y2(0)}" stroke="var(--line)"/>
+    <path d="${area(u8)}" fill="var(--accent)" opacity=".1"/>
+    <path d="${path(uT, y2)}" fill="none" stroke="var(--tq)" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="${path(u8, y2)}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+    ${marks}<line id="xh" x1="0" x2="0" y1="${T1}" y2="${Y2 + H2}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>
+    <text x="${L}" y="${Y2 - 8}">距之前最高點</text></svg><div class="tip" hidden></div>`;
+  const svg = box.querySelector('svg'), tip = box.querySelector('.tip'), xh = svg.querySelector('#xh');
+  let at = -1;
+  const showAt = k => { at = Math.max(0, Math.min(n - 1, k)); const xx = xt(at); xh.setAttribute('x1', xx); xh.setAttribute('x2', xx); xh.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<div class="t">${D[s + at]}</div><div class="r"><i style="background:var(--accent)"></i><b>${money(v8[at])}</b><span>v8，距高位 ${ddf(u8[at])}</span></div><div class="r"><i style="background:var(--tq)"></i><b>${money(tq[at])}</b><span>純 TQQQ 定投，距高位 ${ddf(uT[at])}</span></div><div class="r"><i style="background:var(--muted);opacity:.5"></i><b>${money(cb[at])}</b><span>累計本金</span></div>`;
+    tip.hidden = false; const sc = box.clientWidth / Wd; tipAt(box, tip, xx * sc, Y2 * sc * 0.55); };
+  const kAt = px => { const t = t0 + (px - L) / (Wd - L - Rm) * (t1 - t0); let lo2 = 0, hi2 = n - 1; while (lo2 < hi2) { const m = (lo2 + hi2) >> 1; if (Date.parse(D[s + m]) < t) lo2 = m + 1; else hi2 = m; } return lo2; };
+  svg.addEventListener('pointermove', ev => { const rc = svg.getBoundingClientRect(); showAt(kAt((ev.clientX - rc.left) * Wd / rc.width)); });
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; xh.setAttribute('visibility', 'hidden'); });
+  box.onkeydown = ev => { const mv = {ArrowLeft: -21, ArrowRight: 21, Home: -1e9, End: 1e9}[ev.key]; if (mv === undefined) return; ev.preventDefault(); showAt((at < 0 ? 0 : at) + mv); };
+  box.onblur = () => { tip.hidden = true; xh.setAttribute('visibility', 'hidden'); };
+  let rows = ''; for (let k = 0; k < n; k++) if (k === 0 || k === n - 1 || X.ms[s + k]) rows += `<tr><td class="l">${D[s + k]}</td><td>${money(v8[k])}</td><td>${ddf(u8[k])}</td><td>${money(tq[k])}</td><td>${ddf(uT[k])}</td><td>${money(cb[k])}</td></tr>`;
+  $('cTable').innerHTML = `<table><thead><tr><th class="l">日期</th><th>v8</th><th>v8 距高位</th><th>純 TQQQ 定投</th><th>TQQQ 距高位</th><th>累計本金</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+$('cTv').addEventListener('click', () => { const on = $('cTv').getAttribute('aria-pressed') !== 'true'; $('cTv').setAttribute('aria-pressed', String(on)); $('chart').hidden = on; $('cTable').hidden = !on; });
+
+// ---------- every action ----------
+// a = {x: ledger row (or null for an info row), gi: index in G, t: 'b'|'s'|'n', kind: start|sig|rebal|lad|mo|info, R: reasons, cat: Set of filters}
+const ladOf = gi => G.LAD.get(gi);
+const shortLab = t => t.split('：')[0].replace(/（第 \d 組）/, '');
+function buildActs() {
+  const {o, s, e} = res, A = [], byDay = new Map();
+  for (const x of o.L) {
+    const gi = G0 + x.i, mo = x.why === 'monthly' || x.why === 'deposit', t = x.dT > 0.5 ? 'b' : x.dT < -0.5 ? 's' : 'n';
+    const kind = x.why === 'start' ? 'start' : x.why === 'ladderBuy' ? 'lad' : mo ? 'mo' : x.why === 'rebal' ? 'rebal' : 'sig';
+    const R = kind === 'sig' ? SigCore.reasons(G, gi) : [];
+    const lr = ladOf(gi), isStop = kind === 'sig' && !!lr && lr.stops.length > 0, isDone = kind === 'sig' && !!lr && lr.done.length > 0;
+    const cat = new Set(['all']); if (mo) cat.add('mo'); else { if (t === 'b') cat.add('buy'); if (t === 's') cat.add('sell'); if (t === 'n') cat.add('idle'); }
+    if (kind === 'lad' || isStop || isDone) cat.add('lad');
+    const a = {x, gi, i: x.i, t, kind, R, isStop, cat}; A.push(a);
+    if (!byDay.has(x.i)) byDay.set(x.i, []); byDay.get(x.i).push(a);
+  }
+  // ladder events that needed no trade (the core was already higher), shown so every tranche can be followed
+  for (let i = s + 1; i <= e; i++) { const gi = G0 + i, lr = ladOf(gi); if (!lr) continue; const day = byDay.get(i) || [];
+    const traded = new Set(day.filter(a => a.kind === 'lad').map(a => a.x.k));
+    const quiet = lr.fills.filter(f => !traded.has(f.k));
+    const sigRow = day.some(a => a.kind === 'sig');
+    const ev = [];
+    if (quiet.length) ev.push({sub: 'fill', ks: quiet.map(f => f.k)});
+    if (!sigRow && lr.stops.length) ev.push({sub: 'stop', ks: lr.stops.map(z => z.k)});
+    if (!sigRow && lr.done.length) ev.push({sub: 'done', ks: lr.done});
+    for (const v of ev) A.push({x: null, gi, i, t: 'n', kind: 'info', info: v, R: [], cat: new Set(['all', 'lad'])}); }
+  const ord = {info: 0, lad: 1, start: 2, sig: 2, rebal: 2, mo: 3};
+  A.sort((p, q) => p.i - q.i || (ord[p.kind] - ord[q.kind]));
+  res.A = A;
+  const n = k => A.filter(a => a.cat.has(k)).length;
+  const F = [['all', '全部', A.length], ['buy', '買入 TQQQ', n('buy')], ['sell', '賣出 TQQQ', n('sell')], ['lad', '撈底和止蝕', n('lad')], ['mo', '每月入金', n('mo')], ['idle', '只調債券／現金', n('idle')]];
+  $('actFilter').innerHTML = F.filter(f => f[2] || f[0] === 'all').map(([k, l, m]) => `<button type="button" class="chip sm" data-f="${k}" aria-pressed="${k === res.f}">${l}<small>${m} 個</small></button>`).join('');
+  const R = o.r, cf = R.contrib;
+  $('adjNote').hidden = !(X.B.px[s] < 5);
+  $('sellSum').innerHTML = `共 ${R.nW + R.nL} 次賣出 TQQQ：賺錢 ${R.nW} 次，合共 <span class="good">${signed(R.gain)}</span>（本金的 ${pct(R.gain / cf)}）；蝕錢 ${R.nL} 次，合共 <span class="bad">${signed(R.loss)}</span>（本金的 ${pct(R.loss / cf)}）；已實現淨賺蝕 ${signed(R.real)}。`;
+}
+$('actFilter').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !res) return; res.f = b.dataset.f; res.lim = PAGE;
+  document.querySelectorAll('#actFilter .chip').forEach(z => z.setAttribute('aria-pressed', String(z.dataset.f === res.f))); renderActs(); });
+$('actMore').addEventListener('click', () => { if (!res) return; res.lim += PAGE; renderActs(true); });
+function actTitle(a) {
+  const x = a.x;
+  if (a.kind === 'info') { const ks = a.info.ks.map(k => k + 1).join('、');
+    return a.info.sub === 'fill' ? [`<span class="pill n">撈底第 ${ks} 段觸發</span>`, '不用買：核心倉位已高過撈底倉位'] :
+      a.info.sub === 'stop' ? [`<span class="pill n">撈底第 ${ks} 段止蝕</span>`, '不用賣：核心倉位已高過撈底倉位'] : [`<span class="pill n">撈底完成</span>`, '不用賣：交回核心倉位'] ; }
+  const q = Math.abs(x.dT) >= 1 ? `<span class="q">${shs(x.sh)} 股 × ${fpx(x.pxT)}</span>` : '';
+  if (a.kind === 'mo') return [`<span class="pill n">每月入金 ${money(x.dep)}</span>` + (x.dT > 0.5 ? ` <span class="pill b">買 TQQQ</span> ${q}` : x.dT < -0.5 ? ` <span class="pill s">賣 TQQQ</span> ${q}` : ''), ''];
+  if (a.kind === 'start') return [`<span class="pill b">開始</span> ${q}`, ''];
+  if (a.kind === 'lad') return [`<span class="pill b">撈底第 ${x.k + 1} 段・買入</span> ${q}`, ''];
+  const lab = a.t === 'b' ? '<span class="pill b">買入 TQQQ</span>' : a.t === 's' ? '<span class="pill s">賣出 TQQQ</span>' : '<span class="pill n">只調債券／現金</span>';
+  return [(a.kind === 'rebal' ? '<span class="pill n">月初調倉</span> ' : '') + lab + ' ' + q, ''];
+}
+function actHead(a, idx) {
+  const x = a.x, d = X.D[a.i], [ty, note] = actTitle(a);
+  let am = '', sub = '';
+  if (x) {
+    am = Math.abs(x.dT) >= 1 ? `<span class="${a.t === 'b' ? '' : 'bad'}">${a.t === 'b' ? '' : '−'}${money(Math.abs(x.dT))}</span>` : Math.abs(x.dB) >= 1 ? `債券 ${signed(x.dB)}` : '';
+    if (a.kind === 'mo') am = Math.abs(x.dT) >= 1 ? money(Math.abs(x.dT)) : `+${money(x.dep)}`;
+    const tg = a.kind === 'mo' || a.kind === 'start' || isNaN(x.prevT) ? `目標 ${p0(x.xT)}` : `目標 ${p0(x.prevT)} → ${p0(x.xT)}`;
+    const why = a.R.length ? [...new Set(a.R.map(r => shortLab(r[0])))].join('、') : a.kind === 'lad' ? `納指盤中跌到第 ${x.k + 1} 段價位` : a.kind === 'rebal' ? '月初倉位偏離目標超過 10%' : a.kind === 'start' ? '按開始日的目標買入' : a.kind === 'mo' ? (Math.abs(x.dT) >= 1 || Math.abs(x.dB) >= 1 ? '新錢按目標分配' : '留作現金') : '';
+    sub = `${tg}・${why}・帳戶 ${money(x.V)}`;
+  } else sub = note;
+  return `<button type="button" class="acth" aria-expanded="false" data-n="${idx}"><span class="dt">${d}（${wday(d)}）</span><span class="ty">${ty}</span><span class="am">${am}</span><span class="ch" aria-hidden="true">›</span><span class="sub">${sub}</span></button><div class="actb" hidden></div>`;
+}
+function renderActs(append) {
+  const list = res.A.filter(a => a.cat.has(res.f)), lim = Math.min(list.length, res.lim), box = $('acts');
+  res.list = list;
+  const from = append ? box.children.length : 0;
+  const html = []; for (let k = from; k < lim; k++) html.push(`<li class="act${list[k].kind === 'mo' ? ' m' : ''}">${actHead(list[k], k)}</li>`);
+  if (append) box.insertAdjacentHTML('beforeend', html.join('')); else box.innerHTML = html.join('') || '<li class="act"><p class="how" style="padding:10px 6px">沒有這類動作。</p></li>';
+  const left = list.length - lim, mb = $('actMore');
+  mb.hidden = left <= 0; mb.textContent = `再顯示 ${Math.min(PAGE, left)} 個（尚餘 ${left.toLocaleString('en-US')} 個）`;
+  $('actTitle').textContent = `每一個買賣動作（${list.length.toLocaleString('en-US')} 個）`;
+}
+$('acts').addEventListener('click', e => { const b = e.target.closest('button.acth'); if (!b) return; const body = b.nextElementSibling, open = b.getAttribute('aria-expanded') !== 'true';
+  if (open && !body.dataset.done) { body.innerHTML = detailHTML(res.list[+b.dataset.n]); body.dataset.done = '1'; }
+  b.setAttribute('aria-expanded', String(open)); body.hidden = !open; });
+
+// ---------- one action in full ----------
+function lastWeekUpdate(gi) { for (let q = gi; q > Math.max(0, gi - 10); q--) if (G.wkA[q]) return q; return -1; }
+function signalBlock(gi) {
+  const j = gi - 1, c = G.C[j], q = lastWeekUpdate(gi), jq = q > 0 ? q - 1 : j;
+  const on = k => (G.tOnA[gi] >> k) & 1, xk = k => G.xkA[gi * 3 + k], run = k => G.runA[gi * 3 + k];
+  const raw = Math.min(1, Math.max(0, (G.voutA[gi] - G.V20[j]) / (G.voutA[gi] - G.vinA[gi])));
+  const ext = c / G.S200[j] - 1, ff = G.fastFrom(j), nLad = [0, 1, 2, 3, 4, 5, 6].filter(k => (G.actA[gi] >> k) & 1).length, bi = G.bondInfo(G.D[gi]);
+  const lights = [0, 1, 2].map(k => `${G.PAIRS[k]} 日線 ${nx(G.SL[k][jq], 1)}：${on(k) ? '<b>亮</b>' : '熄'}`).join('；');
+  return kv([
+    ['信號日', `${G.D[j]}（星期${wday(G.D[j])}）收市後計算，${G.D[gi]} 執行`],
+    ['納指收市', `${nx(c)}（20 日線 ${nx(G.S20[j], 1)}；200 日線 ${nx(G.S200[j], 1)}）`],
+    ['趨勢燈', `50 日線 ${nx(G.S50[jq], 1)} 對比 ${lights}。${q === gi ? '今日是本週第一個交易日，按上一個收市更新。' : `本週在 ${G.D[q]} 按 ${G.D[jq]} 收市定好，之後一星期不變。`}`],
+    ['20 日波幅', `${p1(G.V20[j])}（過去一年平均 ${p1(G.VA[j])}）`],
+    ['綠燈／紅燈門檻', `${p1(G.vinA[gi])}／${p1(G.voutA[gi])}（一年平均 × 1.1 限 20%–25%；× 1.4 限 28%–32%）`],
+    ['波幅倍數', `(${p1(G.voutA[gi])} − ${p1(G.V20[j])}) ÷ (${p1(G.voutA[gi])} − ${p1(G.vinA[gi])}) = ${raw.toFixed(2)}（0 至 1 之間）→ 最接近的三分一：<b>${frac(G.gmA[gi])}</b>`],
+    ['過熱', `收市高過 200 日線 ${pct(ext)}：${G.hotA[gi] ? '<b>過熱中</b>（30% 或以上開始；回到 15% 以內解除；每盞燈最多算一半）' : '沒有過熱'}`],
+    ['提早回補', `收市${c > G.S20[j] ? '高過' : '不高過'} 20 日線，20 日波幅${G.V20[j] < 0.30 ? '低過' : '不低過'} 30%；${[0, 1, 2].map(k => `第 ${k + 1} 組連續 ${run(k)} 日`).join('、')}（未滿倉的組別連續 2 日就提早回補到 1）`],
+    ['每組倉位', `${[0, 1, 2].map(k => `第 ${k + 1} 組 ${(xk(k) * 100).toFixed(0)}%${run(k) >= 2 ? '（提早回補）' : ''}`).join('；')}`],
+    ['核心倉位', `三組平均 = <b>${p0(G.core[gi])}</b>`],
+    ['52 週高位', `最高收市 ${nx(G.HI[j])}（${G.D[G.HIi[j]]}）；現在距高位 ${pct(G.DD[j])}`],
+    ['急跌窗口', ff >= 0 ? `是：${G.D[ff]} 收市在高位，仍在 63 個交易日內，撈底單有效` : '否：高位已是 63 個交易日之前，不撈底'],
+    ['撈底倉位', `已成交 ${nLad} 段 × 1/7 = <b>${p0(G.lad[gi])}</b>`],
+    ['最終目標', `max(核心 ${p0(G.core[gi])}，撈底 ${p0(G.lad[gi])}) = <b>${p0(G.tgt[gi])}</b>（前一個交易日 ${isNaN(G.tgt[gi - 1]) ? '—' : p0(G.tgt[gi - 1])}）`],
+    ['閒置資金', G.cashA[gi] ? '急跌現金模式：全部放現金，等撈底單成交' : bi.y === undefined ? '現金（未有債息數據）' : G.bondA[gi] ? `IEF：${bi.m} 平均 10 年債息 ${bi.y.toFixed(2)}% 低過 12 個月平均 ${bi.avg.toFixed(2)}%（債券燈亮）` : `現金：${bi.m} 平均 10 年債息 ${bi.y.toFixed(2)}% 不低過 12 個月平均 ${bi.avg.toFixed(2)}%（債券燈熄）`],
+  ]);
+}
+function ladderBlock(gi, hiK) {
+  const j = gi - 1, lr = ladOf(gi), H = G.HI[j], c = G.C[j];
+  const rows = SigCore.LV.map((L, k) => { const P = H * (1 + L), held = (G.actA[gi] >> k) & 1, armed = (G.armA[gi] >> k) & 1, f = lr && lr.fills.find(z => z.k === k);
+    const st = lr && held ? lr.stp[k] : null, en = lr && held ? lr.ent[k] : null;
+    const state = f ? `<b>今日成交 @ ${ndx(f.f)}</b>` : held ? `持有（買入 ${ndx(en)}）` : !armed ? '已取消（之前止蝕）' : G.fastFrom(j) >= 0 ? '未成交，掛單中' : '不在急跌窗口，不掛單';
+    return `<tr${k === hiK ? ' class="hi"' : ''}><td class="l">第 ${k + 1} 段</td><td>−${Math.round(-L * 100)}%</td><td>${ndx(P)}</td><td>${pct(P / c - 1)}</td><td class="l">${state}</td><td>${st ? ndx(st) + (st > en * 0.851 ? '（移動）' : '') : ''}</td></tr>`; }).join('');
+  return `<div class="tablebox free"><table><thead><tr><th class="l">段</th><th>距高位</th><th>納指價位</th><th>距信號日收市</th><th class="l">狀態</th><th>止蝕：收市低過</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function holdBlock(x) {
+  const px = x.pxT, bp = x.bpx, tB = x.shB * px, tA = x.shA * px, bB = x.uB * bp, bA = x.uA * bp, V0 = tB + bB + x.cashB, V1 = tA + bA + x.cashA;
+  const row = (k, a, b, f = money2) => `<tr><td class="l">${k}</td><td>${f(a)}</td><td>${f(b)}</td><td>${f === shs ? (b - a >= 0 ? '+' : '−') + shs(b - a) : signed2(b - a)}</td></tr>`;
+  return `<div class="tablebox free"><table class="ba"><thead><tr><th class="l"></th><th>之前</th><th>之後</th><th>變化</th></tr></thead><tbody>` +
+    row('TQQQ 股數', x.shB, x.shA, shs) + row(`TQQQ 市值（@ ${fpx(px)}）`, tB, tA) + row('債券 IEF 市值', bB, bA) + row('現金', x.cashB, x.cashA) + row('帳戶總值', V0, V1) +
+    `<tr><td class="l">TQQQ／債券／現金佔帳戶</td><td>${p0(V0 > 0 ? tB / V0 : 0)}／${p0(V0 > 0 ? bB / V0 : 0)}／${p0(V0 > 0 ? x.cashB / V0 : 0)}</td><td>${p0(x.wT)}／${p0(x.wB)}／${p0(Math.max(0, 1 - x.wT - x.wB))}</td><td></td></tr></tbody></table></div>` +
+    (x.dep ? `<p class="how">「之前」已計入今日入金 ${money(x.dep)}。</p>` : '');
+}
+// the sizing, step by step, exactly as the simulator does it (checked in Node against every trade)
+function calcBlock(a) {
+  const x = a.x, px = x.pxT, cT = x.shB * px, bpx = x.bpx, cB = x.uB * bpx, rows = [];
+  const R = (k, v, cls) => rows.push(`<tr${cls ? ` class="${cls}"` : ''}><td>${k}</td><td>${v}</td></tr>`);
+  if (a.kind === 'lad') {
+    const bp0 = X.B.bpx[x.i - 1], V = cT + x.uB * bp0 + x.cashB, u = x.xT, c0 = Math.abs(u * V - cT) * COST, tgt = u * (V - c0), d = tgt - cT;
+    R('成交時帳戶總值', `${money2(V)}<small>TQQQ ${money2(cT)} + 債券 ${money2(x.uB * bp0)} + 現金 ${money2(x.cashB)}</small>`);
+    R('成交後目標', `max(核心，撈底) = ${p0(u)}`);
+    R('估計手續費', `${money2(c0)}<small>|目標 − 現有| × 0.05%</small>`);
+    R('目標 TQQQ 金額', `${money2(tgt)}<small>${p0(u)} × (${money2(V)} − ${money2(c0)})</small>`);
+    R('現有 TQQQ（按成交價）', money2(cT));
+    R('要買', `${money2(d)} ÷ ${fpx(px)} = ${shs(d / px)} 股`, 'tot');
+    if (x.dB < -0.5) R('現金不夠，先賣債券', money2(-x.dB));
+  } else if (a.kind === 'mo' && !(Math.abs(x.dT) < 0.5 && Math.abs(x.dB) < 0.5)) {
+    const V = cT + cB + x.cashB, nT = Math.max(0, x.xT * V - cT), nB = Math.max(0, x.xB * V - cB), tot = nT + nB, bud = Math.max(0, Math.min(x.cashB, tot) / (1 + COST));
+    R('入金後帳戶總值', `${money2(V)}<small>TQQQ ${money2(cT)} + 債券 ${money2(cB)} + 現金 ${money2(x.cashB)}</small>`);
+    R('倉位偏離目標', `${p1(x.drift || 0)}（TQQQ 現在 ${p1(x.curT)}、目標 ${p0(x.xT)}；債券 ${p1(x.curB)}、目標 ${p0(x.xB)}）<small>不超過 10%，所以不賣，只用現金補到目標</small>`);
+    R('TQQQ 未夠目標', `${money2(nT)}<small>${p0(x.xT)} × ${money2(V)} − ${money2(cT)}</small>`);
+    if (x.xB > 0) R('債券未夠目標', money2(nB));
+    R('可用現金（扣手續費）', `${money2(bud)}<small>min(現金 ${money2(x.cashB)}，未夠目標合計 ${money2(tot)}) ÷ 1.0005</small>`);
+    R('買 TQQQ', `${money2(x.dT)} ÷ ${fpx(px)} = ${shs(x.dT / px)} 股`, 'tot');
+    if (Math.abs(x.dB) >= 0.5) R('買債券', money2(x.dB));
+  } else if (a.kind === 'mo') {
+    R('入金', money2(x.dep)); R('為甚麼不用買', x.xT < 1e-9 && x.xB < 1e-9 ? '目標 TQQQ 0%、債券 0%，新錢留作現金' : '倉位已達目標，新錢留作現金');
+  } else {
+    const V = x.Vb, c = COST * (Math.abs(x.xT * V - cT) + Math.abs(x.xB * V - cB)), V2 = V - c, dT = x.xT * V2 - cT, dB = x.xB * V2 - cB;
+    R('成交前帳戶總值', `${money2(V)}<small>TQQQ ${money2(cT)} + 債券 ${money2(cB)} + 現金 ${money2(x.cashB)}${x.dep ? `（已計入今日入金 ${money(x.dep)}）` : ''}</small>`);
+    if (a.kind === 'rebal') R('倉位偏離目標', `${p1(x.drift || 0)}<small>月初超過 10%，全部調回目標</small>`);
+    R('估計手續費', `${money2(c)}<small>(|TQQQ 差額| + |債券差額|) × 0.05%</small>`);
+    R('目標 TQQQ 金額', `${money2(x.xT * V2)}<small>${p0(x.xT)} × (${money2(V)} − ${money2(c)})</small>`);
+    R('現有 TQQQ', `${money2(cT)}<small>${shs(x.shB)} 股 × ${fpx(px)}</small>`);
+    R(dT >= 0 ? '要買 TQQQ' : '要賣 TQQQ', Math.abs(dT) >= 0.5 ? `${money2(Math.abs(dT))} ÷ ${fpx(px)} = ${shs(dT / px)} 股` : '不用', 'tot');
+    R('目標債券金額', `${money2(x.xB * V2)}<small>${p0(x.xB)} × ${money2(V2)}；現有 ${money2(cB)}</small>`);
+    if (Math.abs(dB) >= 0.5) R(dB >= 0 ? '要買債券' : '要賣債券', money2(Math.abs(dB)));
+  }
+  return `<div class="tablebox free"><table class="calc"><tbody>${rows.join('')}</tbody></table></div>`;
+}
+function detailHTML(a) {
+  const x = a.x, gi = a.gi, d = X.D[a.i], out = [];
+  if (a.kind === 'info') {
+    const lr = ladOf(gi), ks = a.info.ks;
+    if (a.info.sub === 'fill') out.push(sec('發生了甚麼', `<p>${ks.map(k => { const f = lr.fills.find(z => z.k === k); return `第 ${k + 1} 段條件單成交：納指盤中最低 ${ndx(f.low)}，跌穿價位 ${ndx(f.P)}，成交價 ${ndx(f.f)}${f.f < f.P - 0.5 ? '（開市已低過價位，按開市價）' : ''}`; }).join('；')}。成交時帳戶的 TQQQ 目標是 ${p0(G.tgt[gi - 1])}，不低過撈底倉位 ${p0(G.lad[gi])}，所以不用加買；這些段照樣計入撈底倉位，有自己的止蝕位。收市時目標 = max(核心 ${p0(G.core[gi])}，撈底 ${p0(G.lad[gi])}) = ${p0(G.tgt[gi])}${Math.abs(G.tgt[gi] - G.tgt[gi - 1]) > 1e-9 ? '（當日收市另有一筆買賣，見下一行）' : ''}。之後如果核心減倉，已成交的撈底段會保住這部分倉位。</p>`));
+    else if (a.info.sub === 'stop') out.push(sec('發生了甚麼', `<p>${lr.stops.map(z => `第 ${z.k + 1} 段${z.trailing ? '移動止蝕' : '止蝕'}：${G.D[gi - 1]} 收市 ${ndx(G.C[gi - 1])} 低過止蝕位 ${ndx(z.stop)}（買入 ${ndx(z.entry)}）`).join('；')}。其餘未成交的撈底單全部取消。目標 = max(核心 ${p0(G.core[gi])}，餘下撈底 ${p0(G.lad[gi])}) = ${p0(G.tgt[gi])}，和之前一樣，所以帳戶不用賣。</p>`));
+    else out.push(sec('發生了甚麼', `<p>${G.D[gi - 1]} 納指收市 ${ndx(G.C[gi - 1])} 回到 52 週高位 ${ndx(G.HI[gi - 1])} 的 5% 以內，撈底部分結束，全部撈底單重新啟動。目標 = 核心 ${p0(G.core[gi])}，和之前一樣，所以不用賣。</p>`));
+    out.push(sec('撈底 7 段（信號日收市計）', ladderBlock(gi, -1)));
+    out.push(sec(`信號數據（${G.D[gi - 1]} 收市）`, signalBlock(gi)));
+    return out.join('');
+  }
+  // 1) the trade
+  const how = a.kind === 'lad' ? '盤中條件單（前一晚按收市計好價位）' : a.kind === 'mo' ? '收市（每月第一個交易日入金）' : a.kind === 'start' ? '收市（開始日）' : `收市（${a.kind === 'rebal' ? '月初調倉' : `按 ${G.D[gi - 1]} 收市後的信號`}）`;
+  const tq = Math.abs(x.dT) >= 0.5 ? `${x.dT > 0 ? '買入' : '賣出'} ${shs(x.sh)} 股 × ${fpx(x.pxT)} = <b>${money2(Math.abs(x.dT))}</b>` : '沒有買賣';
+  const bd = Math.abs(x.dB) >= 0.5 ? `${x.dB > 0 ? '買入' : '賣出'} ${money2(Math.abs(x.dB))}` : '沒有買賣';
+  out.push(sec('成交', kv([
+    ['成交日', `${d}（星期${wday(d)}）`], ['方式', how], x.dep ? ['入金', money2(x.dep)] : null, ['TQQQ', tq], ['債券 IEF', bd],
+    ['手續費', `${money2(x.fee)}（成交金額 0.05%）`], ['現金變化', `${money2(x.cashB)} → ${money2(x.cashA)}`]])));
+  // 2) why
+  if (a.kind === 'lad') {
+    const lr = ladOf(gi), f = lr && lr.fills.find(z => z.k === x.k), j = gi - 1, pT = X.B.px[a.i - 1];
+    if (f) out.push(sec('為甚麼買', `<ul class="rs"><li class="up">納指 ${G.D[j]} 收市 ${nx(G.C[j])}；52 週最高收市 ${nx(G.HI[j])}（${G.D[G.HIi[j]]}），在急跌窗口內，所以前一晚放好第 ${x.k + 1} 段條件單：價位 = ${nx(G.HI[j])} × (1 − ${Math.round(-SigCore.LV[x.k] * 100)}%) = ${nx(f.P)}。</li>` +
+      `<li class="up">${d} 納指開市 ${nx(f.open)}、盤中最低 ${nx(f.low)}（比前收市 ${pct(f.low / G.C[j] - 1)}），低過價位 0.1% 以上，成交價 = min(開市，價位) = ${nx(f.f)}。</li>` +
+      `<li>TQQQ 成交價 ≈ 前收市 ${fpx(pT)} × (1 + 3 × (${nx(f.f)} ÷ ${nx(G.C[j])} − 1)) = ${fpx(x.pxT)}（TQQQ 每日約 3 倍納指）。</li>` +
+      `<li>撈底倉位變成 ${p0(G.lad[gi])}；目標 = max(核心 ${p0(G.core[gi])}，撈底) = ${p0(x.xT)}${!isNaN(x.prevT) ? `（之前 ${p0(x.prevT)}）` : ''}。止蝕：之後納指收市低過 ${ndx(f.f * 0.85)}（買入價 × 0.85）就賣出這段；如果收市曾經高過買入價 10%，止蝕改為買入後最高收市 × 0.88。</li></ul>`));
+    out.push(sec('撈底 7 段（信號日收市計）', ladderBlock(gi, x.k)));
+  } else if (a.kind === 'sig' || a.kind === 'rebal') {
+    const R = a.R.length ? a.R : (X.RS.get(a.i) || []).map(r => [r[0], r[1] ? 1 : -1]);
+    const tx = R.length ? `<ul class="rs">${R.map(([t, s]) => `<li class="${s > 0 ? 'up' : s < 0 ? 'dn' : ''}">${esc(t)}</li>`).join('')}</ul>` : '<p>收市時調整到目標倉位。</p>';
+    out.push(sec(a.kind === 'rebal' ? '為甚麼調倉' : `為甚麼${a.t === 'b' ? '買' : a.t === 's' ? '賣' : '調整'}（目標 ${isNaN(x.prevT) ? '—' : p0(x.prevT)} → ${p0(x.xT)}）`, tx + (a.kind === 'rebal' ? `<p>月初倉位偏離目標 ${p1(x.drift || 0)}，超過 10%，全部調回目標。</p>` : '')));
+    const lr = ladOf(gi); if (lr && (lr.stops.length || lr.done.length || (G.actA[gi] | G.actA[gi - 1]))) out.push(sec('撈底 7 段（信號日收市計）', ladderBlock(gi, -1)));
+  } else if (a.kind === 'start') out.push(sec('為甚麼這樣買', `<p>開始日按當日目標買入：TQQQ ${p0(x.xT)}、債券 ${p0(x.xB)}、其餘現金。目標由前一個交易日（${G.D[gi - 1]}）收市計出。</p>`));
+  else out.push(sec('為甚麼這樣分配', `<p>每月第一個交易日入金 ${money(x.dep)}。當日目標：TQQQ ${p0(x.xT)}、債券 ${p0(x.xB)}${x.xT + x.xB < 0.999 ? `、現金 ${p0(1 - x.xT - x.xB)}` : ''}。</p>`));
+  // 3) sizing
+  out.push(sec('買賣幾多：計算', calcBlock(a)));
+  // 4) holdings before and after
+  out.push(sec('持倉前後', holdBlock(x)));
+  // 5) profit and loss
+  if (x.pnl !== null) out.push(sec('這筆賣出賺蝕（平均成本法）', kv([
+    ['賣出股數', `${shs(x.sh)} 股 × ${fpx(x.pxT)} = ${money2(-x.dT)}`], ['平均成本', `${fpx(x.avgB)} 一股 → 這批成本 ${money2(x.cost)}`],
+    ['這筆賺蝕', `<span class="pnl ${Math.round(x.pnl) >= 0 ? 'g' : 'r'}">${Math.round(x.pnl) >= 0 ? '賺' : '蝕'} ${money2(Math.abs(x.pnl))}</span>（佔這批成本 ${x.pctPos === null ? '—' : pct(x.pctPos)}；佔帳戶 ${pct(x.pctAcct, 2)}）`],
+    ['累計已實現', `賺錢的賣出 ${signed(x.gain)}；蝕錢的賣出 ${signed(x.loss)}；淨 ${signed(x.real)}`]])));
+  else if (x.dT > 0.5) out.push(sec('平均成本', `<p>買入後手上 TQQQ 的平均成本：${fpx(x.avgB)} 一股（${shs(x.shA)} 股）。</p>`));
+  // 6) account
+  const ddNow = x.peak > 0 ? Math.min(0, x.V / x.peak - 1) : 0;
+  out.push(sec('帳戶', kv([['累計本金', money2(x.contrib)], ['帳戶總值', money2(x.V)], ['比本金', pctBig(x.V / x.contrib - 1)], ['距之前最高點', x.peak > 0 && ddNow > -0.0005 ? '在高位' : pct(ddNow)]])));
+  // 7) the signal numbers
+  if (a.kind !== 'mo') out.push(sec(`信號數據（${G.D[gi - 1]} 收市）`, signalBlock(gi)));
+  return out.join('');
+}
+window.addEventListener('hashchange', route); route();
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (tab === 'ex' && res && !$('btOut').hidden) renderChart(); }, 150); });
+</script>
+
+<script>{
+/* Added for the Theme scanner app: follow the app's light/dark setting, open the companion Monis page inside the app, and keep wide tables inside their own sideways-scrolling box on phones. */
+const inApp=window.parent!==window;
+const setT=t=>{const r=document.documentElement;if(t==='dark'||t==='light')r.setAttribute('data-theme',t);else r.removeAttribute('data-theme')};
+addEventListener('message',e=>{if(inApp&&e.source===window.parent&&e.data&&e.data.ts==='theme')setT(e.data.t)});
+const MAP={'65rzbPo7RdYWtzNLhKZ1Qg':'playbook','DhgMy63RAm4vjK9kEA58QK':'playbook','2PzcbZd2L8W3nyEZZaMHxP':'day'};
+document.addEventListener('click',e=>{if(!inApp)return;const a=e.target.closest&&e.target.closest('a[href*="claude.ai/artifact/"]');if(!a)return;const k=Object.keys(MAP).find(s=>a.href.includes(s));if(!k)return;e.preventDefault();window.parent.postMessage({ts:'monis',to:MAP[k]},'*')});
+const done=new WeakSet();
+const wrap=()=>{for(const t of document.querySelectorAll('table')){if(done.has(t))continue;done.add(t);let p=t.parentElement,ok=false;while(p&&p!==document.body){const o=getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'){ok=true;break}p=p.parentElement}if(ok)continue;const w=document.createElement('div');w.className='tsw';w.style.cssText='overflow-x:auto;max-width:100%';t.before(w);w.append(t)}};
+let q=0;const later=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;try{wrap()}catch(e){}})};
+const mo=new MutationObserver(later);
+const start=()=>{later();mo.observe(document.body,{childList:true,subtree:true})};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+if(inApp)window.parent.postMessage({ts:'ready'},'*');
+}</script>
+
+</body></html>

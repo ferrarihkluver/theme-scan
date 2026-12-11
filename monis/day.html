@@ -1,0 +1,228 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Monis Day by Day</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: a trading journal. Month picker on top, then the month read like a day-by-day log. Same palette as the playbook: purple = his levels, blue = trend lines, yellow = gaps. */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --ink:#15212d; --muted:#5a6978; --line:#d9dfe6;
+  --accent:#0d6a8a; --zone:#6a4fc0; --zone-soft:#ece8fa; --gap:#c79a12; --gap-soft:#fbf3d2;
+  --win:#1c7a4c; --win-soft:#dff3e8; --loss:#b23a31; --loss-soft:#f9e1de; --flat:#5a6978; --flat-soft:#e6eaef; --warn:#9a6200; --warn-soft:#fbeed3;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:#10161d; --surface:#18212b; --ink:#e6ecf2; --muted:#9aa9b8; --line:#2b3744;
+  --accent:#5bbbe0; --zone:#a892f0; --zone-soft:#2a2547; --gap:#d9b84a; --gap-soft:#3a3320;
+  --win:#5fce95; --win-soft:#17382a; --loss:#f08a80; --loss-soft:#43201d; --flat:#9aa9b8; --flat-soft:#26313d; --warn:#e6b455; --warn-soft:#3b2f14;}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#10161d; --surface:#18212b; --ink:#e6ecf2; --muted:#9aa9b8; --line:#2b3744;
+  --accent:#5bbbe0; --zone:#a892f0; --zone-soft:#2a2547; --gap:#d9b84a; --gap-soft:#3a3320;
+  --win:#5fce95; --win-soft:#17382a; --loss:#f08a80; --loss-soft:#43201d; --flat:#9aa9b8; --flat-soft:#26313d; --warn:#e6b455; --warn-soft:#3b2f14;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 80px}
+header.top{border-bottom:3px solid var(--zone);padding-bottom:18px}
+.kicker{font-family:var(--display);font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:13.5px;color:var(--zone);margin:0 0 6px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+.lede{font-size:18px;max-width:68ch;margin:0 0 10px}
+.meta{font-size:14px;color:var(--muted);margin:0}
+nav.months{margin:22px 0 8px;display:grid;gap:10px}
+.yr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.yr b{font-family:var(--display);font-size:15px;width:44px;color:var(--muted)}
+.yr button{font:inherit;font-size:13.5px;padding:4px 11px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer}
+.yr button:hover:not(:disabled){border-color:var(--accent)}
+.yr button[aria-current="true"]{background:var(--zone);border-color:var(--zone);color:var(--surface)}
+.yr button:disabled{color:var(--muted);opacity:.55;cursor:default;border-style:dashed}
+.legend{font-size:13px;color:var(--muted);margin:0}
+h2{font-family:var(--display);font-weight:700;font-size:32px;line-height:1.1;margin:30px 0 6px}
+h3{font-family:var(--display);font-weight:600;font-size:21px;margin:28px 0 8px;text-wrap:balance}
+h4{font-family:var(--display);font-size:17px;margin:0 0 4px}
+p{max-width:70ch}
+.env{font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.card p{margin:4px 0 0}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;margin:14px 0}
+figure{margin:0}
+figcaption{font-size:13.5px;color:var(--muted);margin-top:4px}
+.chartbox svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.readout{font-size:12.5px;color:var(--muted);margin:2px 2px 6px;font-variant-numeric:tabular-nums;min-height:1.4em;max-width:none}
+.btnrow{margin:8px 0 0;max-width:none;display:flex;flex-wrap:wrap;gap:6px}
+a.chbtn{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;padding:4px 11px;border:1px solid var(--accent);border-radius:6px;text-decoration:none;white-space:nowrap;background:var(--surface);color:var(--accent)}
+a.chbtn:hover{background:var(--accent);color:var(--surface)}
+a.pl{font-size:12.5px;padding:1px 7px;border:1px solid var(--line);border-radius:999px;text-decoration:none;white-space:nowrap;display:inline-block;margin:1px 3px 1px 0;background:var(--surface)}
+a.pl:hover{border-color:var(--accent)}
+.snaps{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}
+.snaps button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer}
+.snaps button[aria-pressed="true"]{background:var(--zone);border-color:var(--zone);color:var(--surface)}
+label.tog{display:inline-flex;gap:6px;align-items:center;font-size:13.5px;margin-right:14px}
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--display);font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+td.dt{white-space:nowrap;font-weight:600;font-family:var(--display);font-size:15px}
+tr:last-child td{border-bottom:0}
+td:nth-child(2),td:nth-child(3),td:nth-child(4){min-width:200px}
+.steps{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px;max-width:none}
+.steps li{font-size:14.5px}
+.steps b{font-family:var(--display)}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.pill.W{background:var(--win-soft);color:var(--win)} .pill.L{background:var(--loss-soft);color:var(--loss)} .pill.N{background:var(--flat-soft);color:var(--flat)}
+.tc header{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.status{padding:30px 0;color:var(--muted)}
+footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+@media (max-width:560px){.cgrid{grid-template-columns:1fr} h2{font-size:27px}}
+</style>
+
+<div class="wrap">
+<header class="top">
+  <p class="kicker">@mmonis, read day by day</p>
+  <h1>Monis Day by Day</h1>
+  <p class="lede">Every trading day he posted about, in his order: what the chart and tape showed, how he read it, and what he did. His charts are redrawn to scale on trade days; every other chart has a button to his original.</p>
+  <p class="meta">Built from every post and reply in each month, newest first. Companion to the <a href="https://claude.ai/artifact/65rzbPo7RdYWtzNLhKZ1Qg" target="_blank" rel="noopener">Monis Oversold Bounce Playbook</a>.</p>
+</header>
+
+<nav class="months" id="months" aria-label="Choose a month"></nav>
+<p class="legend">Dashed months are not written yet. They are being added one at a time, newest first, back to Sep 2023.</p>
+
+<main id="view"><p class="status">Loading the month…</p></main>
+
+<footer>Compiled from public posts by @mmonis on X. Fills, stops and account figures are his own; nothing here is investment advice. Charts are redrawn from the pixels of his chart images; hover or tap any chart to read a bar.</footer>
+</div>
+
+<script>
+const X = id => 'https://x.com/mmonis/status/' + id;
+const IMG = (post, n) => X(post) + '/photo/' + (n || 1);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const chbtn = (post, n, label) => '<a class="chbtn" href="' + IMG(post, n) + '" target="_blank" rel="noopener">' + esc(label || 'View his chart') + ' <span aria-hidden="true">↗</span></a>';
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dLabel = s => { const [y, m, d] = s.split('-'); return +d + ' ' + MON[+m - 1]; };
+let CLIPN = 0;
+function niceStep(range, n) { const raw = range / n, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
+function closesOf(bars) { return bars.map(b => b[1] == null ? null : b[3] != null ? b[3] : (b[1] + b[2]) / 2); }
+function bbands(cl, i) { if (i < 19) return null; const w = cl.slice(i - 19, i + 1); if (w.some(v => v == null)) return null; const m = w.reduce((a, c) => a + c) / 20, sd = Math.sqrt(w.reduce((a, c) => a + (c - m) ** 2, 0) / 20); return [m - 2 * sd, m, m + 2 * sd]; }
+const fmtB = b => (b[0] != null ? 'O ' + b[0].toFixed(2) + '  ' : '') + 'H ' + b[1].toFixed(2) + '  L ' + b[2].toFixed(2) + (b[3] != null ? '  C ' + b[3].toFixed(2) : '');
+const dayLab = dates => i => { const d = dates[i], p = dates[i - 1]; if (!d) return ''; if (!p || d.slice(5, 7) !== p.slice(5, 7)) return MON[+d.slice(5, 7) - 1] + (d.slice(5, 7) === '01' ? ' ' + d.slice(0, 4) : ''); return ''; };
+const dayLabFine = dates => i => { if (!dates[i]) return ''; const d = new Date(dates[i] + 'T12:00:00Z'); return d.getUTCDay() === 1 ? dLabel(dates[i]) : ''; };
+
+function ohlc(host, o) {
+  const W = 760, H = o.h || 330, L = 8, R = 62, T = 16, B = 28, pw = W - L - R, ph = H - T - B;
+  const from = Math.max(0, o.from || 0), to = Math.min(o.bars.length - 1, o.to == null ? o.bars.length - 1 : o.to), n = to - from + 1, bw = pw / n;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = from; i <= to; i++) { const b = o.bars[i]; if (b[1] != null) hi = Math.max(hi, b[1]); if (b[2] != null) lo = Math.min(lo, b[2]); }
+  (o.hl || []).map(h => h.p).concat((o.marks || []).map(m => m.p)).forEach(p => { if (p == null) return; lo = Math.min(lo, p); hi = Math.max(hi, p); });
+  const span0 = hi - lo; (o.levels || []).forEach(l => { if (l.p > lo - span0 * 0.08 && l.p < hi + span0 * 0.08) { lo = Math.min(lo, l.p); hi = Math.max(hi, l.p); } });
+  const pad = (hi - lo) * 0.07; lo -= pad; hi += pad;
+  const X = i => L + (i - from + 0.5) * bw, Y = p => T + (hi - p) / (hi - lo) * ph, f = v => (+v).toFixed(2);
+  const cid = 'clip' + (++CLIPN); let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.aria || 'Price chart') + '"><defs><clipPath id="' + cid + '"><rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs>';
+  const st = niceStep(hi - lo, 6);
+  for (let p = Math.ceil(lo / st) * st; p <= hi; p += st) s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(p).toFixed(1) + '" y2="' + Y(p).toFixed(1) + '" stroke="var(--line)"/><text x="' + (W - 4) + '" y="' + (Y(p) + 4).toFixed(1) + '" font-size="11" fill="var(--muted)" text-anchor="end">' + (st < 1 ? p.toFixed(2) : p.toFixed(0)) + '</text>';
+  s += '<g clip-path="url(#' + cid + ')">';
+  if (o.bb) { const cl = closesOf(o.bars); let up = '', dn = '', md = ''; for (let i = from; i <= to; i++) { const b = bbands(cl, i); if (!b) continue; up += X(i).toFixed(1) + ',' + Y(b[2]).toFixed(1) + ' '; dn = X(i).toFixed(1) + ',' + Y(b[0]).toFixed(1) + ' ' + dn; md += X(i).toFixed(1) + ',' + Y(b[1]).toFixed(1) + ' '; } if (up) s += '<polygon points="' + up + dn + '" fill="var(--flat-soft)" opacity=".75"/><polyline points="' + md + '" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/>'; }
+  (o.boxes || []).forEach(b => { const c = b.c === 'r' ? 'loss' : b.c === 'g' ? 'win' : 'gap'; const x0 = X(Math.max(from, b.i0)) - bw / 2, x1 = Math.min(L + pw, X(b.i1) + bw / 2); if (x1 <= x0) return; s += '<rect x="' + x0.toFixed(1) + '" y="' + Y(b.top).toFixed(1) + '" width="' + (x1 - x0).toFixed(1) + '" height="' + Math.max(2, Y(b.bot) - Y(b.top)).toFixed(1) + '" fill="var(--' + c + '-soft)" stroke="var(--' + c + ')" stroke-width="1" opacity=".9"/>'; });
+  (o.levels || []).forEach(l => { s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(l.p).toFixed(1) + '" y2="' + Y(l.p).toFixed(1) + '" stroke="var(--zone)" stroke-width="1.6"/>'; });
+  (o.lines || []).forEach(l => { const [i0, p0, i1, p1] = Array.isArray(l) ? l : [l.i0, l.p0, l.i1, l.p1]; s += '<line x1="' + X(i0).toFixed(1) + '" y1="' + Y(p0).toFixed(1) + '" x2="' + X(i1).toFixed(1) + '" y2="' + Y(p1).toFixed(1) + '" stroke="var(--accent)" stroke-width="1.6"/>'; });
+  let bars = ''; const tw = Math.max(1, Math.min(4, bw * 0.38));
+  for (let i = from; i <= to; i++) { const b = o.bars[i]; if (b[1] == null) continue; const x = X(i).toFixed(1); bars += 'M' + x + ' ' + Y(b[1]).toFixed(1) + 'V' + Y(b[2]).toFixed(1); if (b[0] != null) bars += 'M' + (X(i) - tw).toFixed(1) + ' ' + Y(b[0]).toFixed(1) + 'H' + x; if (b[3] != null) bars += 'M' + x + ' ' + Y(b[3]).toFixed(1) + 'H' + (X(i) + tw).toFixed(1); }
+  s += '<path d="' + bars + '" fill="none" stroke="var(--ink)" stroke-width="' + (bw > 5 ? 1.5 : 1.1) + '"/></g>';
+  (o.levels || []).forEach(l => { if (l.p < lo || l.p > hi) return; s += '<rect x="' + (L + pw + 2) + '" y="' + (Y(l.p) - 8).toFixed(1) + '" width="' + (R - 4) + '" height="16" rx="3" fill="var(--zone)"/><text x="' + (W - 6) + '" y="' + (Y(l.p) + 4).toFixed(1) + '" font-size="11" fill="var(--surface)" text-anchor="end" font-weight="600">' + f(l.p) + '</text>'; });
+  (o.hl || []).forEach(h => { const c = h.k === 'stop' ? 'loss' : h.k === 'tgt' ? 'win' : 'accent'; s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(h.p).toFixed(1) + '" y2="' + Y(h.p).toFixed(1) + '" stroke="var(--' + c + ')" stroke-width="1.3"' + (h.dash === false ? '' : ' stroke-dasharray="5 4"') + '/><text x="' + (h.left ? L + 4 : L + pw - 4) + '" y="' + (Y(h.p) + (h.below ? 14 : -5)).toFixed(1) + '" font-size="11.5" fill="var(--' + c + ')"' + (h.left ? '' : ' text-anchor="end"') + '>' + esc(h.t) + '</text>'; });
+  (o.marks || []).forEach(m => { if (m.i == null || m.i < from || m.i > to || m.p == null) return; const c = m.k === 'sell' ? 'win' : m.k === 'buy' ? 'accent' : m.k === 'stop' ? 'loss' : 'zone'; const up = m.pos !== 'below'; const y = Y(m.p), x = X(m.i), ty = up ? y - 12 : y + 20; const anchor = x > L + pw * 0.78 ? 'end' : x < L + pw * 0.12 ? 'start' : 'middle'; s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.5" fill="var(--' + c + ')" stroke="var(--surface)" stroke-width="1.5"/><text x="' + x.toFixed(1) + '" y="' + ty.toFixed(1) + '" font-size="11.5" font-weight="600" fill="var(--' + c + ')" text-anchor="' + anchor + '">' + esc(m.t) + '</text>'; });
+  let lastX = -99;
+  for (let i = from; i <= to; i++) { const t = o.xlab ? o.xlab(i) : ''; if (!t) continue; const x = X(i); if (x - lastX < 54) continue; lastX = x; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (T + ph) + '" y2="' + (T + ph + 4) + '" stroke="var(--muted)"/><text x="' + x.toFixed(1) + '" y="' + (H - 8) + '" font-size="11" fill="var(--muted)" text-anchor="middle">' + esc(t) + '</text>'; }
+  s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '" stroke="var(--line)"/><line class="xh" x1="0" x2="0" y1="' + T + '" y2="' + (T + ph) + '" stroke="var(--muted)" stroke-dasharray="2 3" visibility="hidden"/></svg>';
+  host.innerHTML = s + '<p class="readout" aria-live="polite">' + esc(o.read ? o.read(to) : '') + '</p>';
+  const svg = host.querySelector('svg'), xh = host.querySelector('.xh'), ro = host.querySelector('.readout');
+  if (o.read) { svg.addEventListener('pointermove', e => { const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * W; const i = Math.max(from, Math.min(to, Math.floor((vx - L) / bw) + from)); xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xh.setAttribute('visibility', 'visible'); ro.textContent = o.read(i); }); svg.addEventListener('pointerleave', () => { xh.setAttribute('visibility', 'hidden'); ro.textContent = o.read(to); }); }
+}
+
+const SERIES = {};
+async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
+async function series(name) { if (!SERIES[name]) SERIES[name] = await getJSON('data/series-' + name + '.json'); return SERIES[name]; }
+
+function chartCfg(c) {
+  const b = c.b; let xlab, read;
+  if (c.d) { xlab = (b.length - (c.from || 0)) > 90 ? dayLab(c.d) : dayLabFine(c.d); read = i => dLabel(c.d[i]) + '  ' + fmtB(b[i]); }
+  else if (c.days) { const m = {}; c.days.forEach(d => m[d[0]] = d[1]); xlab = i => m[i] || ''; read = i => 'Bar ' + (i + 1) + '  ' + fmtB(b[i]); }
+  else if (c.t) { xlab = i => { const s = c.t[i]; if (!s) return i === 0 ? (c.pre || 'prior day') : ''; return (+s.split(':')[1]) % (c.every || 30) === 0 ? s : ''; }; read = i => (c.t[i] ? (c.approx ? 'about ' : '') + c.t[i] : (c.pre || 'prior session')) + '  ' + fmtB(b[i]); }
+  else { read = i => 'Bar ' + (i + 1) + '  ' + fmtB(b[i]); }
+  return {bars: b, from: c.from || 0, xlab, read, hl: c.hl, marks: c.marks, lines: c.lines, boxes: c.boxes, levels: c.levels, aria: c.title};
+}
+
+async function renderDaily(host, M) {
+  const dc = M.daily, S = await series(dc.series), k = dc.scale || 1, D = S.d, I = s => D.indexOf(s);
+  const sc = v => v == null ? null : +(v * k).toFixed(2);
+  const bars = S.b.map(b => b.map(sc));
+  const snaps = dc.snaps; let cur = snaps.length - 1, wide = false, showBB = true;
+  host.innerHTML = '<h3>His SOXX daily, as he posted it</h3><p>Pick a date to see the chart with the levels, gap boxes and trend lines he had drawn that day. Bars are measured from his chart images.' + (k !== 1 ? ' Prices are shown as he saw them this month, ' + k + ' times the post-split level.' : '') + '</p><div class="snaps" role="group" aria-label="Date of his chart"></div><div><label class="tog"><input type="checkbox" class="wide"> Show 13 months</label><label class="tog"><input type="checkbox" class="bbt" checked> Bollinger Bands (20, 2)</label></div><figure><div class="tablewrap chartbox" style="padding:10px 10px 4px"></div><p class="note"></p><p class="btnrow lnk"></p><figcaption>Purple: his levels. Blue: his trend lines. Red box: overhead gap. Green box: gap support. The gray band is calculated from the measured closes, so it is close to his but not identical.</figcaption></figure>';
+  const bar = host.querySelector('.snaps'), box = host.querySelector('.chartbox'), note = host.querySelector('.note'), lnk = host.querySelector('.lnk');
+  bar.innerHTML = snaps.map((s, j) => '<button type="button" data-j="' + j + '" aria-pressed="false">' + esc(s.label) + '</button>').join('');
+  function draw() {
+    const sn = snaps[cur], end = I(sn.at); const pk = sn.at + '|' + sn.label, part = dc.partial && dc.partial[pk];
+    const view = bars.map((b, i) => i < end ? b : i === end ? (part ? part.map(sc) : b) : [null, null, null, null]);
+    const boxes = (sn.red || []).map(b => ({...b, c:'r', i1: b.i1 >= end - 1 ? end + 4 : b.i1})).concat((sn.green || []).map(b => ({...b, c:'g', i1: b.i1 >= end - 1 ? end + 4 : b.i1})));
+    const marks = (dc.marks || []).map(m => ({...m, i: I(m.at), p: m.p != null ? m.p : (m.use === 'low' && I(m.at) >= 0 ? bars[I(m.at)][2] : null)})).filter(m => m.i >= 0 && m.i <= end);
+    const fromI = wide ? 0 : Math.max(0, dc.from && !wide && I(dc.from) > 0 && end - I(dc.from) < 80 ? I(dc.from) : end - 56);
+    ohlc(box, {bars: view, from: fromI, to: Math.min(bars.length - 1, end + 4), xlab: wide ? dayLab(D) : dayLabFine(D), levels: (sn.levels || []).map(p => ({p})), boxes, lines: sn.lines || [], marks, bb: showBB, h: 360, aria: 'SOXX daily as of ' + sn.label, read: i => view[i] && view[i][1] != null ? dLabel(D[i]) + '  ' + fmtB(view[i]) : ''});
+    note.textContent = sn.note; lnk.innerHTML = chbtn(sn.post, sn.n, 'View his chart for ' + sn.label);
+    bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.j === cur ? 'true' : 'false'));
+  }
+  bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cur = +b.dataset.j; draw(); });
+  host.querySelector('.wide').addEventListener('change', e => { wide = e.target.checked; draw(); });
+  host.querySelector('.bbt').addEventListener('change', e => { showBB = e.target.checked; draw(); });
+  draw();
+}
+
+async function renderMonth(id) {
+  const view = document.getElementById('view');
+  view.innerHTML = '<p class="status">Loading the month…</p>';
+  let M; try { M = await getJSON('data/' + id + '.json'); } catch (e) { view.innerHTML = '<p class="status">This month could not be loaded. Pick another month above.</p>'; return; }
+  let h = '<h2>' + esc(M.title) + '</h2><p class="env">' + esc(M.env) + '</p>';
+  h += '<div class="grid">' + M.cards.map(c => '<div class="card"><h4>' + esc(c.h) + '</h4><p>' + esc(c.p) + '</p></div>').join('') + '</div>';
+  h += '<section id="dailyHost"></section>';
+  if (M.charts && M.charts.length) h += '<h3>His trade-day charts, redrawn</h3><div class="cgrid">' + M.charts.map((c, j) => '<figure class="card"><h4>' + esc(c.title) + '</h4><div class="chartbox" data-c="' + j + '"></div><figcaption>' + esc(c.cap) + '</figcaption><p class="btnrow">' + (c.btn || []).map(b => chbtn(b[0], b[1], b[2])).join('') + '</p></figure>').join('') + '</div>';
+  h += '<h3>Day by day</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>What the chart and tape showed</th><th>His read</th><th>What he did</th><th>His posts</th></tr></thead><tbody>' +
+    M.days.map(d => '<tr><td class="dt">' + esc(d.d) + '</td><td>' + esc(d.tape) + '</td><td>' + esc(d.read) + '</td><td>' + esc(d.did) + '</td><td>' + (d.posts || []).map((p, i) => '<a class="pl" href="' + X(p) + '" target="_blank" rel="noopener">post ' + (i + 1) + '</a>').join(' ') + '</td></tr>').join('') + '</tbody></table></div>';
+  if (M.trades && M.trades.length) h += '<h3>The trades, step by step</h3><div class="cgrid">' + M.trades.map(t => '<article class="card tc"><header><h4>' + esc(t.title) + '</h4><span class="pill ' + t.o + '">' + ({W:'Win',L:'Loss',N:'Exit not posted'}[t.o] || '') + '</span></header><ol class="steps">' + t.steps.map(s => '<li><b>' + esc(s[0]) + '.</b> ' + esc(s[1]) + '</li>').join('') + '</ol><p class="btnrow">' + (t.posts || []).map((p, i) => '<a class="pl" href="' + X(p) + '" target="_blank" rel="noopener">post ' + (i + 1) + '</a>').join('') + '</p></article>').join('') + '</div>';
+  if (M.rules && M.rules.length) h += '<h3>Rules and habits he posted this month</h3><div class="grid">' + M.rules.map(r => '<div class="card"><h4>' + esc(r.h) + '</h4><p>' + esc(r.p) + '</p></div>').join('') + '</div>';
+  view.innerHTML = h;
+  view.querySelectorAll('[data-c]').forEach(el => ohlc(el, chartCfg(M.charts[+el.dataset.c])));
+  if (M.daily) try { await renderDaily(document.getElementById('dailyHost'), M); } catch (e) { document.getElementById('dailyHost').innerHTML = ''; }
+}
+
+(async function () {
+  const nav = document.getElementById('months');
+  let idx; try { idx = await getJSON('data/months.json'); } catch (e) { document.getElementById('view').innerHTML = '<p class="status">The month list could not be loaded.</p>'; return; }
+  const done = new Set(idx.months.filter(m => m.status === 'done').map(m => m.id));
+  const all = []; for (let y = 2026, m = 11; y > 2023 || (y === 2023 && m >= 9); m--) { if (m === 0) { m = 12; y--; } if (y < 2023 || (y === 2023 && m < 9)) break; all.push(y + '-' + String(m).padStart(2, '0')); }
+  const years = {}; all.forEach(id => { (years[id.slice(0, 4)] = years[id.slice(0, 4)] || []).push(id); });
+  nav.innerHTML = Object.keys(years).sort().reverse().map(y => '<div class="yr"><b>' + y + '</b>' + years[y].map(id => '<button type="button" data-m="' + id + '"' + (done.has(id) ? '' : ' disabled') + '>' + MON[+id.slice(5) - 1] + '</button>').join('') + '</div>').join('');
+  const go = id => { if (!done.has(id)) id = idx.months[0].id; nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', b.dataset.m === id ? 'true' : 'false')); renderMonth(id); };
+  nav.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; location.hash = b.dataset.m; });
+  window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+  go(location.hash.slice(1) || idx.months[0].id);
+})();
+</script>
+
+<script>{
+/* Added for the Theme scanner app: follow the app's light/dark setting, open the companion Monis page inside the app, and keep wide tables inside their own sideways-scrolling box on phones. */
+const inApp=window.parent!==window;
+const setT=t=>{const r=document.documentElement;if(t==='dark'||t==='light')r.setAttribute('data-theme',t);else r.removeAttribute('data-theme')};
+addEventListener('message',e=>{if(inApp&&e.source===window.parent&&e.data&&e.data.ts==='theme')setT(e.data.t)});
+const MAP={'65rzbPo7RdYWtzNLhKZ1Qg':'playbook','DhgMy63RAm4vjK9kEA58QK':'playbook','2PzcbZd2L8W3nyEZZaMHxP':'day'};
+document.addEventListener('click',e=>{if(!inApp)return;const a=e.target.closest&&e.target.closest('a[href*="claude.ai/artifact/"]');if(!a)return;const k=Object.keys(MAP).find(s=>a.href.includes(s));if(!k)return;e.preventDefault();window.parent.postMessage({ts:'monis',to:MAP[k]},'*')});
+const done=new WeakSet();
+const wrap=()=>{for(const t of document.querySelectorAll('table')){if(done.has(t))continue;done.add(t);let p=t.parentElement,ok=false;while(p&&p!==document.body){const o=getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'){ok=true;break}p=p.parentElement}if(ok)continue;const w=document.createElement('div');w.className='tsw';w.style.cssText='overflow-x:auto;max-width:100%';t.before(w);w.append(t)}};
+let q=0;const later=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;try{wrap()}catch(e){}})};
+const mo=new MutationObserver(later);
+const start=()=>{later();mo.observe(document.body,{childList:true,subtree:true})};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+if(inApp)window.parent.postMessage({ts:'ready'},'*');
+}</script>
+
+</body></html>

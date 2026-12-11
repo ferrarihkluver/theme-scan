@@ -1,0 +1,6 @@
+{
+  "name": "theme-scanner-runner",
+  "private": true,
+  "description": "Refreshes the Theme scanner website's prices from Alpaca",
+  "dependencies": { "playwright-core": "1.66.0" }
+}

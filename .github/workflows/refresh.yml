@@ -1,0 +1,65 @@
+name: Refresh prices
+
+on:
+  schedule:
+    # every 10 minutes, Monday to Friday, 13:00 to 21:59 UTC (covers 9:30 AM to 4:30 PM New York in summer and winter)
+    - cron: '*/10 13-21 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Run even when the US market is closed'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-prices
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install the browser driver
+        run: npm install --prefix runner --no-audit --no-fund
+
+      - name: Restore saved prices
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/theme-scanner
+          key: prices-${{ github.run_id }}
+          restore-keys: prices-
+
+      - name: Update prices and themes
+        id: run
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: node runner/run.js
+
+      - name: Keep saved prices for the next run
+        if: steps.run.outputs.cache_changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/theme-scanner
+          key: prices-${{ github.run_id }}
+
+      - name: Publish the new data
+        if: steps.run.outputs.ran == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data state
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -q -m "Prices $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git pull -q --rebase && git push -q
