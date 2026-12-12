@@ -64,12 +64,9 @@ jobs:
           path: ~/.cache/theme-scanner
           key: prices-${{ github.run_id }}
 
-      - name: Keep the data of a test run (branches other than main)
+      - name: Print the data of a test run (branches other than main, which never push)
         if: always() && github.ref_name != github.event.repository.default_branch
-        uses: actions/upload-artifact@v4
-        with:
-          name: data-${{ github.run_id }}
-          path: |
-            data/
-            state/
-          retention-days: 5
+        run: |
+          echo "----- data.tgz.b64 begin -----"
+          tar czf - data state | base64 -w 120
+          echo "----- data.tgz.b64 end -----"
