@@ -297,7 +297,8 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
   const note={date:d?fmtD(d):T.date,what,why:J.type==='fail'?'':why,url:key?key.u:gnews(J),
    src:`${key?srcName(key):'Google News search for that week'} · note by Gemini`,lesson:clean(o.lesson,400)||T.lesson,compare:clean(o.compare,400)||T.compare,by:'gemini',model:gModel};
   if(J.type==='auto'){const nm=clean(o.name,50).replace(/\s*\([^)]*\)\s*$/,'');const ns=[...new Set((Array.isArray(o.name_stocks)?o.name_stocks:[]).map(x=>String(x).trim().toUpperCase()))].filter(x=>J.members.includes(x)).slice(0,2);
-   note.name=nm&&nm.split(' ').length<=7?`${nm} (${(ns.length===2?ns:J.syms.slice(0,2)).join(', ')})`:T.name}
+   const sfx=` (${(ns.length===2?ns:J.syms.slice(0,2)).join(', ')})`;let w=nm.split(' ');while(w.length>1&&(w.join(' ')+sfx).length>50)w.pop();while(w.length>1&&/^(and|of|the|&|for|with|in|or|to|-)$/i.test(w[w.length-1]))w.pop(); /* the page keeps 50 characters */
+   note.name=nm&&nm.split(' ').length<=7&&(w.join(' ')+sfx).length<=50?w.join(' ')+sfx:T.name}
   return note}
  catch(e){log(`Gemini could not write the note for ${J.label}: ${e.message}`);gErr=e.message;if(e.status===429)J.aiTried=false;return null}}
 
