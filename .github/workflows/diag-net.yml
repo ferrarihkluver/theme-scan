@@ -1,0 +1,28 @@
+name: Network check (temporary)
+on:
+  push:
+    branches: [claude/project-thread-b5kaxt]
+    paths: ['.github/workflows/diag-net.yml']
+permissions:
+  contents: read
+jobs:
+  net:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Reach Alpaca from the runner
+        env:
+          K: ${{ secrets.ALPACA_KEY_ID }}
+          S: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          for h in data.alpaca.markets paper-api.alpaca.markets; do echo "== $h"; getent ahosts $h | awk '{print $1}' | sort -u; done
+          printf 'APCA-API-KEY-ID: %s\nAPCA-API-SECRET-KEY: %s\n' "$K" "$S" > /tmp/h.txt
+          U='https://data.alpaca.markets/v1beta1/news?symbols=AAPL&limit=1'
+          for ip in $(getent ahostsv4 data.alpaca.markets | awk '{print $1}' | sort -u); do
+            for i in 1 2 3; do curl -sS -o /dev/null --connect-timeout 8 --max-time 20 --resolve data.alpaca.markets:443:$ip -H @/tmp/h.txt -w "$ip %{http_code} connect=%{time_connect}s total=%{time_total}s\n" "$U" || echo "$ip failed"; done
+          done
+          for i in 1 2 3 4 5; do curl -sS -o /dev/null --connect-timeout 8 -H @/tmp/h.txt -w "plain %{http_code} %{remote_ip} connect=%{time_connect}s\n" "$U" || echo "plain failed"; done
+          curl -sS -o /dev/null --connect-timeout 8 -H @/tmp/h.txt -w "bars %{http_code} %{remote_ip} connect=%{time_connect}s\n" 'https://data.alpaca.markets/v2/stocks/bars?symbols=AAPL&timeframe=1Day&start=2026-12-01&feed=sip' || echo "bars failed"
+          curl -sS -o /dev/null --connect-timeout 8 -H @/tmp/h.txt -w "paper %{http_code} %{remote_ip} connect=%{time_connect}s\n" 'https://paper-api.alpaca.markets/v2/clock' || echo "paper failed"
+          node -e "fetch('$U',{headers:{'APCA-API-KEY-ID':process.env.K,'APCA-API-SECRET-KEY':process.env.S}}).then(r=>console.log('node fetch',r.status)).catch(e=>console.log('node fetch failed',e.cause&&e.cause.code))"
+          rm -f /tmp/h.txt
