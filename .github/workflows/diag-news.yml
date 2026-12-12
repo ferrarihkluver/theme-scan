@@ -1,0 +1,47 @@
+name: News source check (temporary)
+on:
+  push:
+    branches: [claude/project-thread-b5kaxt]
+    paths: ['.github/workflows/diag-news.yml']
+permissions:
+  contents: read
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: How far back Alpaca news goes, and Google News search
+        env:
+          K: ${{ secrets.ALPACA_KEY_ID }}
+          S: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          cat > /tmp/d.js <<'JS'
+          const H={'APCA-API-KEY-ID':process.env.K,'APCA-API-SECRET-KEY':process.env.S};
+          const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return 'no-url'}};
+          async function news(sy,a,b){const u=`https://data.alpaca.markets/v1beta1/news?symbols=${sy}&start=${a}&end=${b}&limit=50&sort=asc&include_content=false`;
+           try{const r=await fetch(u,{headers:H,signal:AbortSignal.timeout(30e3)});const t=await r.text();if(r.status!==200)return console.log(sy,a,b,'HTTP',r.status,t.slice(0,160));
+            const j=JSON.parse(t),n=j.news||[],src={};for(const x of n){const k=(x.source||'?')+'|'+host(x.url);src[k]=(src[k]||0)+1}
+            console.log(`ALPACA ${sy} ${a}..${b}: ${n.length}${j.next_page_token?'+':''} items ${JSON.stringify(src)}`);
+            for(const x of n.slice(0,3))console.log('    ',String(x.created_at).slice(0,16),'|',x.source,'|',String(x.headline).slice(0,100),'|',(x.symbols||[]).slice(0,6).join(','),'|',x.url?String(x.url).slice(0,70):'NO URL')}
+           catch(e){console.log(sy,a,b,'error',e.message)}}
+          async function gn(q){const u=`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+           try{const r=await fetch(u,{headers:{'user-agent':'Mozilla/5.0 (compatible; theme-scan)'},signal:AbortSignal.timeout(30e3)});const t=await r.text();
+            const items=[...t.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m=>m[1]);console.log(`GOOGLE "${q}": HTTP ${r.status}, ${items.length} items`);
+            for(const it of items.slice(0,8)){const g=k=>((new RegExp(`<${k}[^>]*>([\\s\\S]*?)</${k}>`).exec(it)||[])[1]||'');console.log('    ',g('pubDate').slice(5,22),'|',g('source'),'|',g('title').slice(0,110),'|',g('link').slice(0,60))}}
+           catch(e){console.log('GOOGLE',q,'error',e.message)}}
+          (async()=>{
+           await news('BB,S,GTLB,BOX,DOCU','2026-04-08','2026-04-26');
+           await news('WEN,EAT,REPL,AXGN','2026-06-18','2026-06-28');
+           for(const [a,b] of [['2025-06-02','2025-06-04'],['2025-12-01','2025-12-03'],['2026-02-02','2026-02-04'],['2026-03-09','2026-03-11'],['2026-04-13','2026-04-15'],['2026-05-11','2026-05-13'],['2026-06-08','2026-06-10'],['2026-07-13','2026-07-15'],['2026-08-10','2026-08-12'],['2026-09-14','2026-09-16'],['2026-10-12','2026-10-14'],['2026-11-09','2026-11-11'],['2026-12-07','2026-12-09']])await news('AAPL',a,b);
+           await gn('("SentinelOne" OR "BlackBerry" OR "GitLab") stock after:2026-04-12 before:2026-04-25');
+           await gn('(SentinelOne OR BlackBerry OR GitLab) shares when:1y');
+           await gn('"Wendy\'s" stock after:2026-06-20 before:2026-06-28');
+           await gn('("Frontline" OR "ZIM" OR "International Seaways") stock after:2026-12-01 before:2026-12-10');
+           await gn('(Lennar OR "D.R. Horton" OR PulteGroup) stock after:2026-11-17 before:2026-11-26');
+           await gn('(argenx OR Roivant) stock after:2025-09-12 before:2025-09-20');
+          })();
+          JS
+          node /tmp/d.js
