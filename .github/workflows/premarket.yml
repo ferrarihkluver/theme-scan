@@ -2,14 +2,16 @@ name: Premarket scan
 
 on:
   schedule:
-    # every 10 minutes, Monday to Friday, 08:00 to 14:59 UTC; the script itself only works from 4:10 to 9:50 AM New York (summer and winter)
-    - cron: '7-59/10 8-14 * * 1-5'
+    # Starters, Monday to Friday (UTC). The first one that GitHub starts scans every 10 minutes through the whole
+    # premarket window (4:10 to 9:50 AM New York, summer and winter); later starters wait in line as a backup.
+    - cron: '5,35 8-14 * * 1-5'
   workflow_dispatch:
     inputs:
-      force:
-        description: 'Run even outside premarket hours'
-        type: boolean
-        default: true
+      mode:
+        description: 'once = one scan now, even outside premarket hours; loop = keep scanning through the premarket'
+        type: choice
+        options: [once, loop]
+        default: once
 
 permissions:
   contents: write
@@ -21,28 +23,28 @@ concurrency:
 jobs:
   premarket:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 358
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
-      - name: Scan premarket moves
-        id: run
+      - name: Scan premarket moves every 10 minutes
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
-        run: node runner/premarket.js
-
-      - name: Publish the premarket scan
-        if: steps.run.outputs.ran == 'true'
+          LOOP_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'loop' }}
+          PUBLISH: ${{ github.ref_name == github.event.repository.default_branch }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/live/pre.json
-          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
-          git commit -q -m "Premarket $(date -u +'%Y-%m-%d %H:%M UTC')"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep $((i*5)); done; exit 1
+          node runner/loop.js premarket
+
+      - name: Print the scan of a test run (branches other than main, which never push)
+        if: always() && github.ref_name != github.event.repository.default_branch
+        run: |
+          echo "----- data.tgz.b64 begin -----"
+          tar czf - data/live/pre.json | base64 -w 120
+          echo "----- data.tgz.b64 end -----"

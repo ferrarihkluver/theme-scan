@@ -4,9 +4,12 @@ on:
   schedule:
     # after the US close: 21:35 UTC Monday to Friday (5:35 AM Hong Kong the next morning, summer and winter)
     - cron: '35 21 * * 1-5'
+    # backup in case GitHub skips the first one (a signal that was already sent is not sent twice)
+    - cron: '10 22 * * 1-5'
     # re-check with FRED's official Nasdaq-100 close: 12:35 UTC Tuesday to Saturday (8:35 PM Hong Kong, before the US open);
-    # sends again only if the answer changed
+    # sends again only if the answer changed. 13:10 is its backup.
     - cron: '35 12 * * 2-6'
+    - cron: '10 13 * * 2-6'
   workflow_dispatch:
     inputs:
       send:
@@ -42,7 +45,7 @@ jobs:
           MAIL_TO: ${{ secrets.MAIL_TO }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          V8_MODE: ${{ github.event.schedule == '35 12 * * 2-6' && 'confirm' || 'close' }}
+          V8_MODE: ${{ (github.event.schedule == '35 12 * * 2-6' || github.event.schedule == '10 13 * * 2-6') && 'confirm' || 'close' }}
           FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' && inputs.send }}
         run: node runner/v8signal.js
 

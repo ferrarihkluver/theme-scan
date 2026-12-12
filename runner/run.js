@@ -15,6 +15,8 @@ const ORIGIN='https://scanner.run';
 function nyNow(){const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'});
  const p=Object.fromEntries(f.formatToParts(new Date()).map(x=>[x.type,x.value]));return{wd:p.weekday,min:(+p.hour)*60+(+p.minute)}}
 function out(k,v){if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,`${k}=${v}\n`)}
+/* a stray error inside a page callback must not end the whole update */
+process.on('unhandledRejection',e=>console.log('::warning::'+String(e&&e.message||e).slice(0,300)));
 async function hashOf(f){try{return crypto.createHash('sha256').update(await fsp.readFile(f)).digest('hex')}catch(e){return''}}
 
 (async()=>{
@@ -33,9 +35,13 @@ async function hashOf(f){try{return crypto.createHash('sha256').update(await fsp
 
  const browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:process.env.CHROME_CHANNEL||'chrome'});
  const ctx=await browser.newContext();
- await ctx.route('**/*',r=>{const u=new URL(r.request().url());
-  if(u.origin!==ORIGIN)return r.abort();
-  const f=path.resolve(ROOT,'.'+decodeURIComponent(u.pathname));if(!f.startsWith(ROOT+path.sep))return r.abort();return r.fulfill({path:f})});
+ /* the page's own files; a file that is not there yet (data/live/pre.json before the first premarket run) is a 404,
+    never a crash of the whole update */
+ await ctx.route('**/*',async r=>{try{const u=new URL(r.request().url());
+  if(u.origin!==ORIGIN)return await r.abort();
+  const f=path.resolve(ROOT,'.'+decodeURIComponent(u.pathname));if(!f.startsWith(ROOT+path.sep))return await r.abort();
+  const st=await fsp.stat(f).catch(()=>null);if(!st||!st.isFile())return await r.fulfill({status:404,contentType:'text/plain',body:'not found'});
+  return await r.fulfill({path:f})}catch(e){try{await r.abort()}catch(_){}}});
 
  /* the page's shell commands: only its own curl downloads and the private Alpaca header file */
  await ctx.exposeBinding('__nodeExec',(_,cmd,input,timeout)=>track(()=>new Promise((res,rej)=>{
