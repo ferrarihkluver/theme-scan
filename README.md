@@ -12,7 +12,8 @@ A copy of the Theme scanner, Strategy v8 and the Monis pages that opens in any b
   morning covers the day. Holidays and early closes come from Alpaca's market calendar.
 - Each update runs `runner/run.js` (the scanner in headless Chrome doing the same refresh as the Mac app: Alpaca
   prices, stages, the new theme radar, themes it adds by itself, leaders, failed signals), then `runner/notes.js`
-  (catalyst notes, below), then commits the new data.
+  (catalyst notes, below), then commits the new data. Once a day the radar's list of liquid stocks is refreshed
+  from Nasdaq's stock screener, so new listings and stocks that become active later are scanned too.
 - `.github/workflows/premarket.yml` runs `runner/premarket.js` about every 10 minutes from 4:10 to 9:50 AM New York
   (Monday to Friday). It compares premarket prices with the previous close, groups the moves by theme and writes
   `data/live/pre.json`; `pre.js` shows it at the top of the Scanner tab.
