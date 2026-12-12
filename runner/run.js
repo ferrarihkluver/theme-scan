@@ -77,10 +77,12 @@ async function hashOf(f){try{return crypto.createHash('sha256').update(await fsp
   const db={doc:p=>({onSnapshot:cb=>{window.__nodeDb('get',p).then(d=>cb(d?{exists:true,data:()=>d}:{exists:false,data:()=>undefined}),()=>{});return()=>{}},
    get:async()=>{const d=await window.__nodeDb('get',p);return{exists:!!d,data:()=>d}},set:d=>window.__nodeDb('set',p,d)})};
   window.claude={use:async n=>n==='desktop'?desk:n==='db'?db:null};
+  window.__CLOUD=true;   /* the page does the cloud-only steps (the radar's daily stock list) */
  },{key:KEY,sec:SEC,ls,cache:CACHE});
 
  const page=await ctx.newPage();
  page.on('pageerror',e=>console.log('page error:',String(e.message||e).slice(0,300)));
+ page.on('console',m=>{const t=m.text();if(t.startsWith('[cloud] '))console.log(t.slice(8,400))});
  await page.goto(ORIGIN+'/index.html');
  const limit=Date.now()+(+process.env.RUN_MINUTES||16)*60e3;
  while(!diagAt&&Date.now()<limit)await new Promise(r=>setTimeout(r,1000));

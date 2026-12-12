@@ -1247,7 +1247,10 @@ const radarSyms=()=>UNIV.s.map(r=>r[0]).filter(s=>SYMOK.test(s)&&!DEAD.has(s));
 const radarGap=()=>LV.mode==='desktop'&&cacheOK?radarSyms().filter(s=>!RU[s]&&!RUTRY.has(s)).length:0;
 const radarDue=e=>ruDay!==e.day||Date.now()-radarAt>=9*60e3||radarGap()>0;
 async function radarRefresh(e){
- if(uniDay!==e.day){uniDay=e.day;RUTRY.clear();if(!apOn()){const u=await fetchUniverse().catch(()=>null);if(u)UNIV=u}}
+ if(uniDay!==e.day){uniDay=e.day;RUTRY.clear();if(!apOn()||window.__CLOUD){const u=await fetchUniverse().catch(()=>null);
+  /* the cloud job: a fresh list each day; stocks that left it (and are in no theme) drop out of the saved prices */
+  if(u){UNIV=u;if(window.__CLOUD){const keep=new Set(u.s.map(r=>r[0]));for(const s of Object.keys(RU))if(!keep.has(s)&&!SYMS.includes(s))delete RU[s]}}
+  if(window.__CLOUD)console.log('[cloud] '+(u?`Radar stock list refreshed from Nasdaq: ${u.s.length} stocks.`:'Radar stock list: Nasdaq did not answer, the saved list stays.'))}}
  const syms=radarSyms();let changed=false;
  try{if(apOn()){
   const miss=syms.filter(s=>!RU[s]&&!RUTRY.has(s));
