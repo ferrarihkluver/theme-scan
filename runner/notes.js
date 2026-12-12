@@ -53,10 +53,22 @@ function pageData(){const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf
  return{meta:get('d-meta')||{},cur:get('d-cur')||{},fail:get('d-fail')||{w:[]},waves:get('d-waves')||[],auto:get('d-auto')||{},thm:get('d-thm')||{},asof:DAY.test(exp.asof||'')?exp.asof:'2026-12-08'}}
 
 /* ---------- Alpaca ---------- */
-let requests=0;
+let requests=0,useCurl=process.env.NOTES_CURL==='1',hdrFile='';
+const why=e=>{const c=e&&e.cause;return `${e&&e.message||e}${c?` (${[c.code,c.message].filter(Boolean).join(': ')})`:''}`.slice(0,300)};
+/* curl, as the page's own refresh uses: the fallback when Node's fetch cannot connect (keys in a private header file) */
+function curlGet(url){return new Promise((res,rej)=>{
+ if(!hdrFile){hdrFile=path.join(require('os').tmpdir(),`alpaca-h-${process.pid}.txt`);fs.writeFileSync(hdrFile,`APCA-API-KEY-ID: ${KEY}\nAPCA-API-SECRET-KEY: ${SEC}\n`,{mode:0o600})}
+ require('child_process').execFile('curl',['-sS','--connect-timeout','10','--max-time','25','-H','@'+hdrFile,'-w','\n%{http_code}',url],{maxBuffer:64<<20},(err,out)=>{
+  if(err)return rej(new Error(String(err.message||err).trim().split('\n').pop().slice(0,160)));const i=out.lastIndexOf('\n');res({status:+out.slice(i+1),text:out.slice(0,i)})})})}
+process.on('exit',()=>{try{if(hdrFile)fs.rmSync(hdrFile,{force:true})}catch(e){}});
+async function fetchText(url){
+ if(!useCurl){try{const r=await fetch(url,{headers:{'APCA-API-KEY-ID':KEY,'APCA-API-SECRET-KEY':SEC},signal:AbortSignal.timeout(30e3)});return{status:r.status,text:await r.text()}}
+  catch(e){const fe=why(e);try{const c=await curlGet(url);useCurl=true;log(`Node's fetch could not reach Alpaca (${fe}); curl could, so curl is used from here on.`);return c}
+   catch(e2){const x=new Error(`Alpaca could not be reached: ${fe}; curl: ${e2.message}`);x.net=true;throw x}}}
+ try{return await curlGet(url)}catch(e){const x=new Error('Alpaca could not be reached with curl: '+e.message);x.net=true;throw x}}
 async function get(url){for(let i=0;;i++){requests++;let r;
- try{r=await fetch(url,{headers:{'APCA-API-KEY-ID':KEY,'APCA-API-SECRET-KEY':SEC},signal:AbortSignal.timeout(30e3)})}catch(e){if(i<2){await sleep(3e3*(i+1));continue}throw e}
- if(r.status===200)return r.json();
+ try{r=await fetchText(url)}catch(e){if(i<2){await sleep(3e3*(i+1));continue}throw e}
+ if(r.status===200)return JSON.parse(r.text);
  if((r.status===429||r.status>=500)&&i<3){await sleep(10e3*(i+1));continue}
  throw new Error(`Alpaca answered HTTP ${r.status}`)}}
 const toAp=s=>s.replace('-','.'),fromAp=s=>s.replace('.','-');
@@ -99,14 +111,14 @@ function facts(J){const w=J.w,sx=Array.isArray(w[26])?w[26]:null,x=J.x||{};
   rs:sx?sx[1]:null,lead:sx?sx[3]:null,liqS:sx?sx[4]:null,ext:sx?sx[5]:null,spy:sx?sx[6]:null,burst,L,O,fx:w[27]&&typeof w[27]==='object'?w[27]:null}}
 function dataText(J,F){const t=[];
  t.push(`Theme: ${J.name}${J.ind?` (industry: ${J.ind})`:''}. Stocks: ${J.members.join(', ')}.`);
- t.push(`Theme low ${F.tr}${F.sig?`, scanner signal ${F.sig}`:', no scanner signal yet'}${F.core?`, Rising from ${F.core}`:''}, peak ${J.type==='fail'?'after the signal':J.type==='arch'?'on':'so far'} ${F.pk}, basket ${pct(F.g)} from the low${F.sig&&F.gs!=null?` (${pct(F.gs)} from the signal)`:''}.`);
+ t.push(`Theme low ${fmtD(F.tr)}${F.sig?`, scanner signal ${fmtD(F.sig)}`:', no scanner signal yet'}${F.core?`, Rising from ${fmtD(F.core)}`:''}, peak ${J.type==='fail'?'after the signal':J.type==='arch'?'on':'so far'} ${fmtD(F.pk)}, basket ${pct(F.g)} from the low${F.sig&&F.gs!=null?` (${pct(F.gs)} from the signal)`:''}.`);
  if(F.burst.length)t.push(`Signal-day burst (3-day moves): ${F.burst.slice(0,6).map(b=>`${b.s} ${pct(b.r)}`).join(', ')}. Theme vs SPY over 20 days: ${pct(F.rs)}. Leading names at the signal: ${F.lead} of ${F.liqS}. SPY was ${F.spy?'above':'below'} its 50 EMA.`);
  if(F.L.length)t.push(`Leaders (gain from the low): ${F.L.map(l=>`${l.s} ${pct(l.g)}`).join(', ')}.`);
  if(F.O.length)t.push(`Other stocks: ${F.O.slice(0,10).map(l=>`${l.s} ${pct(l.g)}`).join(', ')}.`);
- if(J.type==='fail'&&F.fx)t.push(`It failed: the basket fell back under its 50 EMA and under the signal-day level on ${F.b50}, ${F.fx.days} trading days after the signal${F.fx.core?`, after only ${F.fx.core} days in Rising`:', without ever reaching Rising'}. SPY moved ${pct(F.fx.spyR)} over the same days.`);
- else if(F.ancB||F.b50)t.push(`It ended: ${F.anc} (top leader) closed below its 50 EMA${F.ancB?' on '+F.ancB:''}${F.b50?`; the basket lost its 50 EMA on ${F.b50}`:''}. The basket is ${F.dd}% from its peak.`);
+ if(J.type==='fail'&&F.fx)t.push(`It failed: the basket fell back under its 50 EMA and under the signal-day level on ${fmtD(F.b50)}, ${F.fx.days} trading days after the signal${F.fx.core?`, after only ${F.fx.core} days in Rising`:', without ever reaching Rising'}. SPY moved ${pct(F.fx.spyR)} over the same days.`);
+ else if(F.ancB||F.b50)t.push(`It ended: ${F.anc} (top leader) closed below its 50 EMA${F.ancB?' on '+fmtD(F.ancB):''}${F.b50?`; the basket lost its 50 EMA on ${fmtD(F.b50)}`:''}. The basket is ${F.dd}% from its peak.`);
  else t.push(`Still running; stage now: ${J.stage||'n/a'}.`);
- if(J.earlier&&J.earlier.length)t.push(`Earlier waves of this theme: ${J.earlier.map(e=>`${e.tr.slice(0,4)} (${pct(e.g)} in ${months(e.tr,e.pk)}, low ${e.tr}, peak ${e.pk})`).join('; ')}.`);
+ if(J.earlier&&J.earlier.length)t.push(`Earlier waves of this theme: ${J.earlier.map(e=>`${e.tr.slice(0,4)} (${pct(e.g)} in ${months(e.tr,e.pk)}, low ${fmtD(e.tr)}, peak ${fmtD(e.pk)})`).join('; ')}.`);
  return t.join('\n')}
 
 /* ---------- notes built from the headlines and the price data (no AI) ---------- */
@@ -152,7 +164,7 @@ async function gemini(prompt){
   return JSON.parse(text.replace(/^```(json)?\s*|\s*```$/g,''))};
  for(let i=0;i<3;i++){
   try{const o=await call(gModel);gOk++;return o}
-  catch(e){gErr=e.message;
+  catch(e){if(!e.status&&!(e instanceof SyntaxError)&&e.cause)e.message=why(e);gErr=e.message;
    if(e.status===404||(e.status===400&&/model/i.test(e.message))){const alt=await pickModel();if(alt&&alt!==gModel){log(`model ${gModel} is not available, using ${alt}`);gModel=alt;continue}throw e}
    if(e.status===429&&(i>0||/quota|exhausted|per ?day/i.test(e.message))){gStop=true;throw e}
    if(e.status===429||e.status>=500||e instanceof SyntaxError){await sleep(e.status===429?20e3:5e3);continue}
@@ -247,8 +259,8 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  for(const key of Object.keys(N.done.waves).sort().reverse()){const a=N.done.waves[key];if(!a||a.auto||!Array.isArray(a.w)||(a.cx&&!retry(a)))continue;
   jobs.push({type:'arch',key,k:a.k,w:a.w,x:a,stage:'',name:metaName(a.k),members:membersOf(a.k,a),earlier:earlier(a.k).filter(e=>e.tr<a.w[1]),pri:2,label:`${metaName(a.k)} ended wave from ${a.w[1]}`})}
 
- let done=0,errors=0;const wrote=[];
- for(const J of jobs){if(done>=MAXJOBS)break;done++;
+ let done=0,errors=0,net=0;const wrote=[];
+ for(const J of jobs){if(done>=MAXJOBS)break;if(net>=2){log('Alpaca news cannot be reached right now; the other notes wait for the next run.');break}done++;
   try{const F=facts(J);J.syms=symsOf(F);if(!J.syms.length)J.syms=J.members.slice(0,8);J.tr=F.tr;J.sig=F.sig;
    J.compare=J.earlier&&J.earlier.length?`Wave ${J.earlier.length+1} of this theme. Earlier: ${J.earlier.map(e=>`${e.tr.slice(0,4)} (${pct(e.g)} in ${months(e.tr,e.pk)})`).join(', ')}.`:'';
    const ref=F.sig||F.tr;let news=await newsBetween(J.syms,shift(ref,-7),shift(ref,2),120);
@@ -266,7 +278,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
    else{const old=story[J.k];const prev=old&&old.tr&&old.tr!==F.tr&&old.cx?{cx:old.cx,end:old.end||'',lesson:old.lesson||'',tr:old.tr}:(old&&old.prev)||null;
     story[J.k]={name:note.name||J.name,cx:[note.date,note.what,note.why,note.url,note.src],lesson:note.lesson,at:NOW,tr:F.tr,by:note.by,tries,tried,prev}}
    wrote.push(`${J.label} (${note.by})`)}
-  catch(e){errors++;log(`could not write the note for ${J.label}: ${e.message}`);
+  catch(e){errors++;if(e.net)net++;log(`could not write the note for ${J.label}: ${e.message}`);
    const mark=o=>o?{...o,tried:NOW}:o;if(J.type==='fail'&&N.fail[J.key])N.fail[J.key]=mark(N.fail[J.key])}}
 
  /* ---------- the permanent record ---------- */
