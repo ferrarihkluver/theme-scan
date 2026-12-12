@@ -199,7 +199,7 @@ async function renderMonth(id) {
   const nav = document.getElementById('months');
   let idx; try { idx = await getJSON('data/months.json'); } catch (e) { document.getElementById('view').innerHTML = '<p class="status">The month list could not be loaded.</p>'; return; }
   const done = new Set(idx.months.filter(m => m.status === 'done').map(m => m.id));
-  const all = []; for (let y = 2026, m = 11; y > 2023 || (y === 2023 && m >= 9); m--) { if (m === 0) { m = 12; y--; } if (y < 2023 || (y === 2023 && m < 9)) break; all.push(y + '-' + String(m).padStart(2, '0')); }
+  const all = []; for (let y = 2026, m = 12; y > 2023 || (y === 2023 && m >= 9); m--) { if (m === 0) { m = 12; y--; } if (y < 2023 || (y === 2023 && m < 9)) break; all.push(y + '-' + String(m).padStart(2, '0')); }
   const years = {}; all.forEach(id => { (years[id.slice(0, 4)] = years[id.slice(0, 4)] || []).push(id); });
   nav.innerHTML = Object.keys(years).sort().reverse().map(y => '<div class="yr"><b>' + y + '</b>' + years[y].map(id => '<button type="button" data-m="' + id + '"' + (done.has(id) ? '' : ' disabled') + '>' + MON[+id.slice(5) - 1] + '</button>').join('') + '</div>').join('');
   const go = id => { if (!done.has(id)) id = idx.months[0].id; nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', b.dataset.m === id ? 'true' : 'false')); renderMonth(id); };
