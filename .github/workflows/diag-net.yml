@@ -1,0 +1,25 @@
+name: Network check (temporary)
+on:
+  push:
+    branches: [claude/project-thread-b5kaxt]
+    paths: ['.github/workflows/diag-net.yml']
+permissions:
+  contents: read
+jobs:
+  net:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Reach the Nasdaq stock list and Alpaca from the runner
+        env:
+          K: ${{ secrets.ALPACA_KEY_ID }}
+          S: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15'
+          for ex in nasdaq nyse; do
+            curl -sS --compressed -A "$UA" -H 'Accept: application/json, text/plain, */*' -H 'Origin: https://www.nasdaq.com' -H 'Referer: https://www.nasdaq.com/' --connect-timeout 10 --max-time 60 -o /tmp/u-$ex.json -w "$ex %{http_code} %{size_download} bytes %{time_total}s\n" "https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true&exchange=$ex" || echo "$ex failed"
+            node -e "try{const j=JSON.parse(require('fs').readFileSync('/tmp/u-$ex.json','utf8'));const r=j&&j.data&&j.data.rows;console.log('$ex rows',Array.isArray(r)?r.length:'none',Array.isArray(r)&&r[0]?Object.keys(r[0]).join(','):'')}catch(e){console.log('$ex not JSON:',String(e.message).slice(0,80))}"
+          done
+          printf 'APCA-API-KEY-ID: %s\nAPCA-API-SECRET-KEY: %s\n' "$K" "$S" > /tmp/h.txt
+          curl -sS -o /dev/null --connect-timeout 8 -H @/tmp/h.txt -w "alpaca news %{http_code} connect=%{time_connect}s\n" 'https://data.alpaca.markets/v1beta1/news?symbols=AAPL&limit=1' || echo "alpaca failed"
+          rm -f /tmp/h.txt
