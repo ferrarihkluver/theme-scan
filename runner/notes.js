@@ -315,6 +315,9 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  for(const d of alist){const p=d&&!d.off&&packs[d.k];if(!p||!p.ws||!p.ws.length)continue;const s=story[d.k];if(!(s&&s.tr===last(p.ws).w[1]))waiting.push({name:d.name,since:d.born})}
  N.status={at:NOW,by:GKEY?(gOk?'Gemini':gCalls?'headlines (Gemini failed)':'Gemini'):'headlines',model:GKEY?gModel:'',waiting,err:gErr?gErr.slice(0,200):'',
   counts:{cur:Object.keys(N.cur).length,fail:Object.keys(N.fail).length,waves:Object.keys(D.waves).length,fails:Object.keys(D.fails).length}};
- writeDoc('notes',N);if(wrote.length||Object.keys(story).length)writeDoc('story',story);
+ /* write only what changed, so a quiet run adds nothing to the next commit */
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);const bare=o=>o?{...o,status:{...(o.status||{}),at:0}}:o;
+ if(!same(bare(readDoc('notes')),bare(N)))writeDoc('notes',N);
+ if(Object.keys(story).length&&!same(readDoc('story'),story))writeDoc('story',story);
  log(`${wrote.length} note${wrote.length===1?'':'s'} written${wrote.length?': '+wrote.join('; '):''}. ${rec} new in the record. ${jobs.length-done>0?`${jobs.length-done} left for the next run. `:''}${requests} Alpaca requests, ${gCalls} Gemini calls${errors?`, ${errors} errors`:''}.`);
 })().catch(e=>{console.log('::error::notes: '+String(e&&e.stack||e).slice(0,800));process.exitCode=1});
