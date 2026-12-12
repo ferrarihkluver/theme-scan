@@ -210,6 +210,7 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
 .lbm{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;color:var(--mute)}
 .lbst{font-size:12px;font-weight:700;color:var(--core)}.lbst.one{color:var(--est)}
 .lbyr{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.lbyr button.t{font-size:14px;padding:6px 10px;min-height:40px}.lbyr button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lbhd{display:flex;align-items:center;gap:10px;margin-top:18px}.lbhd h3{margin:0}#lbtog{min-height:36px}
 .lbmo{border-top:1px solid var(--line);padding:10px 0}.lbmh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;align-items:baseline}
 .lbl{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}.lbr{display:flex;gap:10px;align-items:flex-start}
 .lbl .lbr:nth-child(n+2) .lbn{background:var(--quiet)}.lbs{flex:0 0 auto;font-weight:700;font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
@@ -246,11 +247,13 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
 <section class="view" id="v-history">
  <h2 style="margin-top:14px">Hot themes ran a median of 4.8 months from first signal to peak</h2>
  <div class="stats" id="wstats"></div>
- <h3 style="margin-top:18px" id="lbh">Leader of each month</h3>
+ <div class="lbhd"><h3 id="lbh">Leader of each month</h3><button type="button" class="t" id="lbtog" aria-expanded="true" aria-controls="lbbody">Hide</button></div>
+ <div id="lbbody">
  <p class="small">The top 3 themes each month. A leader <b>rises the most</b>, has <b>the most of its stocks joining in</b> and has <b>strong relative strength</b>. The score (0 to 100) ranks every theme with 3+ liquid stocks on five things: the month's basket gain (30%), the 3-month gain against SPY (25%), the share of its liquid stocks up on the month (15%), the share Leading, with price above its 50 EMA and the 50 above the 150 EMA (15%), and money flow, the month's dollar volume against the 6 months before (15%). <b>How to confirm a real leader early:</b> wait until it is in the top 3 for 2 months in a row. Since 2015 those themes beat SPY over the next 6 months 69% of the time, by a median of +12%, against 54% and +2% for any theme. Memory was #2 in September 2025 and #1 from October 2025 to January 2026.</p>
  <div class="lbyr" id="lbyr" role="group" aria-label="Pick a year"></div>
  <div id="lbsum" class="small"></div>
  <div id="lbmon"></div>
+ </div>
  <h3 style="margin-top:22px">When each theme started and ended</h3>
  <p class="small">One row per theme, oldest at the top. <span class="lg up"></span> Green runs from the theme's low to its peak. <span class="lg dn"></span> Orange runs from the peak until the theme broke: the anchor stock or the basket lost its 50 EMA. Amber marks a short burst. <span class="lg fl"></span> <b>Red is a failed signal</b>: the scanner flagged the theme, but it never reached the Rising stage and the basket fell back below its 50 EMA and its signal-day level. A red bar runs from the signal to that breakdown. The <b>white tick is the scanner signal</b>: 3+ liquid stocks up 4%+ in 3 days above their 21 EMA while the theme beat SPY by 5%+ over 20 days. Hover or tap any bar to see which stocks fired it, then open the card for the chart, catalyst, leaders and why it ended or failed. The number is the basket gain from low to peak. The dashed line is today.</p>
  <div class="scroll" id="gantt"></div>
@@ -1552,9 +1555,12 @@ function lbRank(k){if(!LB||!LB.mo.length||!LB.rk[k])return'';const n=LB.mo.lengt
   cells+=`<span class="${cl}" title="${esc(fmtM(x.m)+(x.p?' so far':'')+': '+(r?'#'+r+' of '+x.n+' themes':'too few liquid stocks'))}"><b>${r?'#'+r:'–'}</b><small>${esc(fmtM(x.m).slice(0,3))}</small></span>`}
  const st=lbStreakTxt(k,n-1);
  return `<h3 style="margin-top:14px">Leader rank, last 12 months</h3><div class="lbrk">${cells}</div><p class="small mute" style="margin:4px 0 0">Rank among all themes each month by gain, 3-month strength vs SPY, share of stocks up and Leading, and money flow. Top 3 in ${top} of the last ${n-a} months${st?`; ${esc(st)}`:''}.</p>`}
-document.getElementById('lbnow').addEventListener('click',e=>{const a=e.target.closest('a[data-lb]');if(a){lbJump=true;return}const b=e.target.closest('.lbc');if(!b||b.disabled)return;sel=b.dataset.k;try{localStorage.setItem('ts_sel',sel)}catch(e){}board();detail();document.getElementById('detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
+document.getElementById('lbnow').addEventListener('click',e=>{const a=e.target.closest('a[data-lb]');if(a){lbJump=true;lbHide(false,false);return}const b=e.target.closest('.lbc');if(!b||b.disabled)return;sel=b.dataset.k;try{localStorage.setItem('ts_sel',sel)}catch(e){}board();detail();document.getElementById('detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
 document.getElementById('lbyr').addEventListener('click',e=>{const b=e.target.closest('button[data-y]');if(!b)return;lbYear=b.dataset.y;lbHist()});
 let lbJump=false;
+function lbHide(h,save){const b=document.getElementById('lbbody'),t=document.getElementById('lbtog');if(!b||!t)return;b.hidden=h;t.textContent=h?'Show':'Hide';t.setAttribute('aria-expanded',String(!h));if(save)try{localStorage.setItem('ts_lbhide',h?'1':'0')}catch(e){}}
+document.getElementById('lbtog').addEventListener('click',()=>lbHide(!document.getElementById('lbbody').hidden,true));
+try{if(localStorage.getItem('ts_lbhide')==='1')lbHide(true,false)}catch(e){}
 
 /* routing */
 function route(){const h=location.hash.slice(1);const v=['scanner','history','method','v8','monis'].includes(h)?h:h==='monis-day'?'monis':'scanner';
