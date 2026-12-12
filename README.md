@@ -29,8 +29,8 @@ after the US close) and again at 12:35 UTC Tuesday to Saturday (8:35 PM Hong Kon
   - **Telegram** (optional): `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
 - Actions > v8 daily signal > Run workflow sends the latest signal now.
 
-`google/v8-signal-gmail.gs` is an optional Google Apps Script that emails the same signal from inside your Google
-account (no secrets); setup steps are at the top of the file.
+`google/v8-signal-gmail.gs` is a Google Apps Script that works out the same signal inside your Google account and
+emails it (no secrets, independent of the GitHub job). The v8 page has a "複製 script" box with the setup steps.
 
 ## Setup (once)
 

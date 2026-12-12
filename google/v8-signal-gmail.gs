@@ -1,47 +1,138 @@
 /**
- * Strategy v8 daily signal by Gmail, from Google (Apps Script). Optional backup to the GitHub email.
+ * Strategy v8 daily signal, worked out inside Google (Apps Script) and emailed to you by Gmail.
+ * Works on its own: it does not need the GitHub job.
  *
- * It reads the signal that the website's "v8 daily signal" job publishes
- * (https://ferrarihkluver.github.io/theme-scan/data/v8/signal.json) and emails it to you from your own Gmail.
- * Nothing secret is needed: the script runs inside your Google account.
+ * Each run it:
+ *   1. reads the v8 page's own signal code and stored Nasdaq-100 history from the theme-scan repository,
+ *   2. adds the newer days from FRED (official Nasdaq-100 close, 10-year yield),
+ *   3. works out the target TQQQ % for the next US trading day and emails it to you.
+ * It emails once per new signal (and again only if a later run gets a different answer).
  *
  * Setup (once, about 3 minutes):
- *   1. Open https://script.google.com > New project. Delete the sample code and paste this whole file. Save.
+ *   1. Open https://script.google.com > New project. Delete the sample code, paste this whole file, press Save.
  *   2. In the function menu at the top pick "setup" and press Run. Allow the permissions it asks for
- *      (read web pages, send email as you, run on a timer).
- *   3. Done. It checks at about 6 AM and 9 PM Hong Kong time and emails each new signal once.
- *      Press Run on "sendV8Signal" any time to get the latest one now.
+ *      (connect to external websites, send email as you, run on a timer). You get the first email at once.
+ *   3. Done. It runs every day at about 7 AM and 9 PM Hong Kong time.
+ *   Run "sendNow" any time to get the latest signal by email again.
+ *
+ * Optional, better 撈底 (ladder) fills in a crash: Project Settings (gear) > Script Properties > add
+ * ALPACA_KEY_ID and ALPACA_SECRET_KEY. Then the open and intraday low come from QQQ on Alpaca, like the backtest.
+ * Without them the script only sees closes, so on a day when a ladder order fills only intraday it
+ * cannot see that fill (it says so in the email when the ladder is active).
  */
-const V8_URL = 'https://ferrarihkluver.github.io/theme-scan/data/v8/signal.json';
-const V8_PAGE = 'https://ferrarihkluver.github.io/theme-scan/#v8';
+const REPO = 'https://raw.githubusercontent.com/ferrarihkluver/theme-scan/main/';
+const PAGE = 'https://ferrarihkluver.github.io/theme-scan/#v8';
 
 function setup() {
-  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'sendV8Signal') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('sendV8Signal').timeBased().atHour(6).nearMinute(15).everyDays(1).inTimezone('Asia/Hong_Kong').create();
-  ScriptApp.newTrigger('sendV8Signal').timeBased().atHour(21).nearMinute(0).everyDays(1).inTimezone('Asia/Hong_Kong').create();
-  sendV8Signal(true);
+  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('runDaily').timeBased().atHour(7).nearMinute(0).everyDays(1).inTimezone('Asia/Hong_Kong').create();
+  ScriptApp.newTrigger('runDaily').timeBased().atHour(21).nearMinute(0).everyDays(1).inTimezone('Asia/Hong_Kong').create();
+  sendNow();
+}
+function sendNow() { v8Run_(true); }
+function runDaily() { v8Run_(false); }
+
+function v8Run_(force) {
+  const me = Session.getActiveUser().getEmail(), props = PropertiesService.getUserProperties();
+  let r;
+  try { r = v8Compute_(); }
+  catch (e) {
+    const day = Utilities.formatDate(new Date(), 'Asia/Hong_Kong', 'yyyy-MM-dd');
+    if (force || props.getProperty('errDay') !== day) { props.setProperty('errDay', day); GmailApp.sendEmail(me, 'v8 信號：今日計唔到', String(e && e.stack || e) + '\n\n' + PAGE); }
+    return;
+  }
+  const key = r.asof + '|' + Math.round(r.target * 1000) + '|' + r.alloc;
+  if (!force && props.getProperty('lastKey') === key) return;
+  const fix = !force && props.getProperty('lastAsof') === r.asof;
+  const lines = r.text.split('\n');
+  GmailApp.sendEmail(me, (fix ? '🔁 更正 ' : '') + lines[1] + '｜' + lines[0], (fix ? '🔁 更正（重新計的結果不同）\n' : '') + r.text);
+  props.setProperty('lastKey', key); props.setProperty('lastAsof', r.asof);
 }
 
-function sendV8Signal(force) {
-  const me = Session.getActiveUser().getEmail();
-  const props = PropertiesService.getUserProperties();
-  const r = UrlFetchApp.fetch(V8_URL + '?t=' + Date.now(), {muteHttpExceptions: true});
-  if (r.getResponseCode() !== 200) {
-    if (force === true) GmailApp.sendEmail(me, 'v8 信號：網站暫時取不到', 'HTTP ' + r.getResponseCode() + '\n' + V8_PAGE);
-    return;
+/* ---------- data ---------- */
+function get_(url, headers) {
+  for (let n = 0; ; n++) {
+    const res = UrlFetchApp.fetch(url, {muteHttpExceptions: true, headers: headers || {}});
+    if (res.getResponseCode() === 200) return res.getContentText();
+    if (n >= 2) throw new Error('HTTP ' + res.getResponseCode() + ' from ' + url.split('/')[2]);
+    Utilities.sleep(3000 * (n + 1));
   }
-  const s = JSON.parse(r.getContentText());
-  const key = s.asof + '|' + Math.round(s.target * 1000) + '|' + s.alloc;
-  const ageDays = (Date.now() - Date.parse(s.generated)) / 864e5;
-  if (ageDays > 4 && props.getProperty('staleWarned') !== s.asof) {
-    props.setProperty('staleWarned', s.asof);
-    GmailApp.sendEmail(me, 'v8 信號：網站超過 4 日沒有更新', '最後一次是 ' + s.asof + ' 收市。請看 GitHub 的 Actions > v8 daily signal 有沒有出錯。\n' + V8_PAGE);
-    return;
+}
+function csv_(t) { const o = []; t.trim().split(/\r?\n/).slice(1).forEach(l => { const p = l.split(','), x = parseFloat(p[1]); if (/^\d{4}-\d\d-\d\d$/.test(p[0]) && isFinite(x)) o.push([p[0], x]); }); return o; }
+function day_(ms) { return new Date(ms).toISOString().slice(0, 10); }
+function addDays_(d, k) { return day_(Date.parse(d + 'T00:00:00Z') + k * 864e5); }
+
+function loadSigCore_() {
+  const h = get_(REPO + 'v8/index.html');
+  const parts = h.split('<script>').map(s => s.split('</script>')[0]);
+  const src = parts.find(s => s.indexOf('v8 daily signal state') >= 0);
+  if (!src) throw new Error('v8 signal code not found');
+  const module = {exports: {}};
+  new Function('module', 'window', src)(module, undefined);
+  return module.exports;
+}
+
+function v8Compute_() {
+  const SC = loadSigCore_();
+  const s = JSON.parse(get_(REPO + 'v8/data2/sig.json'));
+  const S = {D: [s.d0], C: s.C.slice(), O: s.O.map(x => 1 + x / 1e7), L: s.L.map(x => 1 + x / 1e7), gs: s.gs.slice()};
+  let t = Date.parse(s.d0 + 'T00:00:00Z'); s.days.forEach(g => { t += g * 864e5; S.D.push(day_(t)); });
+  const end0 = S.D[S.D.length - 1], from = addDays_(end0, -40), notes = [];
+
+  const nd = csv_(get_('https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=' + from));
+  const have = {}; S.gs.forEach(g => have[g[0]] = 1);
+  try { csv_(get_('https://fred.stlouisfed.org/graph/fredgraph.csv?id=GS10&cosd=1990-01-01')).forEach(g => { const m = g[0].slice(0, 7); if (!have[m]) S.gs.push([m, g[1]]); }); }
+  catch (e) { notes.push('FRED 債息取不到：' + e.message); }
+  S.gs.sort((a, b) => a[0] < b[0] ? -1 : 1);
+
+  /* optional QQQ / TQQQ bars from Alpaca */
+  const sp = PropertiesService.getScriptProperties(), KEY = sp.getProperty('ALPACA_KEY_ID'), SEC = sp.getProperty('ALPACA_SECRET_KEY');
+  const Q = {}, T = {};
+  if (KEY && SEC) {
+    try { const j = JSON.parse(get_('https://data.alpaca.markets/v2/stocks/bars?symbols=QQQ,TQQQ&timeframe=1Day&start=' + from + '&limit=10000&adjustment=split&feed=sip', {'APCA-API-KEY-ID': KEY, 'APCA-API-SECRET-KEY': SEC}));
+      (j.bars.QQQ || []).forEach(b => Q[b.t.slice(0, 10)] = b); (j.bars.TQQQ || []).forEach(b => T[b.t.slice(0, 10)] = b); }
+    catch (e) { notes.push('Alpaca 取不到：' + e.message); }
   }
-  if (force !== true && props.getProperty('lastKey') === key) return;   // already emailed this one
-  const lines = s.text.split('\n');
-  const subject = (props.getProperty('lastAsof') === s.asof && props.getProperty('lastKey') !== key ? '🔁 更正 ' : '') + lines[1] + '｜' + lines[0];
-  GmailApp.sendEmail(me, subject, s.text);
-  props.setProperty('lastKey', key);
-  props.setProperty('lastAsof', s.asof);
+  const useBars = Object.keys(Q).length > 0;
+  const ratio = i => { const r = []; for (let k = i - 1; k >= 0 && r.length < 5; k--) { const q = Q[S.D[k]]; if (q) r.push(S.C[k] / q.c); } return r.length ? r.reduce((a, b) => a + b) / r.length : NaN; };
+  nd.filter(x => x[0] > end0).forEach(x => {
+    const d = x[0], i = S.D.length, prev = S.C[i - 1], q = Q[d], k = ratio(i);
+    S.D.push(d); S.C.push(x[1]);
+    S.O.push(q && isFinite(k) ? q.o * k / prev : 1); S.L.push(q && isFinite(k) ? q.l * k / prev : Math.min(1, x[1] / prev));
+  });
+  const last = S.D.length - 1, asof = S.D[last];
+  let next = addDays_(asof, 1); while ([0, 6].indexOf(new Date(next + 'T00:00:00Z').getUTCDay()) >= 0) next = addDays_(next, 1);
+  S.D.push(next); S.C.push(S.C[last]); S.O.push(1); S.L.push(1);
+
+  const G = SC.build(S), i = S.D.length - 1, j = i - 1, tgt = G.tgt[i], prevT = G.tgt[j];
+  const alloc = k => G.cashA[k] ? '美元現金（急跌現金模式）' : G.bondA[k] ? 'IEF' : 'SGOV／現金';
+  const change = Math.abs(tgt - prevT) > 0.005, allocChange = alloc(i) !== alloc(j);
+  const pc = x => Math.round(x * 100) + '%', p1 = x => (x * 100).toFixed(1) + '%', n0 = x => Math.round(x).toLocaleString('en-US');
+  const WD = '日一二三四五六', wd = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
+  const reasons = SC.reasons(G, i), fast = G.fastFrom(j) >= 0, q = Q[asof], tq = T[asof], LADi = G.LAD.get(i);
+  const M = [];
+  M.push('v8 信號｜' + asof + '（' + wd(asof) + '）收市');
+  M.push(change || allocChange ? '⚠️ 需要調整：在 ' + next + '（' + wd(next) + '）美股收市前做' : '✅ 不用調整');
+  M.push('目標 TQQQ：' + pc(tgt) + (change ? '（之前 ' + pc(prevT) + '）' : ''));
+  M.push('其餘的錢：' + alloc(i) + (allocChange ? '（之前 ' + alloc(j) + '）' : ''));
+  if (reasons.length) { M.push(''); M.push('原因：'); reasons.forEach(r => M.push((r[1] > 0 ? '▲ ' : r[1] < 0 ? '▼ ' : '• ') + r[0])); }
+  M.push('');
+  M.push('納指 ' + n0(G.C[j]) + '｜距 52 週高位 ' + p1(G.DD[j]) + '（' + n0(G.HI[j]) + '，' + G.D[G.HIi[j]] + '）');
+  const lit = [0, 1, 2].filter(k => (G.tOnA[i] >> k) & 1).length;
+  M.push('趨勢燈 ' + lit + '/3（' + [0, 1, 2].map(k => ((G.tOnA[i] >> k) & 1 ? '●' : '○') + G.PAIRS[k]).join(' ') + '）');
+  M.push('20 日波幅 ' + p1(G.V20[j]) + '（綠燈 ' + p1(G.vinA[i]) + '、紅燈 ' + p1(G.voutA[i]) + '）→ 倍數 ' + SC.frac(G.gmA[i]));
+  M.push('核心 ' + pc(G.core[i]) + '｜撈底 ' + pc(G.lad[i]) + (G.hotA[i] ? '｜過熱' : '') + (G.earlyA[i] ? '｜提早回補中' : ''));
+  const rows = [];
+  for (let k = 0; k < SC.LV.length; k++) {
+    const held = (G.actA[i] >> k) & 1, armed = (G.armA[i] >> k) & 1, P = G.HI[j] * (1 + SC.LV[k]), gap = P / G.C[j] - 1;
+    if (held && LADi) rows.push('第 ' + (k + 1) + ' 段持有：止蝕＝收市低過 ' + n0(LADi.stp[k]));
+    else if (armed && fast) rows.push('第 ' + (k + 1) + ' 段 ' + Math.round(SC.LV[k] * 100) + '%：納指 ' + n0(P) + '（' + p1(gap) + '）' + (q ? '｜QQQ 觸發 ' + (q.c * (1 + gap)).toFixed(2) : '') + (tq ? '｜TQQQ 限價 ' + (tq.c * (1 + 3 * gap)).toFixed(2) : ''));
+  }
+  if (fast && rows.length) { M.push(''); M.push('撈底單（急跌窗口內）：'); rows.forEach(x => M.push(x)); if (!useBars) M.push('（未加 Alpaca 鑰匙：只看收市價，盤中才成交的撈底段可能未計入。）'); }
+  if (G.cashA[i]) M.push('急跌現金模式：IEF／SGOV 轉做美元現金，準備撈底單。');
+  if (next.slice(0, 7) !== asof.slice(0, 7)) M.push('\n' + next + ' 是新一個月：每月入金 $400，按目標 ' + pc(tgt) + ' 分配。');
+  notes.forEach(n => M.push('註：' + n));
+  M.push('\n' + PAGE);
+  M.push('（Google Apps Script 計；歷史回測規則，不是投資建議）');
+  return {asof, next, target: tgt, alloc: alloc(i), text: M.join('\n')};
 }
