@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # a run starts the next one itself (runner/loop.js)
 
 concurrency:
   group: refresh-prices
@@ -47,6 +48,7 @@ jobs:
         id: run
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          GH_TOKEN: ${{ github.token }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}

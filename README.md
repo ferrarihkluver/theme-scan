@@ -7,7 +7,9 @@ A copy of the Theme scanner, Strategy v8 and the Monis pages that opens in any b
 - `.github/workflows/refresh.yml` keeps `data/` current while the US market is open (Monday to Friday, 9:25 AM to
   4:35 PM New York). Each run starts `runner/loop.js`, which updates every 10 minutes until the session ends, so one
   run covers the whole day; the schedule starts a backup run every 30 minutes in case GitHub skips or delays one.
-  Holidays and early closes come from Alpaca's market calendar.
+  A run that starts early waits for its window, a run that reaches GitHub's 6-hour limit starts the next one itself,
+  and the premarket job starts the refresh job just before the open, so one schedule that GitHub does start each
+  morning covers the day. Holidays and early closes come from Alpaca's market calendar.
 - Each update runs `runner/run.js` (the scanner in headless Chrome doing the same refresh as the Mac app: Alpaca
   prices, stages, the new theme radar, themes it adds by itself, leaders, failed signals), then `runner/notes.js`
   (catalyst notes, below), then commits the new data.
@@ -41,6 +43,10 @@ the prices, the premarket scan, the v8 signal and the catalyst notes all updated
 missed price refresh or v8 signal once, and writes `data/health.json`. When something is wrong the run fails, and
 GitHub emails the repository owner "Run failed: Daily health check"; the run's summary says what broke and what to try.
 Actions > Daily health check > Run workflow with "Fail on purpose once" ticked checks that the email arrives.
+
+If GitHub starts no job at all, nothing above can email. The Google script below (`google/v8-signal-gmail.gs`) also
+watches the site: when the website's prices are older than the last US trading day, it emails
+"Theme scanner website is behind" (once a day). It needs the current version of the script, copied from the v8 page.
 
 If something breaks: open Actions, click the failed run, and read the red lines. Most problems are an Alpaca key that
 expired (make new keys and update the two secrets) or GitHub pausing scheduled jobs after 60 days without a commit

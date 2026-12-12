@@ -7,6 +7,8 @@
  *   2. adds the newer days from FRED (official Nasdaq-100 close, 10-year yield),
  *   3. works out the target TQQQ % for the next US trading day and emails it to you.
  * It emails once per new signal (and again only if a later run gets a different answer).
+ * It also watches the Theme scanner website: if the site's prices are older than the last US trading day,
+ * it emails a warning (once per day), because then GitHub's cloud job did not run.
  *
  * Setup (once, about 3 minutes):
  *   1. Open https://script.google.com > New project. Delete the sample code, paste this whole file, press Save.
@@ -41,12 +43,29 @@ function v8Run_(force) {
     if (force || props.getProperty('errDay') !== day) { props.setProperty('errDay', day); GmailApp.sendEmail(me, 'v8 信號：今日計唔到', String(e && e.stack || e) + '\n\n' + PAGE); }
     return;
   }
+  siteCheck_(r.asof, me, props);
   const key = r.asof + '|' + Math.round(r.target * 1000) + '|' + r.alloc;
   if (!force && props.getProperty('lastKey') === key) return;
   const fix = !force && props.getProperty('lastAsof') === r.asof;
   const lines = r.text.split('\n');
   GmailApp.sendEmail(me, (fix ? '🔁 更正 ' : '') + lines[1] + '｜' + lines[0], (fix ? '🔁 更正（重新計的結果不同）\n' : '') + r.text);
   props.setProperty('lastKey', key); props.setProperty('lastAsof', r.asof);
+}
+
+/* the website's own prices should reach the last US trading day; if not, the GitHub job did not run */
+function siteCheck_(asof, me, props) {
+  try {
+    const snap = JSON.parse(get_(REPO + 'data/live/snap.json?t=' + Date.now()));
+    const site = String(snap && snap.asof || '');
+    if (!/^\d{4}-\d\d-\d\d$/.test(site) || site >= asof || props.getProperty('siteWarn') === asof) return;
+    props.setProperty('siteWarn', asof);
+    GmailApp.sendEmail(me, '⚠️ 網站停咗更新 Theme scanner website is behind',
+      'The website still shows prices from ' + site + ', but the US market traded on ' + asof + '.\n' +
+      'GitHub did not run the cloud job. Open https://github.com/ferrarihkluver/theme-scan/actions , click "Refresh prices", ' +
+      'then "Run workflow" (mode "loop" during US market hours, "once" at other times).\n' +
+      'If a run there failed, open it: the red lines say why (most often an expired Alpaca key).\n\n' +
+      'https://ferrarihkluver.github.io/theme-scan/');
+  } catch (e) {}
 }
 
 /* ---------- data ---------- */
