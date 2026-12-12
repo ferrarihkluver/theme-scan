@@ -21,11 +21,15 @@ A copy of the Theme scanner, Strategy v8 and the Monis pages that opens in any b
 ## Catalyst notes (no Claude needed)
 
 `runner/notes.js` writes the catalyst note (date, what happened, why it moved the stocks, a news link, a lesson) for
-every wave, new theme and failed signal the scanner finds after the last build. It collects Alpaca news headlines on
-the theme's stocks from around the low and the signal, then:
+every wave, new theme and failed signal the scanner finds after the last build. It collects news headlines on the
+theme's stocks from around the low and the signal: a Google News search by company name (names from Nasdaq's stock
+list) is the main source, and Alpaca's news is added (its archive only starts in May 2026). Then:
 
-- with the `GEMINI_API_KEY` secret, Gemini writes the note from those headlines and the price data only. The answer
-  is checked before it is used: the link must be one of the headlines and the date must be real.
+- with the `GEMINI_API_KEY` secret, Gemini writes the note from those headlines and the price data only, and names new
+  themes from the company names and industries. The answer is checked before it is used: the link must be the
+  headline Gemini picked from the list, and the date must be real. When no headline explains the move, the note says
+  so and links a Google News search for that week.
+- if Google News does not answer, the notes wait for the next run; after a day without it they use Alpaca's news.
 - without the key, or when Gemini fails or hits its limit, the note is built from the best-matching headline, and
   Gemini tries again later (up to 3 times, 3 hours apart). The note says which way it was written.
 

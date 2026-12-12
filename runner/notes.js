@@ -1,9 +1,10 @@
 /* Catalyst notes for the website, written in the cloud after each price update (no Claude, no Mac app).
    For every wave, new theme or failed signal that the scanner found on its own and that has no note yet, it collects
-   Alpaca news headlines from around the theme's low and its signal, then:
+   news headlines from around the theme's low and its signal (a Google News search by company name, the main source,
+   plus Alpaca's news, whose archive only starts in May 2026), then:
    - with a GEMINI_API_KEY secret: Gemini writes the note (date, what happened, why it moved the stocks, the news link,
      a lesson) from those headlines and the price data only; the answer is checked (the link must be one of the
-     headlines, the date must be real) before it is used;
+     headlines, picked by its number, the date must be real) before it is used;
    - without a key, or when Gemini fails: the note is built from the best-matching headline and the price data,
      and Gemini is tried again later.
    It also keeps a permanent record of every big wave that ended and every failed signal, which the page would
@@ -23,6 +24,13 @@ const GMODEL=(process.env.GEMINI_MODEL||'').trim()||'gemini-flash-latest';
 const NOW=+process.env.LOOP_NOW||(process.env.FAKE_NOW?Date.parse(process.env.FAKE_NOW):Date.now());
 const MAXJOBS=+process.env.NOTES_MAX||10;      /* notes written per run (each needs 2 or 3 Alpaca requests) */
 const GMAX=+process.env.GEMINI_MAX||6;         /* Gemini calls per run, well inside the free plan */
+const BUDGET=(+process.env.NOTES_BUDGET_S||300)*1e3; /* no new note is started after 5 minutes: the next price update comes first */
+const GN=(process.env.GNEWS_URL||'https://news.google.com').replace(/\/+$/,'');
+const GN_ON=process.env.NOTES_GNEWS!=='0';
+const NASDAQ=(process.env.NASDAQ_URL||'https://api.nasdaq.com').replace(/\/+$/,'');
+const CACHE=path.resolve(process.env.SCANNER_CACHE||path.join(require('os').homedir(),'.cache','theme-scanner'));
+const UA='Mozilla/5.0 (compatible; theme-scan notes)';
+const T0=Date.now();
 const SYMOK=/^[A-Z][A-Z0-9.\-]{0,9}$/,DAY=/^\d{4}-\d\d-\d\d$/;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const log=m=>console.log('notes: '+m);
@@ -77,31 +85,91 @@ async function newsBetween(syms,from,to,cap=150){const out=[];let tok=null,pg=0;
  do{const j=await get(`${BASE}/v1beta1/news?symbols=${syms.map(s=>encodeURIComponent(toAp(s))).join(',')}&start=${from}&end=${shift(to,1)}&limit=50&sort=asc&include_content=false${tok?'&page_token='+encodeURIComponent(tok):''}`);
   for(const n of (j&&Array.isArray(j.news)?j.news:[])){const u=String(n.url||'');const t=Date.parse(n.created_at||'');if(!/^https:\/\//.test(u)||!isFinite(t))continue;
    out.push({h:clean(n.headline,220),s:clean(n.summary,500),t,d:nyDay(t),u,src:clean(n.source,40),sy:[...new Set((Array.isArray(n.symbols)?n.symbols:[]).map(fromAp))]})}
-  tok=j&&j.next_page_token||null;pg++}while(tok&&out.length<cap&&pg<4);
+  apOk++;tok=j&&j.next_page_token||null;pg++}while(tok&&out.length<cap&&pg<4);
  return out}
+let apOk=0,apDown=false;
+async function apNews(syms,from,to,cap){if(apDown)return [];
+ try{return await newsBetween(syms,from,to,cap)}
+ catch(e){if(e.net){apDown=true;log(`${e.message}. Alpaca's news and prices are skipped for the rest of this run.`)}else log(`Alpaca news: ${e.message}`);return []}}
 /* each stock's biggest up day in a window (the day its own news most likely hit) */
-async function bigDays(syms,from,to){const o={};
+async function bigDays(syms,from,to){const o={};if(apDown)return o;
  try{let tok=null,pg=0;const bars={};
   do{const j=await get(`${BASE}/v2/stocks/bars?symbols=${syms.map(s=>encodeURIComponent(toAp(s))).join(',')}&timeframe=1Day&start=${shift(from,-6)}&end=${shift(to,1)}&limit=10000&adjustment=split&feed=sip${tok?'&page_token='+encodeURIComponent(tok):''}`);
    for(const k in (j&&j.bars)||{})(bars[fromAp(k)]=bars[fromAp(k)]||[]).push(...j.bars[k]);tok=j&&j.next_page_token||null;pg++}while(tok&&pg<5);
   for(const s in bars){const b=bars[s].filter(x=>x&&typeof x.c==='number').sort((a,c)=>String(a.t).localeCompare(String(c.t)));let best=null;
    for(let i=1;i<b.length;i++){const d=String(b[i].t).slice(0,10);if(d<from||d>to)continue;const r=b[i].c/b[i-1].c-1;if(r>=0.05&&(!best||r>best.r))best={d,r:Math.round(r*100)}}
-   if(best)o[s]=best}}catch(e){log('price check skipped: '+e.message)}
+   if(best)o[s]=best}}catch(e){if(e.net)apDown=true;log('price check skipped: '+e.message)}
  return o}
 
+/* ---------- company names and industries: Nasdaq's stock list, which the page's radar saves each day ---------- */
+const NAMES={},INDS={};
+const LEGAL=/[\s,]+(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|p\.l\.c|s\.?a|n\.?v|se|ag|asa|oyj|s\.?p\.?a|l\.?p|llc|l\.l\.c)\.?$/i;
+const BRANDISH=/[\s,]+(holdings?|group|technologies|technology|international|enterprises|industries)\.?$/i;
+function shortName(raw){let s=String(raw||'').replace(/\s+/g,' ').trim();
+ s=s.replace(/\s+(-\s+)?(Class [A-C]\b|Series [A-C]\b|Common Stock|Common Shares?|Ordinary Shares?|American Depositary|Depositary Shares?|Sponsored ADR|ADRs?\b|Subordinate Voting|Voting Shares|Units?\b|Warrants?\b).*$/i,'');
+ for(let i=0;i<5;i++){let t=s.replace(LEGAL,'');if(t===s){t=s.replace(BRANDISH,'');if(t.replace(/[^A-Za-z0-9]/g,'').length<5)t=s}if(t===s||!t.trim())break;s=t}
+ s=s.replace(/^the\s+/i,'').replace(/[,.\s]+$/,'').replace(/[‘’]/g,"'");
+ return s.split(' ').slice(0,3).join(' ').slice(0,40)}
+async function loadNames(){const dir=path.join(CACHE,'theme-scanner-prices');let n=0;
+ for(const ex of ['nasdaq','nyse']){let txt=null;
+  try{const f=path.join(dir,`universe-${ex}.json`);if(NOW-fs.statSync(f).mtimeMs<30*864e5)txt=fs.readFileSync(f,'utf8')}catch(e){}
+  if(!txt)try{const r=await fetch(`${NASDAQ}/api/screener/stocks?tableonly=true&limit=10000&download=true&exchange=${ex}`,{signal:AbortSignal.timeout(60e3),
+    headers:{'user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15','accept':'application/json, text/plain, */*','origin':'https://www.nasdaq.com','referer':'https://www.nasdaq.com/'}});
+   if(r.ok)txt=await r.text()}catch(e){}
+  try{for(const x of JSON.parse(txt).data.rows){const s=String(x.symbol||'').trim().replace('/','-');if(!SYMOK.test(s))continue;
+    const nm=shortName(x.name);if(nm)NAMES[s]=nm;const ind=String(x.industry||'').split(':').pop().trim();if(ind)INDS[s]=ind.slice(0,60);n++}}catch(e){}}
+ return n}
+
+/* ---------- Google News search by company name (the main news source: Alpaca's news archive only starts in May 2026) ---------- */
+let gnReq=0,gnErr=0,gnOk=0,gnOff=!GN_ON,gnLate=false;
+const rxq=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const COMMON=/^(international|american|general|united|national|global|first|advanced|applied|super|western|southern|northern|eastern|royal|digital|energy|health|capital|pacific|atlantic|central|power|data|bank|china|texas|south|north|west|east|new)$/i;
+const term=s=>NAMES[s]?`"${NAMES[s]}"`:s.length>=3?`"${s}"`:'';
+const terms=J=>[...new Set(J.syms.map(term).filter(Boolean))].slice(0,5);
+/* which of the theme's stocks a headline names: the company name, its first word when that is distinctive, or the ticker */
+function tagger(syms){const pats=syms.map(s=>{const n=NAMES[s],a=[];const W=x=>new RegExp(`(^|[^A-Za-z0-9])${rxq(x)}(?![A-Za-z0-9])`,'i');
+  if(n){a.push(W(n));const w=n.split(' ')[0];if(n.includes(' ')&&w.replace(/[^A-Za-z]/g,'').length>=5&&!COMMON.test(w))a.push(W(w))}
+  if(s.length>=3)a.push(new RegExp(`(^|[^A-Za-z0-9$])\\$?${rxq(s)}(?![A-Za-z0-9])`));a.push(new RegExp(`[(:]${rxq(s)}\\)`));return [s,a]});
+ return h=>pats.filter(([,a])=>a.some(re=>re.test(h))).map(([s])=>s)}
+const ent=s=>s.replace(/&#(\d+);/g,(m,d)=>String.fromCharCode(+d)).replace(/&#x([0-9a-f]+);/gi,(m,h)=>String.fromCharCode(parseInt(h,16)))
+ .replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
+function rssItems(xml){const out=[];
+ for(const m of String(xml||'').matchAll(/<item>([\s\S]*?)<\/item>/g)){const it=m[1];
+  const g=k=>{const x=new RegExp(`<${k}(?:\\s[^>]*)?>([\\s\\S]*?)</${k}>`).exec(it);return x?ent(x[1].replace(/^\s*<!\[CDATA\[|\]\]>\s*$/g,'')).trim():''};
+  let h=g('title').replace(/[‘’]/g,"'");const src=g('source');if(src&&h.endsWith(' - '+src))h=h.slice(0,-(src.length+3));
+  const u=g('link').replace('://news.google.com/rss/articles/','://news.google.com/articles/'),t=Date.parse(g('pubDate'));
+  if(!/^https:\/\//.test(u)||!isFinite(t)||h.length<12)continue;out.push({h:clean(h,220),s:'',t,d:nyDay(t),u,src:clean(src,40),sy:[],g:1})}
+ return out}
+async function gnewsBetween(J,from,to){if(gnOff)return [];const tm=terms(J);if(!tm.length)return [];
+ const q=`(${tm.join(' OR ')}) stock after:${shift(from,-1)} before:${shift(to,1)}`;
+ const url=`${GN}/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;let err='';
+ for(let i=0;i<3;i++){gnReq++;
+  try{const r=await fetch(url,{headers:{'user-agent':UA,'accept':'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(30e3)});
+   const tx=r.status===200?await r.text():'';
+   if(r.status===200&&/<rss[\s>]|<channel>/.test(tx)){gnOk++;const tag=tagger(J.syms);const out=rssItems(tx).filter(n=>n.d>=shift(from,-1)&&n.d<=shift(to,1));for(const n of out)n.sy=tag(n.h);await sleep(1500);return out}
+   err=r.status===200?'the answer was not a news feed':`HTTP ${r.status}`;if(r.status!==429&&r.status<500&&r.status!==200)break}
+  catch(e){err=why(e)}
+  await sleep(4e3*(i+1))}
+ if(++gnErr>=2){gnOff=true;log(`Google News could not be reached (${err}); ${gnLate?"it has been out for over a day, so the other notes this run use Alpaca's news only":'the notes that need it wait for the next run'}.`)}
+ return []}
+
 /* ---------- picking the headlines that explain the move ---------- */
-const NOISE=/(stocks? (moving|to watch)|movers|pre-?market session|after-?hours|mid-?day|midday|unusual options|options activity|whale|52-week|new (all-time )?highs? list|short interest|analyst ratings?|insider (buy|sell)|earnings preview|ahead of (its )?earnings|what to expect|dividend|top (gainers|losers)|trending|market (update|wrap)|is it time to buy|should you buy|better buy|zacks rank|technical analysis|price over earnings|p\/e ratio|here's how much|if you invested)/i;
+const NOISE=/(stocks? (moving|to watch)|movers|pre-?market session|after-?hours|mid-?day|midday|unusual options|options activity|whale|52-week|new (all-time )?highs? list|short interest|analyst ratings?|insider (buy|sell)|insiders? (been )?(buying|selling)|earnings preview|ahead of (its )?earnings|what to expect|dividend|top (gainers|losers)|trending|market (update|wrap)|is it time to buy|should you buy|better buy|buy (it )?(now|today|before)|is it a buy|zacks rank|technical analysis|price over earnings|p\/e ratio|here's how much|if you invested|price (prediction|forecast)|stock forecast|where will .{0,40} be in|worth (the wait|buying)|(great|top) (momentum|value|growth|dividend) stock|earnings estimates|undervalued|overvalued|law firm|\bllp\b|investigation notice|investigates (claims|securities|potential|possible)|on behalf of (investors|shareholders)|class action|shareholder (alert|rights|reminder|notice)|securities (claims?|fraud|litigation)|investors (who|with losses)|encourages .{0,40}investors|reminds .{0,40}investors|lead plaintiff|filing deadline|to (report|announce|release|host|present|participate|webcast)\b|(earnings|results) (date|call|conference)|conference call|fireside chat|investor (conference|day) (on|at)|at the .{0,40}conference)/i;
 const CAT=/(earnings|results|quarter|\bq[1-4]\b|revenue|sales|guidance|outlook|forecast|raises?|beats?|tops estimates|record|approv|\bfda\b|trial|phase [123]|data|contract|award|order|deal|agreement|partner|acquir|acquisition|merger|buyout|takeover|launch|unveil|\bipo\b|tariff|\bban\b|executive order|policy|subsid|stake|invest|upgrade|s&p 500|index|split|offering|backlog|demand)/i;
 const EXPL=/(why .{0,60}(stock|shares)|what's going on|shares (are )?(trading|moving) (higher|lower)|soar|surge|jump|rall(y|ies)|spike|skyrocket|climb|\bpop)/i;
+/* Google News results always name one of the stocks (the search asks for them), even when the headline does not */
 function rank(news,J,bd){const T=new Set(J.syms),ref=J.sig||J.tr;const seen=new Set(),out=[];
- for(const n of news){if(seen.has(n.u))continue;seen.add(n.u);const ts=n.sy.filter(s=>T.has(s));if(!ts.length)continue;let sc=Math.min(ts.length,4)*3;
+ for(const n of news){const hk=n.h.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(seen.has(n.u)||seen.has(hk))continue;seen.add(n.u);seen.add(hk);
+  const ts=n.sy.filter(s=>T.has(s));if(!ts.length&&!n.g)continue;let sc=Math.min(ts.length,4)*3+(n.g?1:0);
   if(n.sy.length>8)sc-=6;if(NOISE.test(n.h))sc-=8;if(CAT.test(n.h))sc+=4;if(EXPL.test(n.h))sc+=3;if(n.s&&CAT.test(n.s))sc+=1;
   for(const s of ts)if(bd[s]&&Math.abs(dayDiff(n.d,bd[s].d))<=1){sc+=6;break}
   const dd=dayDiff(n.d,ref);sc+=dd>=-7&&dd<=1?3:dd<=3&&dd>=-14?1:0;
   out.push({...n,ts,sc})}
  return out.sort((a,b)=>b.sc-a.sc||a.t-b.t)}
-const gnews=(J)=>{const names=J.syms.slice(0,3).map(s=>`"${s}"`).join(' OR ');const d=J.sig||J.tr;
+const gnews=(J)=>{const names=(terms(J).length?terms(J):J.syms.map(s=>`"${s}"`)).slice(0,3).join(' OR ');const d=J.sig||J.tr;
  return `https://news.google.com/search?q=${encodeURIComponent(`(${names}) stock after:${shift(d,-6)} before:${shift(d,2)}`)}&hl=en-US&gl=US&ceid=US%3Aen`};
+/* who published it: Google gives the paper's name; Alpaca's source is now an aggregator, so the link's site says more */
+const srcName=n=>n.g&&n.src?n.src:host(n.u)||n.src||'news';
 
 /* ---------- what the page knows about one wave ---------- */
 function facts(J){const w=J.w,sx=Array.isArray(w[26])?w[26]:null,x=J.x||{};
@@ -109,8 +177,8 @@ function facts(J){const w=J.w,sx=Array.isArray(w[26])?w[26]:null,x=J.x||{};
  const burst=sx?sx[2].slice().sort((a,b)=>b[1]-a[1]).map(b=>({s:b[0],r:b[1]})):[];
  return{tr:w[1],sig:w[2],core:w[3],pk:w[4],anc:w[5],ancB:w[6],b50:w[7],mxL:w[9],liq:w[10],g:w[11],gs:w[12],moved:w[13],dd:w[14],
   rs:sx?sx[1]:null,lead:sx?sx[3]:null,liqS:sx?sx[4]:null,ext:sx?sx[5]:null,spy:sx?sx[6]:null,burst,L,O,fx:w[27]&&typeof w[27]==='object'?w[27]:null}}
-function dataText(J,F){const t=[];
- t.push(`Theme: ${J.name}${J.ind?` (industry: ${J.ind})`:''}. Stocks: ${J.members.join(', ')}.`);
+function dataText(J,F){const t=[];const who=s=>NAMES[s]?`${s} (${NAMES[s]}${J.type==='auto'&&INDS[s]?`; ${INDS[s]}`:''})`:s;
+ t.push(`Theme: ${J.name}${J.ind?` (industry: ${J.ind})`:''}. Stocks: ${J.members.slice(0,16).map(who).join(', ')}.`);
  t.push(`Theme low ${fmtD(F.tr)}${F.sig?`, scanner signal ${fmtD(F.sig)}`:', no scanner signal yet'}${F.core?`, Rising from ${fmtD(F.core)}`:''}, peak ${J.type==='fail'?'after the signal':J.type==='arch'?'on':'so far'} ${fmtD(F.pk)}, basket ${pct(F.g)} from the low${F.sig&&F.gs!=null?` (${pct(F.gs)} from the signal)`:''}.`);
  if(F.burst.length)t.push(`Signal-day burst (3-day moves): ${F.burst.slice(0,6).map(b=>`${b.s} ${pct(b.r)}`).join(', ')}. Theme vs SPY over 20 days: ${pct(F.rs)}. Leading names at the signal: ${F.lead} of ${F.liqS}. SPY was ${F.spy?'above':'below'} its 50 EMA.`);
  if(F.L.length)t.push(`Leaders (gain from the low): ${F.L.map(l=>`${l.s} ${pct(l.g)}`).join(', ')}.`);
@@ -122,7 +190,7 @@ function dataText(J,F){const t=[];
  return t.join('\n')}
 
 /* ---------- notes built from the headlines and the price data (no AI) ---------- */
-const quote=n=>`${n.src?n.src.charAt(0).toUpperCase()+n.src.slice(1):host(n.u)} headline, ${fmtD(n.d)}: "${n.h.replace(/[.\s]+$/,'')}."`;
+const quote=n=>{const w=srcName(n);return `${w.charAt(0).toUpperCase()+w.slice(1)} headline, ${fmtD(n.d)}: "${n.h.replace(/[.\s]+$/,'')}."`};
 function firstSentence(s,h){if(!s)return '';const f=(s.match(/^.{20,300}?[.!?](\s|$)/)||[s.slice(0,240)])[0].trim();
  const a=f.toLowerCase().replace(/[^a-z0-9 ]/g,''),b=h.toLowerCase().replace(/[^a-z0-9 ]/g,'');return a.slice(0,40)===b.slice(0,40)?'':f}
 function lessonTpl(J,F){const ld=F.L[0]?F.L[0].s:F.anc;const all=[...F.L,...F.O].sort((a,b)=>b.g-a.g);
@@ -148,7 +216,7 @@ function template(J,F,R){const key=R.find(n=>n.sc>=6)||R[0]||null;const syms=F.b
   why=F.sig?`${list(syms.map(b=>`${b.s} ${pct(b.r)}`))} moved in the 3 days to ${fmtD(F.sig)}, and the basket beat SPY by ${F.rs}% over 20 days${F.spy?'':' while SPY was below its 50 EMA'}. ${F.lead} of ${F.liqS} liquid names were Leading at the signal.`
    :`${list(F.L.map(l=>`${l.s} ${pct(l.g)}`))} led the move from the ${fmtD(F.tr)} low.`;
   const k2=key&&R.find(n=>n!==key&&n.sc>=6&&n.ts.some(s=>!key.ts.includes(s)));if(k2)why+=` Also in the news: ${quote(k2)}`}
- const url=key?key.u:gnews(J),src=key?`${host(key.u)} · note built from headlines`:'Google News search for that week';
+ const url=key?key.u:gnews(J),src=key?`${srcName(key)} · note built from headlines`:'Google News search for that week';
  return{date,what,why,url,src,lesson:J.type==='fail'?'':lessonTpl(J,F),name:J.type==='auto'?nameTpl(J,R):'',compare:J.compare||'',by:'headlines'}}
 
 /* ---------- Gemini ---------- */
@@ -175,7 +243,7 @@ async function pickModel(){try{const r=await fetch(`${GBASE}/models?pageSize=200
  const j=await r.json();const ok=(j.models||[]).filter(m=>m&&/(^|\/)gemini-[\w.-]*flash/.test(m.name)&&(m.supportedGenerationMethods||[]).includes('generateContent')&&!/(image|tts|audio|live|embed|vision|lite|preview|exp)/.test(m.name));
  const v=n=>{const m=/gemini-(\d+(?:\.\d+)?)/.exec(n);return m?+m[1]:0};ok.sort((a,b)=>v(b.name)-v(a.name));return ok.length?ok[0].name.replace(/^models\//,''):null}catch(e){return null}}
 const STYLE=`Write plain English for a swing trader: short sentences, no hype, no markdown, no advice to buy or sell. Use only the facts in the data and the headlines; never invent numbers, dates or events. If the headlines do not explain the move, say that plainly and keep to what the price data shows.`;
-function heads(R){return R.slice(0,24).map((n,i)=>`${i+1}. [${n.d}] ${n.ts.join(',')} | ${n.h}${n.src?` (${n.src})`:''}${n.s?`\n   ${n.s.slice(0,300)}`:''}\n   ${n.u}`).join('\n')}
+function heads(R){return R.slice(0,24).map((n,i)=>`${i+1}. [${n.d}] ${n.ts.length?n.ts.join(','):'-'} | ${n.h} (${srcName(n)})${n.s?`\n   ${n.s.slice(0,300)}`:''}`).join('\n')}
 function prompt(J,F,R){
  if(J.type==='fail')return `You write a short catalyst note for a failed signal in a swing-trading theme scanner. The scanner flagged a burst in this theme, but it broke down before becoming a real wave.
 ${dataText(J,F)}
@@ -186,7 +254,7 @@ ${heads(R)||'none'}
 Reply with only a JSON object:
 {"date": "the date of the news that drove the burst, like \\"Aug 12, 2026\\", from the headlines (or the signal date if none fits)",
  "what": "1 or 2 sentences: what the news was around the signal, and how big the burst was",
- "url": "the link of the one headline that best supports it, copied exactly from the list, or \\"\\" if none fits"}
+ "pick": the number of the one headline that best shows that news, or 0 if no headline explains the burst}
 ${STYLE}`;
  return `You write the catalyst note for one ${J.type==='auto'?'theme the scanner found by itself':'wave of a theme'} in a swing-trading theme scanner. A theme is a basket of related US stocks; a wave is its run from a low to a peak.
 ${dataText(J,F)}
@@ -195,11 +263,11 @@ Headlines from around the low and the signal (the only news you may use):
 ${heads(R)||'none'}
 
 Reply with only a JSON object:
-{${J.type==='auto'?`"name": "a short, narrow theme name of 2 to 5 words that says what ties these stocks together, like \\"Thyroid eye disease biotech\\" or \\"Cybersecurity platforms\\", not a broad industry",\n `:''}"date": "the date of the key catalyst, like \\"May 6, 2026\\", from the headlines",
+{${J.type==='auto'?`"name": "a short, narrow theme name of 2 to 5 words that says what ties most of these stocks together, like \\"Thyroid eye disease biotech\\" or \\"Cybersecurity platforms\\", not a broad industry; if the stocks are a mix, name the largest related group",\n "name_stocks": ["the 2 best-known tickers of that group"],\n `:''}"date": "the date of the key catalyst, like \\"May 6, 2026\\", from the headlines",
  "what": "1 or 2 sentences on what happened",
  "why": "1 or 2 sentences on why that moved these stocks together",
- "url": "the link of the one headline that best supports this, copied exactly from the list, or \\"\\" if none fits",
- "compare": "${J.earlier&&J.earlier.length?'1 sentence comparing this wave with the earlier waves listed above (size, speed, what drove them)':'\"\"'}",
+ "pick": the number of the one headline that best supports this, or 0 if no headline explains the move,
+ "compare": ${J.earlier&&J.earlier.length?'"1 sentence comparing this wave with the earlier waves listed above (size, speed, what drove them)"':'""'},
  "lesson": "1 sentence on what to watch next, such as which leader to watch for a close below its 50 EMA"}
 ${STYLE}`}
 function hindsightPrompt(J,F,note){return `A wave of a theme in a swing-trading scanner has ended. Write its lesson in hindsight.
@@ -208,18 +276,22 @@ Catalyst note written while it ran: ${note.what} ${note.why}
 
 Reply with only a JSON object: {"lesson": "1 or 2 sentences: how it ended, which leader cracked first, and what a trader should take from it next time"}
 ${STYLE}`}
+/* Gemini's date, as YYYY-MM-DD, only if it is real and close to one of the headlines */
 function checkDate(s,R,F){const m=/([A-Z][a-z]{2})[a-z]*\.? (\d{1,2}),? (\d{4})/.exec(String(s||''));if(!m)return null;const mo=MO.indexOf(m[1]);if(mo<0)return null;
  const d=`${m[3]}-${String(mo+1).padStart(2,'0')}-${String(+m[2]).padStart(2,'0')}`;if(!DAY.test(d)||isNaN(dnum(d))||d>TODAY||d<shift(F.tr,-60))return null;
- return R.length&&!R.some(n=>Math.abs(dayDiff(n.d,d))<=3)?null:fmtD(d)}
+ return R.length&&!R.some(n=>Math.abs(dayDiff(n.d,d))<=3)?null:d}
 async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  J.aiTried=true;
  try{const o=await gemini(prompt(J,F,R));if(!o||typeof o!=='object')throw new Error('not a JSON object');
-  const links=new Set(R.slice(0,24).map(n=>n.u));const u=typeof o.url==='string'&&links.has(o.url.trim())?o.url.trim():'';
   const what=clean(o.what,600),why=clean(o.why,600);if(what.length<20||(J.type!=='fail'&&why.length<20))throw new Error('answer too short');
-  const key=u?R.find(n=>n.u===u):null;
-  const note={date:checkDate(o.date,R,F)||(key?fmtD(key.d):T.date),what,why:J.type==='fail'?'':why,url:u||T.url,
-   src:`${host(u||T.url)||'news'} · note by Gemini`,lesson:clean(o.lesson,400)||T.lesson,compare:clean(o.compare,400)||T.compare,by:'gemini',model:gModel};
-  if(J.type==='auto'){const nm=clean(o.name,50);note.name=nm&&nm.split(' ').length<=7?`${nm} (${J.syms.slice(0,2).join(', ')})`:T.name}
+  /* the link is the headline Gemini picked by its number; none picked (no headline explains the move), or one more than
+     10 days from the catalyst date, gives the Google News search for that week instead */
+  const pk=Math.round(+o.pick);let key=pk>=1&&pk<=Math.min(24,R.length)?R[pk-1]:null;const d=checkDate(o.date,R,F)||(key?key.d:null);
+  if(key&&d&&Math.abs(dayDiff(key.d,d))>10)key=null;
+  const note={date:d?fmtD(d):T.date,what,why:J.type==='fail'?'':why,url:key?key.u:gnews(J),
+   src:`${key?srcName(key):'Google News search for that week'} · note by Gemini`,lesson:clean(o.lesson,400)||T.lesson,compare:clean(o.compare,400)||T.compare,by:'gemini',model:gModel};
+  if(J.type==='auto'){const nm=clean(o.name,50).replace(/\s*\([^)]*\)\s*$/,'');const ns=[...new Set((Array.isArray(o.name_stocks)?o.name_stocks:[]).map(x=>String(x).trim().toUpperCase()))].filter(x=>J.members.includes(x)).slice(0,2);
+   note.name=nm&&nm.split(' ').length<=7?`${nm} (${(ns.length===2?ns:J.syms.slice(0,2)).join(', ')})`:T.name}
   return note}
  catch(e){log(`Gemini could not write the note for ${J.label}: ${e.message}`);gErr=e.message;return null}}
 
@@ -229,6 +301,8 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  const P=pageData(),cur=readDoc('cur')||{},packs=readDoc('packs')||{},alist=readDoc('list')||[];
  const N=readDoc('notes')||{};N.cur=N.cur||{};N.fail=N.fail||{};N.done=N.done||{};N.done.waves=N.done.waves||{};N.done.fails=N.done.fails||{};
  const story=readDoc('story')||{};
+ const gDown0=(N.status&&+N.status.gnDown)||0;   /* since when Google News has not answered */
+ gnLate=!!(gDown0&&NOW-gDown0>864e5);
  const staticFail=new Set((P.fail.w||[]).map(r=>r[0]+'|'+r[2]));
  const staticCur=(P.cur&&P.cur.txt)||{};
  const staticStory=(P.auto&&P.auto.story)||{};const staticTr={},staticPrev={};
@@ -259,13 +333,20 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  for(const key of Object.keys(N.done.waves).sort().reverse()){const a=N.done.waves[key];if(!a||a.auto||!Array.isArray(a.w)||(a.cx&&!retry(a)))continue;
   jobs.push({type:'arch',key,k:a.k,w:a.w,x:a,stage:'',name:metaName(a.k),members:membersOf(a.k,a),earlier:earlier(a.k).filter(e=>e.tr<a.w[1]),pri:2,label:`${metaName(a.k)} ended wave from ${a.w[1]}`})}
 
+ const nn=jobs.length?await loadNames():0;if(jobs.length&&!nn)log('Nasdaq stock list not found: news is searched by ticker.');
  let done=0,errors=0,net=0;const wrote=[];
- for(const J of jobs){if(done>=MAXJOBS)break;if(net>=2){log('Alpaca news cannot be reached right now; the other notes wait for the next run.');break}done++;
+ for(const J of jobs){if(done>=MAXJOBS)break;if(net>=2){log('The news sources did not answer; the other notes wait for the next run.');break}
+  if(Date.now()-T0>BUDGET){log('This run has used its time for notes; the rest wait for the next run.');break}done++;
   try{const F=facts(J);J.syms=symsOf(F);if(!J.syms.length)J.syms=J.members.slice(0,8);J.tr=F.tr;J.sig=F.sig;
    J.compare=J.earlier&&J.earlier.length?`Wave ${J.earlier.length+1} of this theme. Earlier: ${J.earlier.map(e=>`${e.tr.slice(0,4)} (${pct(e.g)} in ${months(e.tr,e.pk)})`).join(', ')}.`:'';
-   const ref=F.sig||F.tr;let news=await newsBetween(J.syms,shift(ref,-7),shift(ref,2),120);
-   if(F.sig&&dayDiff(F.sig,F.tr)>10)news=news.concat(await newsBetween(J.syms,shift(F.tr,-2),shift(F.tr,6),60));
-   if(news.length<3)news=news.concat(await newsBetween(J.syms,shift(ref,-30),shift(ref,5),100));
+   /* headlines from the week before the signal (and around the low when the two are far apart): Google News first */
+   const ref=F.sig||F.tr,far=F.sig&&dayDiff(F.sig,F.tr)>10,ok0=gnOk+apOk,g0=gnOk;
+   let news=await gnewsBetween(J,shift(ref,-7),shift(ref,2));if(far)news=news.concat(await gnewsBetween(J,shift(F.tr,-2),shift(F.tr,6)));const gn=news.length;
+   news=news.concat(await apNews(J.syms,shift(ref,-7),shift(ref,2),120));if(far)news=news.concat(await apNews(J.syms,shift(F.tr,-2),shift(F.tr,6),60));
+   if(news.length<3)news=news.concat(await gnewsBetween(J,shift(ref,-30),shift(ref,5)),await apNews(J.syms,shift(ref,-30),shift(ref,5),100));
+   if(gnOk+apOk===ok0){const x=new Error('no news source answered');x.net=true;throw x}
+   /* Google News is the main source: while it is out (for up to a day), the note waits rather than being written from Alpaca alone */
+   if(GN_ON&&gnOk===g0&&!gnLate){const x=new Error('Google News did not answer, so this note waits for the next run');x.net=true;throw x}
    const bd=await bigDays(J.syms,F.tr,shift(ref,2));
    const R=rank(news,J,bd);const T=template(J,F,R);const A=await aiNote(J,F,R,T);const note=A||T;
    /* a note Gemini did not get to (its limit for this run) is tried again on the next run; one it failed on, 3 hours later, 3 times at most */
@@ -277,6 +358,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
    else if(J.type==='arch')Object.assign(N.done.waves[J.key],{cx,by:note.by,tries,tried});
    else{const old=story[J.k];const prev=old&&old.tr&&old.tr!==F.tr&&old.cx?{cx:old.cx,end:old.end||'',lesson:old.lesson||'',tr:old.tr}:(old&&old.prev)||null;
     story[J.k]={name:note.name||J.name,cx:[note.date,note.what,note.why,note.url,note.src],lesson:note.lesson,at:NOW,tr:F.tr,by:note.by,tries,tried,prev}}
+   log(`${J.label}: ${news.length} headlines (${gn} from Google News), note by ${note.by}${note.url&&!/news\.google\.com\/search/.test(note.url)?'':', no headline fits so it links a news search'}.`);
    wrote.push(`${J.label} (${note.by})`)}
   catch(e){errors++;if(e.net)net++;log(`could not write the note for ${J.label}: ${e.message}`);
    const mark=o=>o?{...o,tried:NOW}:o;if(J.type==='fail'&&N.fail[J.key])N.fail[J.key]=mark(N.fail[J.key])}}
@@ -299,7 +381,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  /* hindsight lessons for ended waves (Gemini when it can, otherwise from the numbers) */
  for(const key of Object.keys(D.waves)){const a=D.waves[key];if(a.hl===2||(a.hl===1&&!(GKEY&&(a.ht||0)<3&&NOW-(a.htt||0)>3*3600e3)))continue;const J={type:'done',k:a.k,w:a.w,x:a,name:a.name||metaName(a.k),members:[],earlier:a.auto?[]:earlier(a.k).filter(e=>e.tr<a.w[1]),label:`ended wave ${key}`};
   const F=facts(J);let l=null;
-  if(GKEY&&!gStop&&gCalls<GMAX){a.ht=(a.ht||0)+1;a.htt=NOW;try{const o=await gemini(hindsightPrompt(J,F,{what:a.cx?a.cx[1]:'',why:a.cx?a.cx[2]:''}));l=clean(o&&o.lesson,500)}catch(e){log('Gemini could not write the hindsight lesson: '+e.message)}}
+  if(GKEY&&!gStop&&gCalls<GMAX&&Date.now()-T0<BUDGET+60e3){a.ht=(a.ht||0)+1;a.htt=NOW;try{const o=await gemini(hindsightPrompt(J,F,{what:a.cx?a.cx[1]:'',why:a.cx?a.cx[2]:''}));l=clean(o&&o.lesson,500)}catch(e){log('Gemini could not write the hindsight lesson: '+e.message)}}
   if(l){a.lesson=l;a.hl=2}else if(!a.hl){a.lesson=hindsight(F);a.hl=1}}
  /* failed signals: keep every one; one that recovered (gone from the page's window) leaves the record */
  const live=new Set();
@@ -314,10 +396,11 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  for(const k in cur){const p=cur[k],x=p&&p.ws&&last(p.ws);if(!x)continue;const w=x.w;if(p.run&&w[2]&&!w[6]&&!w[7]&&!(staticCur[k]&&staticCur[k].tr===w[1])&&!(N.cur[k]&&N.cur[k].tr===w[1]))waiting.push({name:metaName(k),since:w[2]})}
  for(const d of alist){const p=d&&!d.off&&packs[d.k];if(!p||!p.ws||!p.ws.length)continue;const s=story[d.k];if(!(s&&s.tr===last(p.ws).w[1]))waiting.push({name:d.name,since:d.born})}
  N.status={at:NOW,by:GKEY?(gOk?'Gemini':gCalls?'headlines (Gemini failed)':'Gemini'):'headlines',model:GKEY?gModel:'',waiting,err:gErr?gErr.slice(0,200):'',
+  gnDown:!GN_ON||!gnReq?gDown0:gnOk?0:(gDown0||NOW),
   counts:{cur:Object.keys(N.cur).length,fail:Object.keys(N.fail).length,waves:Object.keys(D.waves).length,fails:Object.keys(D.fails).length}};
  /* write only what changed, so a quiet run adds nothing to the next commit */
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);const bare=o=>o?{...o,status:{...(o.status||{}),at:0}}:o;
  if(!same(bare(readDoc('notes')),bare(N)))writeDoc('notes',N);
  if(Object.keys(story).length&&!same(readDoc('story'),story))writeDoc('story',story);
- log(`${wrote.length} note${wrote.length===1?'':'s'} written${wrote.length?': '+wrote.join('; '):''}. ${rec} new in the record. ${jobs.length-done>0?`${jobs.length-done} left for the next run. `:''}${requests} Alpaca requests, ${gCalls} Gemini calls${errors?`, ${errors} errors`:''}.`);
+ log(`${wrote.length} note${wrote.length===1?'':'s'} written${wrote.length?': '+wrote.join('; '):''}. ${rec} new in the record. ${jobs.length-done>0?`${jobs.length-done} left for the next run. `:''}${gnReq} Google News searches, ${requests} Alpaca requests, ${gCalls} Gemini calls${errors?`, ${errors} errors`:''}.`);
 })().catch(e=>{console.log('::error::notes: '+String(e&&e.stack||e).slice(0,800));process.exitCode=1});
