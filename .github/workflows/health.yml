@@ -1,0 +1,72 @@
+name: Daily health check
+
+on:
+  schedule:
+    # after the US close, Monday to Friday (UTC): about 6:20 PM New York in winter, 7:20 PM in summer.
+    # The later two are backups in case GitHub skips one; each problem is still reported only once.
+    # A problem makes the check fail, and GitHub emails the repository owner about the failed run.
+    - cron: '20 23 * * 1-5'
+    - cron: '50 23 * * 1-5'
+    - cron: '25 1 * * 2-6'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Fail on purpose once, to check that the alert email arrives'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: health-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check that every cloud job did its work on the last trading day
+        id: check
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          HEALTH_WEEKLY: ${{ vars.HEALTH_WEEKLY }}
+          HEALTH_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
+        run: node runner/health.js
+
+      - name: Start a missed price refresh again
+        if: always() && steps.check.outputs.rerun_refresh == 'true' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run refresh.yml --ref "${{ github.ref_name }}" -f mode=once
+
+      - name: Start a missed v8 signal again
+        if: always() && steps.check.outputs.rerun_v8 == 'true' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run v8-signal.yml --ref "${{ github.ref_name }}" -f send=false
+
+      - name: Publish the check
+        if: always() && github.ref_name == github.event.repository.default_branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/health.json
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -q -m "Health check $(date -u +'%Y-%m-%d %H:%M UTC')"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep $((i*5)); done; exit 1
