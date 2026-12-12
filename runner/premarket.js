@@ -69,6 +69,8 @@ function readJson(f){try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){r
  const th=exp.th||{};
  let auto=[];try{auto=JSON.parse(readJson(path.join(ROOT,'data','auto','list.json')).d)}catch(e){}
  const autoName={};for(const a of auto)if(a&&a.k&&!a.off)autoName[a.k]=a.name;
+ /* the names the catalyst notes gave new themes (data/auto/story.json), as the page shows them */
+ try{const st=JSON.parse(readJson(path.join(ROOT,'data','auto','story.json')).d)||{};for(const k in autoName)if(st[k]&&typeof st[k].name==='string'&&st[k].name.trim())autoName[k]=st[k].name.trim().slice(0,60)}catch(e){}
  const themes=[];
  for(const k in th){if(hide.has(k))continue;const r=th[k];if(!Array.isArray(r))continue;
   const stage=r[0];if(stage==='thin')continue;

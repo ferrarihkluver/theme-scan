@@ -475,8 +475,8 @@ function scanEngine(raw,THM){
  const LET={crowded:'x',core:'c',early:'e',fading:'f',quiet:'q',na:'n'};
  const r0=v=>v==null||!isFinite(v)?null:Math.round(Math.round(v*10)/10),r1=v=>v==null||!isFinite(v)?null:Math.round(v*10)/10,r2=v=>Math.round(v*100)/100;
  const lab=(d,t)=>t==='q'?d.slice(0,4)+'Q'+(Math.floor((+d.slice(5,7)-1)/3)+1):d.slice(0,7);
- const ends=t=>{const o=[last];for(let j=last-1;j>0&&o.length<3;j--)if(lab(cal[j],t)!==lab(cal[j+1],t))o.push(j);return o};const EQ=ends('q'),EM=ends('m');
- const hxOf=a=>{const o=[];for(const [E,t] of [[EQ,'q'],[EM,'m']])for(let z=0;z<2&&z+1<E.length;z++){const x=a[E[z]],y=a[E[z+1]];o.push([lab(cal[E[z]],t),x!=null&&y?Math.round((x/y-1)*100):null])}return o};
+ const ends=t=>{const o=[last],stop=(HX0&&HX0[t])||'9';for(let j=last-1;j>0&&o.length<40&&(o.length<3||lab(cal[o[o.length-1]],t)>=stop);j--)if(lab(cal[j],t)!==lab(cal[j+1],t))o.push(j);return o};const EQ=ends('q'),EM=ends('m');
+ const hxOf=a=>{const o=[];for(const [E,t] of [[EQ,'q'],[EM,'m']])for(let z=0;z+1<E.length;z++){const x=a[E[z]],y=a[E[z+1]];o.push([lab(cal[E[z]],t),x!=null&&y?Math.round((x/y-1)*100):null])}return o};
  const hx={SPY:hxOf(I.SPY.c)};
  const th={};const i=last;
  for(const k in THM){const m=THM[k].t.filter(s=>I[s]&&I[s].c.some(v=>v!=null));if(!m.length)continue;const S=buildTS(m);
@@ -678,19 +678,33 @@ let ABASE=null,ALAST=null;
 let CURP={};const CURX={};
 const curClean=p=>{const c=autoCleanPack(p,TK);if(!c||!META[c.k]||META[c.k].auto)return null;const w=p.ws[p.ws.length-1].w,x=LW(c);if(typeof w[15]==='string'&&/^[A-Z]{2,5}$/.test(w[15])){x.w[15]=w[15];x.w[16]=aNum(w[16]);x.w[17]=aNum(w[17])}
  c.run=p.run!==false;c.fwin=ADAY.test(p.fwin||'')?p.fwin:null;c.rec=(Array.isArray(p.rec)?p.rec:[]).filter(r=>Array.isArray(r)&&r.length===4&&r.every(d=>ADAY.test(d))).slice(0,12);
- const D=v=>typeof v==='string'&&ADAY.test(v)?v:null;
- const FK=['days','core','nsig','a50','spy','spyR','bk','bounce','mxP','ext','ebk'];
- c.fails=(Array.isArray(p.fails)?p.fails:[]).slice(0,12).map(f=>{if(!f||!Array.isArray(f.w)||!D(f.w[2])||!D(f.w[7]))return null;const q=autoCleanPack({k:c.k,ws:[f]},TK);if(!q)return null;const y=q.ws[0];
-  const fx={};const o=f.w[27]&&typeof f.w[27]==='object'?f.w[27]:{};for(const n of FK)fx[n]=aNum(o[n]);fx.after=D(o.after);
-  y.w[7]=D(f.w[7]);y.w[25]=1;y.w[27]=fx;y.w[15]=typeof f.w[15]==='string'&&/^[A-Z]{2,5}$/.test(f.w[15])?f.w[15]:null;return y}).filter(Boolean);
+ c.fails=(Array.isArray(p.fails)?p.fails:[]).slice(0,12).map(f=>failClean(c.k,f)).filter(Boolean);
  return c};
+function failClean(k,f){const D=v=>typeof v==='string'&&ADAY.test(v)?v:null;
+ if(!f||!Array.isArray(f.w)||!D(f.w[2])||!D(f.w[7]))return null;const q=autoCleanPack({k,ws:[f]},TK);if(!q)return null;const y=q.ws[0];
+ const fx={};const o=f.w[27]&&typeof f.w[27]==='object'?f.w[27]:{};for(const n of ['days','core','nsig','a50','spy','spyR','bk','bounce','mxP','ext','ebk'])fx[n]=aNum(o[n]);fx.after=D(o.after);
+ y.w[7]=D(f.w[7]);y.w[25]=1;y.w[27]=fx;y.w[15]=typeof f.w[15]==='string'&&/^[A-Z]{2,5}$/.test(f.w[15])?f.w[15]:null;return y}
+/* catalyst notes written in the cloud after each price update, and the record of big waves and failed signals
+   that ended after the build (auto/notes, from runner/notes.js on the website; empty in the Mac app) */
+let NOTES={cur:{},fail:{},waves:[],fails:[]};
+function notesClean(o){const out={cur:{},fail:{},waves:[],fails:[]};if(!o||typeof o!=='object')return out;
+ const cx6=c=>{if(!Array.isArray(c))return null;const u=aStr(c[3],400);return[aStr(c[0],30),aStr(c[1],700),aStr(c[2],700),/^https:\/\//.test(u)?u:'',aStr(c[4],400),aStr(c[5],80)]};
+ for(const k in o.cur||{}){const n=o.cur[k],c=n&&cx6(n.cx);if(TK.test(k)&&c&&ADAY.test(n.tr))out.cur[k]={tr:n.tr,cx:c,lesson:aStr(n.lesson,400)}}
+ for(const key in o.fail||{}){const n=o.fail[key],c=n&&cx6(n.cx),[k,d]=key.split('|');if(TK.test(k)&&ADAY.test(d||'')&&c)out.fail[key]={cat:aStr(n.cat,700)||c[1],cx:c}}
+ const D=o.done&&typeof o.done==='object'?o.done:{};
+ for(const key of Object.keys(D.waves||{}).slice(0,400)){const a=D.waves[key];if(!a||typeof a!=='object')continue;const auto=!!a.auto;
+  const q=autoCleanPack({k:a.k,ws:[{w:a.w,ch:a.ch,rw:a.rw}]},auto?AK:TK);if(!q)continue;const x=q.ws[0];if(!x.w[2]||!(x.w[6]||x.w[7]))continue;
+  out.waves.push({k:q.k,auto,x,cx:cx6(a.cx),lesson:aStr(a.lesson,500)})}
+ for(const key of Object.keys(D.fails||{}).slice(0,600)){const a=D.fails[key],k=String(key).split('|')[0];if(!a||typeof a!=='object'||!TK.test(k))continue;
+  const y=failClean(k,{w:a.w,ch:a.ch,rw:a.rw});if(y)out.fails.push({k,x:y,cat:aStr(a.cat,700),cx:cx6(a.cx)})}
+ return out}
 function curInit(){let o=null;try{o=JSON.parse(document.getElementById('d-cur').textContent)}catch(e){}if(!o)return;
  for(const k in o.txt||{}){const t=o.txt[k];if(t&&ADAY.test(t.tr)&&Array.isArray(t.cx))CURX[k]=t}
  if(!Object.keys(CURP).length)for(const k in o.packs||{}){const p=curClean(o.packs[k]);if(p)CURP[k]=p}}
 /* failed signals: the researched list from the build, except the last ~6 months of each theme, which the Mac app re-checks
    on every run (a signal that recovered drops out, a new one is added; the researched notes are kept when the dates match) */
 function failText(r){const f=r[27]||{},sx=r[26],mxL=r[9],liq=r[10];const bu=sx?sx[2].slice().sort((a,b)=>b[1]-a[1]):[];
- r[20]=`Catalyst note not written yet. This failed signal was found by the Mac app after the last build.`;
+ r[20]=`Catalyst note not written yet. The scanner found this failed signal after the last build.`;
  r[21]=`The basket fell back under its 50 EMA and under its signal-day level on ${fmtD(r[7])}, ${f.days??'?'} trading days after the signal.`+(f.core?` It touched Rising for only ${f.core} day${f.core>1?'s':''}.`:mxL?` It never reached Rising: at most ${mxL} of ${liq} liquid names ${mxL===1?'was':'were'} Leading at once.`:' It never reached Rising: no name turned Leading.');
  const L=[];if(f.after){const mo=Math.max(1,Math.round((dnum(r[2])-dnum(f.after))/864e5/30.44));L.push(`It fired ${mo} month${mo>1?'s':''} after this theme's last big wave ended. Bursts soon after a big wave usually fail while holders sell into strength.`)}
  if(f.a50===0)L.push('The basket was still below its 50 EMA when it fired, so this was a bounce inside a downtrend, not a new trend. Wait for the basket to hold above its 50 EMA.');
@@ -701,13 +715,17 @@ function failText(r){const f=r[27]||{},sx=r[26],mxL=r[9],liq=r[10];const bu=sx?s
  if(f.days!=null&&f.days<=5)L.push('It reversed within a week. Give a burst a few days to hold above its signal level before buying.');
  if(mxL<3||(f.mxP||0)<40)L.push(mxL?`Only ${mxL} of ${liq} names ever turned Leading (Rising needs 3+ and 40%+).`:'No name ever turned Leading (Rising needs 3+ names and 40%+ Leading).');
  r[22]=L.length?L.slice(0,2).join(' '):'The signal alone was not enough. Add size only once the theme reaches Rising (3+ names and 40%+ Leading).';return r}
-function failRows(){const out=[],win={},kept={};for(const k in CURP)if(CURP[k].fwin)win[k]=CURP[k].fwin;
- FAILD.w.forEach((r,j)=>{if(win[r[0]]&&r[2]>=win[r[0]]){kept[r[0]+'|'+r[2]]=j;return}out.push({r,ch:FAILD.ch[j],rw:FAILD.rw[j]})});
- for(const k in CURP)for(const f of CURP[k].fails||[]){const r=f.w.slice();const j=kept[k+'|'+r[2]];
-  if(j!=null){const o=FAILD.w[j];r[20]=o[20];r[21]=o[21];r[22]=o[22];r[24]=o[24]}else failText(r);out.push({r,ch:f.ch,rw:f.rw})}
+function failRows(){const out=[],win={},kept={},seen=new Set();for(const k in CURP)if(CURP[k].fwin)win[k]=CURP[k].fwin;
+ FAILD.w.forEach((r,j)=>{seen.add(r[0]+'|'+r[2]);if(win[r[0]]&&r[2]>=win[r[0]]){kept[r[0]+'|'+r[2]]=j;return}out.push({r,ch:FAILD.ch[j],rw:FAILD.rw[j]})});
+ const note=(r,n)=>{if(n&&n.cx){r[20]=n.cat||n.cx[1];r[24]=n.cx}};
+ for(const k in CURP)for(const f of CURP[k].fails||[]){const r=f.w.slice();const j=kept[k+'|'+r[2]];seen.add(k+'|'+r[2]);
+  if(j!=null){const o=FAILD.w[j];r[20]=o[20];r[21]=o[21];r[22]=o[22];r[24]=o[24]}else{failText(r);note(r,NOTES.fail[k+'|'+r[2]])}out.push({r,ch:f.ch,rw:f.rw})}
+ /* failed signals that slid out of the months the scanner re-checks, kept by the cloud record */
+ for(const a of NOTES.fails){const r=a.x.w.slice(),key=a.k+'|'+r[2];if(seen.has(key)||(win[a.k]&&r[2]>=win[a.k])||!META[a.k]||META[a.k].auto)continue;seen.add(key);
+  failText(r);note(r,a.cx?a:NOTES.fail[key]);out.push({r,ch:a.x.ch,rw:a.x.rw})}
  return out}
 function curRows(){const out=[];for(const k in CURP){const m=META[k];if(!m||m.auto||HIDE.has(k))continue;const p=CURP[k],x=LW(p);const r=x.w.slice();if(p.run===false||!r[2]||r[6]||r[7])continue;
- const t=CURX[k]&&CURX[k].tr===r[1]?CURX[k]:null;if(r[16]==null){r[15]=null;r[17]=null}
+ const t=CURX[k]&&CURX[k].tr===r[1]?CURX[k]:NOTES.cur[k]&&NOTES.cur[k].tr===r[1]?NOTES.cur[k]:null;if(r[16]==null){r[15]=null;r[17]=null}
  const mo=(dnum(r[4])-dnum(r[1]))/864e5/30.44,g=r[11]||0,show=mo>4?g>=140&&g/(mo/12)>=100:g>=100;
  r[20]=t?t.cx[1]:`A new wave started from the ${fmtD(r[1])} low and the scanner fired on ${fmtD(r[2])}. The catalyst note for this wave is not written yet.`;
  r[21]=endTxt(p,x);r[22]=t?t.lesson:'Too early for a lesson: this wave is still running. Trade it from its stage, not from the story.';
@@ -730,9 +748,9 @@ function autoCleanList(a){if(!Array.isArray(a))return[];const seen=new Set();
   .filter(d=>d.t.length>=3&&d.born)}
 function autoCleanStory(o){const out={};if(!o||typeof o!=='object')return out;
  for(const k in o){const s=o[k];if(!AK.test(k)||!s||!Array.isArray(s.cx))continue;const url=aStr(s.cx[3],400);
-  const cx=c=>{const u=aStr(c[3],400);return[aStr(c[0],30),aStr(c[1],700),aStr(c[2],700),/^https:\/\//.test(u)?u:'']};
-  const pv=s.prev&&Array.isArray(s.prev.cx)?{cx:cx(s.prev.cx),end:aStr(s.prev.end,500),lesson:aStr(s.prev.lesson,400)}:null;
-  out[k]={name:aStr(s.name,50),cx:cx(s.cx),lesson:aStr(s.lesson,400),at:aNum(s.at),prev:pv}}return out}
+  const cx=c=>{const u=aStr(c[3],400);return[aStr(c[0],30),aStr(c[1],700),aStr(c[2],700),/^https:\/\//.test(u)?u:'',aStr(c[4],80)]};
+  const pv=s.prev&&Array.isArray(s.prev.cx)?{cx:cx(s.prev.cx),end:aStr(s.prev.end,500),lesson:aStr(s.prev.lesson,400),tr:ADAY.test(s.prev.tr||'')?s.prev.tr:null}:null;
+  out[k]={name:aStr(s.name,50),cx:cx(s.cx),lesson:aStr(s.lesson,400),at:aNum(s.at),prev:pv,tr:ADAY.test(s.tr||'')?s.tr:null}}return out}
 const TK=/^[a-z][a-z0-9_]{1,24}$/;
 const sxC=(x,D,S)=>Array.isArray(x)&&D(x[0])?[x[0],aNum(x[1])??0,(Array.isArray(x[2])?x[2]:[]).slice(0,20).filter(b=>Array.isArray(b)&&S(b[0])).map(b=>[b[0],aNum(b[1])??0]),aNum(x[3])??0,aNum(x[4])??0,aNum(x[5]),x[6]?1:0]:null;
 function autoCleanPack(p,re=AK){if(!p||typeof p!=='object'||!re.test(p.k)||!Array.isArray(p.ws)||!p.ws.length)return null;
@@ -919,12 +937,13 @@ const ALW={};
 async function autoSave(which){if(!DB||LV.dbOff)return;const val=which==='list'?AUTO.list:which==='packs'?AUTO.packs:which==='cur'?CURP:which==='lead'?LEADP:AUTO.story;if(val==null)return;const s=JSON.stringify(val);if(ALW[which]===s)return;
  try{await DB.doc('auto/'+which).set({v:1,at:Date.now(),d:s});ALW[which]=s}catch(e){}}
 function autoSub(){
- for(const which of ['list','packs','story','cur','lead'])try{DB.doc('auto/'+which).onSnapshot(sn=>{if(!sn.exists)return;const x=sn.data()||{};if(typeof x.d!=='string'||x.d===ALW[which])return;let o=null;try{o=JSON.parse(x.d)}catch(e){return}
+ for(const which of ['list','packs','story','cur','lead','notes'])try{DB.doc('auto/'+which).onSnapshot(sn=>{if(!sn.exists)return;const x=sn.data()||{};if(typeof x.d!=='string'||x.d===ALW[which])return;let o=null;try{o=JSON.parse(x.d)}catch(e){return}
   ALW[which]=x.d;
   if(which==='list')AUTO.list=autoCleanList(o);
   else if(which==='story')AUTO.story=autoCleanStory(o);
   else if(which==='lead'){const L=leadClean(o);if(L){L.q=o&&o.q?leadClean(o.q):null;L.bear=o&&o.bear?o.bear:null}if(L&&(LV.mode!=='desktop'||!LEADP))lbSet(L);return}
   else if(which==='cur'){const P={};if(o&&typeof o==='object')for(const k in o){const p=curClean(o[k]);if(p)P[k]=p}if(LV.mode!=='desktop'||!Object.keys(CURP).length)CURP=P}
+  else if(which==='notes')NOTES=notesClean(o);
   else{const P={};if(o&&typeof o==='object')for(const k in o){const p=autoCleanPack(o[k]);if(p)P[k]=p}if(LV.mode!=='desktop'||!Object.keys(AUTO.packs).length)AUTO.packs=P}
   if(LV.mode==='desktop')autoSyms();autoApply()},()=>{})}catch(e){}}
 
@@ -941,14 +960,25 @@ function autoApply(){
  for(const k of Object.keys(EXP.hm))if(/^n_/.test(k)&&!META[k])delete EXP.hm[k];for(const k of Object.keys(MON.hm))if(/^n_/.test(k)&&!META[k])delete MON.hm[k];
  for(const c of failRows()){WV.push(wvObj(c.r,WV.length));CHD.push(c.ch);RWD.push(c.rw)}
  for(const c of curRows()){WV.push(wvObj(c.r,WV.length));CHD.push(c.ch);RWD.push(c.rw)}
- for(const d of act){const p=AUTO.packs[d.k];if(!p)continue;const s=AUTO.story[d.k];
-  for(const x of p.ws){const r=x.w.slice();const live=x===LW(p);
-   const pv=!live&&s&&s.prev&&p.ws.length>1&&x===p.ws[p.ws.length-2]?s.prev:null;
-   r[20]=pv?pv.cx[1]:live?(s?s.cx[1]:`Found by the new theme radar on ${fmtD(d.born)}: ${d.t.length} ${d.ind||'related'} stocks started moving together.${p.news.length?' Recent headlines on its leaders are listed below.':''}`):`An earlier wave of the same stocks, from the price history before the radar found them. It ended when ${x.w[5]} broke its 50 EMA.`;
-   r[21]=pv&&pv.end?pv.end:endTxt(p,x);r[22]=pv&&pv.lesson?pv.lesson:live&&s&&s.lesson?s.lesson:live?'Too early for a lesson: this theme was found automatically and is still being tracked. Trade it from its stage, not from the story.':'Use this earlier wave to compare: how far it ran, how long it lasted, and which leader cracked first.';
-   r[24]=pv?[pv.cx[0],pv.cx[1],pv.cx[2],pv.cx[3],'An earlier wave of the same stocks, before the radar found them.']:live&&s?[s.cx[0],s.cx[1],s.cx[2],s.cx[3],`Found automatically by the new theme radar on ${fmtD(d.born)}.`]:null;
+ for(const d of act){const p=AUTO.packs[d.k];if(!p)continue;const s0=AUTO.story[d.k];
+  for(const x of p.ws){const r=x.w.slice();const live=x===LW(p),before=x.w[4]<d.born;
+   /* the note written for this wave (matched by its low date when the note has one), or the one before it */
+   const s=s0&&(s0.tr?s0.tr===x.w[1]:live)?s0:null;
+   const pv=!s&&s0&&s0.prev&&(s0.prev.tr?s0.prev.tr===x.w[1]:!live&&p.ws.length>1&&x===p.ws[p.ws.length-2])?s0.prev:null;
+   const ew=before?'An earlier wave of the same stocks, before the radar found them.':'An earlier wave of the same stocks.';
+   r[20]=pv?pv.cx[1]:s?s.cx[1]:live?`Found by the new theme radar on ${fmtD(d.born)}: ${d.t.length} ${d.ind||'related'} stocks started moving together.${p.news.length?' Recent headlines on its leaders are listed below.':''}`:before?`An earlier wave of the same stocks, from the price history before the radar found them. It ended when ${x.w[5]} broke its 50 EMA.`:`An earlier wave of the same stocks. It ended when ${x.w[5]} broke its 50 EMA.`;
+   r[21]=pv&&pv.end?pv.end:endTxt(p,x);r[22]=pv&&pv.lesson?pv.lesson:s&&s.lesson?s.lesson:live?'Too early for a lesson: this theme was found automatically and is still being tracked. Trade it from its stage, not from the story.':'Use this earlier wave to compare: how far it ran, how long it lasted, and which leader cracked first.';
+   r[24]=pv?[pv.cx[0],pv.cx[1],pv.cx[2],pv.cx[3],ew,pv.cx[4]||'']:s?[s.cx[0],s.cx[1],s.cx[2],s.cx[3],live?`Found automatically by the new theme radar on ${fmtD(d.born)}.`:ew,s.cx[4]||'']:null;
    WV.push(wvObj(r,WV.length));CHD.push(x.ch);RWD.push(x.rw)}
   EXP.hm[d.k]=EXP.q.map(q=>p.hq[q]??null);MON.hm[d.k]=MON.m.map(m=>p.hm[m]??null)}
+ /* big waves that ended after the build: the scanner stops showing a wave once it ends, the cloud record keeps it */
+ {const have=new Set(WV.filter(w=>!w.fail).map(w=>w.k+'|'+w.tr));
+  for(const a of NOTES.waves){const x=a.x,w=x.w,m=META[a.k];if(!m||!!m.auto!==a.auto||have.has(a.k+'|'+w[1]))continue;
+   if(WV.some(v=>v.k===a.k&&!v.fail&&v.tr<=(w[6]||w[7]||w[4])&&(v.ancB||v.b50||v.pk)>=w[1]))continue;
+   const r=w.slice();r[20]=a.cx?a.cx[1]:`A wave from the ${fmtD(w[1])} low that ended after the last build. Its catalyst note was not written.`;
+   r[21]=endTxt({ws:[x]},x);r[22]=a.lesson||'Use this wave to compare: how far it ran, how long it lasted, and which leader cracked first.';
+   r[24]=a.cx;r[25]=0;r[28]=0;r[29]=0;WV.push(wvObj(r,WV.length));CHD.push(x.ch);RWD.push(x.rw);have.add(a.k+'|'+w[1]);
+   const p=!a.auto&&CURP[a.k];if(p&&!EXP.hm[a.k]&&Object.keys(p.hq).length)EXP.hm[a.k]=EXP.q.map(q=>p.hq[q]??null);if(p&&!MON.hm[a.k]&&Object.keys(p.hm).length)MON.hm[a.k]=MON.m.map(q=>p.hm[q]??null)}}
  wsel={};wfocus=null;if(wkey&&!META[wkey])wkey=null;
  const o=ALAST&&cleanEXP(ALAST.raw);if(o)applyEXP(o,ALAST.info);else{TH=EXP.th;keys=Object.keys(TH).filter(k=>META[k]);themes=keys.filter(k=>!HIDE.has(k)).map(T);hdr();board();detail();radarUI()}
  if(document.getElementById('v-history').classList.contains('on')){lbHist();gantt();heat();heatM();waves()}wstats();lbNow()}
@@ -982,9 +1012,9 @@ Use only facts in the headlines. If they do not explain the move, say that plain
   AUTO.story[k]={name:aStr(o.name,50),cx:[aStr(o.date,30)||fmtD(w[2]||w[1]),aStr(o.what,600),aStr(o.why,600),url],lesson:aStr(o.lesson,400),at:Date.now()};
   await autoSave('story');autoApply();out.textContent=''}
  catch(e){const c=e&&e.code;out.textContent=c==='not_granted'||c==='sampling_disabled'?'Claude was not allowed to write here.':c==='rate_limited'?'Claude is busy right now. Try again in a few minutes.':'Claude could not write the note. Try again.';btn.disabled=false}}
-function autoStoryHTML(w){const m=META[w.k];if(!m||!m.auto)return '';const p=AUTO.packs[w.k];if(!p||LW(p).w[1]!==w.tr)return '';const s=AUTO.story[w.k];
+function autoStoryHTML(w){const m=META[w.k];if(!m||!m.auto)return '';const p=AUTO.packs[w.k];if(!p||LW(p).w[1]!==w.tr)return '';const s0=AUTO.story[w.k],s=s0&&(!s0.tr||s0.tr===w.tr)?s0:null;
  const nl=p.news.slice(0,6).map(n=>`<li><a href="${esc(n[3])}" target="_blank" rel="noopener">${esc(n[0])}</a> <span class="mute">${esc(n[1])}, ${esc(fmtD(n[2]))}</span></li>`).join('');
- return `${nl?`<h3>Latest headlines on its leaders</h3><ul class="small anews">${nl}</ul>`:''}${s?'':`<p class="small"><button type="button" class="t" data-aw="${esc(w.k)}">Write the catalyst note with Claude</button> <span class="mute" data-awo="${esc(w.k)}"></span></p>`}`}
+ return `${nl?`<h3>Latest headlines on its leaders</h3><ul class="small anews">${nl}</ul>`:''}${s?'':window.__SITE?'<p class="small mute">The catalyst note is written in the cloud after the next price update.</p>':`<p class="small"><button type="button" class="t" data-aw="${esc(w.k)}">Write the catalyst note with Claude</button> <span class="mute" data-awo="${esc(w.k)}"></span></p>`}`}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-aw]');if(b){autoWrite(b.dataset.aw,b,b.parentElement.querySelector('[data-awo]'));return}
  const a=e.target.closest('button[data-aadd]');if(a){a.disabled=true;autoAdd(+a.dataset.aadd);return}
  const o=e.target.closest('button[data-aoff]');if(o){autoOff(o.dataset.aoff)}});
@@ -1022,11 +1052,11 @@ function cleanEXP(o){
   const mem=Array.isArray(a[15])?a[15].filter(m=>Array.isArray(m)&&typeof m[0]==='string'&&SYMOK.test(m[0])).map(m=>[m[0],...m.slice(1,12).map(num),['U','G','M','n'].includes(m[12])?m[12]:'M',num(m[13]),num(m[14])|0]):[];
   th[k]=[a[0],...a.slice(1,6).map(v=>num(v)??0),typeof a[6]==='string'&&/^\d{4}-\d\d-\d\d$/.test(a[6])?a[6]:null,...a.slice(7,13).map(num),typeof a[13]==='string'?a[13].replace(/[^a-z0-9]/g,''):'',Array.isArray(a[14])?a[14].map(num):[],mem]}
  if(Object.keys(th).length<10)return null;const s=o.spy;
- const hx={};if(o.hx&&typeof o.hx==='object')for(const k in o.hx){if(k!=='SPY'&&!META[k])continue;const a=o.hx[k];if(Array.isArray(a))hx[k]=a.filter(p=>Array.isArray(p)&&/^\d{4}(Q[1-4]|-\d\d)$/.test(p[0])).slice(0,4).map(p=>[p[0],num(p[1])])}
+ const hx={};if(o.hx&&typeof o.hx==='object')for(const k in o.hx){if(k!=='SPY'&&!META[k])continue;const a=o.hx[k];if(Array.isArray(a))hx[k]=a.filter(p=>Array.isArray(p)&&/^\d{4}(Q[1-4]|-\d\d)$/.test(p[0])).slice(0,40).map(p=>[p[0],num(p[1])])}
  return{asof:o.asof,spy:{r20:num(s.r20)??0,above50:!!s.above50,above21:!!s.above21,qqqAbove21:!!s.qqqAbove21,qqq10over21:!!s.qqq10over21},th,hx,radar:cleanRadar(o.radar)}}
 /* keep the heatmaps' quarter and month columns current, adding new ones as time passes */
 function mergeHX(hx){if(!hx)return;
- for(const k in hx)for(const [lab,v] of hx[k]){const q=/Q/.test(lab);const ax=q?EXP.q:MON.m,H=q?EXP.hm:MON.hm;
+ for(const k in hx)for(const [lab,v] of hx[k].slice().sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)){const q=/Q/.test(lab);const ax=q?EXP.q:MON.m,H=q?EXP.hm:MON.hm;
   if(!ax.includes(lab)){if(lab<ax[ax.length-1])continue;ax.push(lab);for(const r in H)H[r].push(null)}
   const j=ax.indexOf(lab);if(H[k]&&v!=null)H[k][j]=v}}
 function cleanRadar(r){if(!r||typeof r!=='object'||!Array.isArray(r.groups))return null;const num=v=>typeof v==='number'&&isFinite(v)?v:null;const D=/^\d{4}-\d\d-\d\d$/;const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
@@ -1260,7 +1290,7 @@ function radarUI(){const el=document.getElementById('radar');if(!el)return;const
  el.innerHTML=`<div class="rh"><h2>New theme radar</h2><span class="mute small">${when}${LV.rerr?' · last update failed: '+esc(LV.rerr):''}</span></div>
  <p class="small">Groups of liquid NYSE and Nasdaq stocks, mostly outside your ${themes.length} themes, that are breaking out together. <b>Confirmed</b> groups showed up on at least 3 of the previous 5 days. <b>Forming</b> groups are newer and more often noise. A Confirmed group seen on 4 or more of the last 11 days, mostly from one industry, is added as a theme by itself: it then shows up in the columns above and in Theme history like any other theme. You can also add a group with Track as a theme. Hover a stock for its numbers.</p>
  ${R.groups.length?`<div class="rgrid">${R.groups.map(card).join('')}</div>`:'<p class="mute small">No new group is breaking out together right now.</p>'}
- <details class="rhow small"><summary>How the radar works and how well it tested</summary><p>About 2,000 NYSE and Nasdaq stocks that trade $50M+ a day are checked. First the moves the whole market shares are taken out (the 3 biggest market-wide patterns in daily returns over the last 60 days), so what is left is what a group does on its own. Stocks above their 50 EMA that beat SPY by 10%+ over 20 days and had a 3-day burst (+4%) in the last 2 weeks are grouped when those leftover daily moves line up. A group shows here when it has 3+ stocks, beats SPY by 15%+ on average, 2+ of them burst in the last 5 days, and no more than half are already in one of your themes.</p><p>Test: run on every trading day from June 2024 to December 2026 with no theme list at all, it found 14 of 15 hot theme waves, including quantum, optics, memory, neoclouds, uranium, rare earths, space and cybersecurity. Forming groups usually appeared within a few days of the scanner's own first burst signal, and Confirmed groups about a week later. It missed space in September 2024. It also flags groups that go nowhere, so treat it as a list of charts to check, not a buy list. In the Mac app it updates every 10 minutes while the market is open, and strong groups are added as themes by themselves.</p></details>`}
+ <details class="rhow small"><summary>How the radar works and how well it tested</summary><p>About 2,000 NYSE and Nasdaq stocks that trade $50M+ a day are checked. First the moves the whole market shares are taken out (the 3 biggest market-wide patterns in daily returns over the last 60 days), so what is left is what a group does on its own. Stocks above their 50 EMA that beat SPY by 10%+ over 20 days and had a 3-day burst (+4%) in the last 2 weeks are grouped when those leftover daily moves line up. A group shows here when it has 3+ stocks, beats SPY by 15%+ on average, 2+ of them burst in the last 5 days, and no more than half are already in one of your themes.</p><p>Test: run on every trading day from June 2024 to December 2026 with no theme list at all, it found 14 of 15 hot theme waves, including quantum, optics, memory, neoclouds, uranium, rare earths, space and cybersecurity. Forming groups usually appeared within a few days of the scanner's own first burst signal, and Confirmed groups about a week later. It missed space in September 2024. It also flags groups that go nowhere, so treat it as a list of charts to check, not a buy list. ${window.__SITE?'Here it updates in the cloud about every 10 minutes while the market is open':'In the Mac app it updates every 10 minutes while the market is open'}, and strong groups are added as themes by themselves.</p></details>`}
 
 /* status line: exact day, time and second of the last and next update */
 function liveBar(){const el=document.getElementById('live');if(!el)return;let h='';
@@ -1396,6 +1426,8 @@ const WV=JSON.parse(document.getElementById('d-waves').textContent).map(wvObj);
 const FAILD=JSON.parse(document.getElementById('d-fail').textContent);
 const isH=w=>!w.fail&&!w.hid;
 const MON=JSON.parse(document.getElementById('d-month').textContent);
+/* the last quarter and month of the heatmaps in this build; the live engine reports every one since */
+const HX0={q:EXP.q[EXP.q.length-1],m:MON.m[MON.m.length-1]};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ST={early:{n:'Early',c:'--early',d:'A 3-day burst fired (3+ liquid names up 4%+ in 3 days, above the 21 EMA, theme beating SPY by 5%+ over 20 days), but fewer than 3 names, or under 40%, are Leading yet. Probe small with tight stops: 7 in 10 bursts fizzle.'},
  core:{n:'Core',c:'--core',d:'3+ names Leading and at least 40% of the liquid group, with the theme basket above its 50 EMA. This is the main trend: take clean setups in the leaders.'},
@@ -1428,7 +1460,7 @@ sp=EXP.spy;weak=!sp.above50||sp.r20<0;
 strong=themes.filter(t=>t.rs20>=5&&t.stage!=='na').sort((a,b)=>b.rs20-a.rs20);
 document.getElementById('mkt').innerHTML=`<b>${weak?'Weak market: hunt for themes that hold up':'Healthy market: press the leading themes'}</b><p>SPY is ${sp.above50?'above':'below'} its 50 EMA and ${sp.above21?'above':'below'} its 21 EMA, ${sp.r20>0?'+':''}${esc(sp.r20)}% over 20 days. QQQ's 10 EMA is ${sp.qqq10over21?'above':'below'} its 21 EMA. ${strong.length?`Beating SPY by 5%+ now: ${strong.slice(0,6).map(t=>esc(t.name)).join(', ')}.`:'No theme is beating SPY by 5% right now.'}</p>`;
 document.getElementById('sub').textContent=`US stocks on NYSE and Nasdaq, ${themes.length} narrow themes. A stock counts only when it trades $50M or more a day. `+(LV.at?(LV.live?`Live ${LV.src==='alpaca'?'Alpaca prices (15 min delayed)':'Yahoo prices'}, last updated ${fullT(LV.at)}. Today's bar is still forming, so a stage can change before the close.`:`Prices as of the close on ${fmtD(EXP.asof)} (last checked ${fullT(LV.at)}).`):`Prices as of the close on ${fmtD(EXP.asof)} (Yahoo daily data).`);
-document.getElementById('foot').textContent=`Data: Yahoo Finance daily prices through ${fmtD(EXP.asof)}. The Mac app version downloads fresh prices automatically while the US market is open. Not financial advice.`;
+document.getElementById('foot').textContent=window.__SITE?`Data: daily prices through ${fmtD(EXP.asof)}, updated in the cloud about every 10 minutes while the US market is open. Catalyst notes for waves found after the last build are written in the cloud from news headlines. Not financial advice.`:`Data: Yahoo Finance daily prices through ${fmtD(EXP.asof)}. The Mac app version downloads fresh prices automatically while the US market is open. Not financial advice.`;
 }
 hdr();
 

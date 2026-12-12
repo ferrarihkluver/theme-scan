@@ -4,13 +4,52 @@ A copy of the Theme scanner, Strategy v8 and the Monis pages that opens in any b
 
 - `index.html` is the scanner. The **Strategy v8** and **Monis** tabs load `v8/` and `monis/`.
 - `data/` holds the latest prices, theme stages, radar groups and auto-added themes.
-- `.github/workflows/refresh.yml` updates `data/` about every 10 minutes while the US market is open
-  (Monday to Friday, 9:30 AM to 4:30 PM New York). GitHub sometimes starts scheduled runs a few minutes late.
+- `.github/workflows/refresh.yml` keeps `data/` current while the US market is open (Monday to Friday, 9:25 AM to
+  4:35 PM New York). Each run starts `runner/loop.js`, which updates every 10 minutes until the session ends, so one
+  run covers the whole day; the schedule starts a backup run every 30 minutes in case GitHub skips or delays one.
+  Holidays and early closes come from Alpaca's market calendar.
+- Each update runs `runner/run.js` (the scanner in headless Chrome doing the same refresh as the Mac app: Alpaca
+  prices, stages, the new theme radar, themes it adds by itself, leaders, failed signals), then `runner/notes.js`
+  (catalyst notes, below), then commits the new data.
 - `.github/workflows/premarket.yml` runs `runner/premarket.js` about every 10 minutes from 4:10 to 9:50 AM New York
   (Monday to Friday). It compares premarket prices with the previous close, groups the moves by theme and writes
   `data/live/pre.json`; `pre.js` shows it at the top of the Scanner tab.
-- `runner/run.js` does the update: it opens the scanner in headless Chrome and runs the same refresh as the Mac app,
-  with prices from Alpaca.
+
+## Catalyst notes (no Claude needed)
+
+`runner/notes.js` writes the catalyst note (date, what happened, why it moved the stocks, a news link, a lesson) for
+every wave, new theme and failed signal the scanner finds after the last build. It collects Alpaca news headlines on
+the theme's stocks from around the low and the signal, then:
+
+- with the `GEMINI_API_KEY` secret, Gemini writes the note from those headlines and the price data only. The answer
+  is checked before it is used: the link must be one of the headlines and the date must be real.
+- without the key, or when Gemini fails or hits its limit, the note is built from the best-matching headline, and
+  Gemini tries again later (up to 3 times, 3 hours apart). The note says which way it was written.
+
+Claude's researched notes that came with the page are never replaced. It also keeps a permanent record in
+`data/auto/notes.json` of every big wave that ends and every failed signal, so Theme history keeps them after they
+slide out of the months the scanner re-checks; the heatmaps keep every new month and quarter. New theme names and
+notes are in `data/auto/story.json`.
+
+Optional: a repository variable `GEMINI_MODEL` picks the Gemini model (default `gemini-flash-latest`; if Google retires
+a model, the job switches to the newest Flash model by itself).
+
+## Daily health check
+
+`.github/workflows/health.yml` runs after each US session (about 7:20 AM Hong Kong, with two backups). It checks that
+the prices, the premarket scan, the v8 signal and the catalyst notes all updated for the last trading day, starts a
+missed price refresh or v8 signal once, and writes `data/health.json`. When something is wrong the run fails, and
+GitHub emails the repository owner "Run failed: Daily health check"; the run's summary says what broke and what to try.
+Actions > Daily health check > Run workflow with "Fail on purpose once" ticked checks that the email arrives.
+
+If something breaks: open Actions, click the failed run, and read the red lines. Most problems are an Alpaca key that
+expired (make new keys and update the two secrets) or GitHub pausing scheduled jobs after 60 days without a commit
+(Actions > the workflow > Enable workflow). Actions > Refresh prices > Run workflow updates the site right away.
+
+## What still needs Claude
+
+Monis Day by Day: new months are researched by reading @mmonis's posts on X in a browser that is signed in to X,
+so they cannot run on their own. Everything already published stays on the site.
 
 ## Strategy v8 daily signal
 

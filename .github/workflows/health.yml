@@ -66,6 +66,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f data/health.json ] || { echo "no check file this time"; exit 0; }
           git add data/health.json
           if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
           git commit -q -m "Health check $(date -u +'%Y-%m-%d %H:%M UTC')"

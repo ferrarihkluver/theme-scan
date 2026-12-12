@@ -74,7 +74,7 @@ function summary(md){if(process.env.GITHUB_STEP_SUMMARY)try{fs.appendFileSync(pr
  /* 4) catalyst notes: anything still waiting for a note after 2 days */
  const notes=inner(readJson(path.join(ROOT,'data','auto','notes.json')));
  if(notes&&notes.status){const late=(notes.status.waiting||[]).filter(w=>w&&w.since&&w.since<=addDays(day,-2));const ok=!late.length;
-  checks.notes={ok,last:+notes.at||null,msg:ok?`Catalyst notes are up to date (${notes.status.by||'headlines'}).`:`${late.length} new ${late.length===1?'wave waits':'waves wait'} for a catalyst note: ${late.slice(0,3).map(w=>w.name).join(', ')}.`}}
+  checks.notes={ok,last:+notes.status.at||null,msg:ok?`Catalyst notes are up to date (${notes.status.by||'headlines'}).`:`${late.length} new ${late.length===1?'wave waits':'waves wait'} for a catalyst note: ${late.slice(0,3).map(w=>w.name).join(', ')}.`}}
 
  const bad=Object.entries(checks).filter(([,c])=>!c.ok);
  H.at=NOW;H.day=day;H.checks=checks;H.days[day]=Object.fromEntries(Object.entries(checks).map(([k,c])=>[k,c.ok?1:0]));
