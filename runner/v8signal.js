@@ -148,6 +148,8 @@ const wdOf = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
     high: G.HI[j], highDate: G.D[G.HIi[j]], dd: G.DD[j], fastWindow: fast, reasons,
     filledToday: todayLad ? todayLad.fills.map(f => ({k: f.k + 1, price: f.f})) : [],
     ladder, qqq: q ? q.c : null, tqqq: tq ? tq.c : null, newMonth, notes,
+    bond: (() => { const b = G.bondInfo(next); return {m: b.m, y: b.y ?? null, avg: isFinite(b.avg) ? b.avg : null, up: !!b.up}; })(),
+    hist: S.D.slice(Math.max(0, last - 59), last + 1).map((d, k) => [d, Math.round(S.C[Math.max(0, last - 59) + k] * 100) / 100]),
   };
 
   /* ---------- message ---------- */

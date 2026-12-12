@@ -236,7 +236,7 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
   </div>
   <div class="mkt" id="mkt"></div>
  </div>
- <nav id="nav"><a href="#scanner" data-v="scanner">Scanner</a><a href="#history" data-v="history">Theme history<span class="nl"> 2015 to 2026</span></a><a href="#method" data-v="method">How it works<span class="nl"> and test results</span></a><a href="#v8" data-v="v8">Strategy v8</a><a href="#monis" data-v="monis">Monis</a></nav>
+ <nav id="nav"><a href="#scanner" data-v="scanner">Scanner</a><a href="#history" data-v="history">Theme history<span class="nl"> 2015 to 2026</span></a><a href="#method" data-v="method">How it works<span class="nl"> and test results</span></a><a href="#v8" data-v="v8">Strategy v8</a><a href="#v8sig" data-v="v8sig">v8 Signal</a><a href="#monis" data-v="monis">Monis</a></nav>
 </div></header>
 
 <main class="band" style="padding-top:8px"><div class="wrap">
@@ -304,6 +304,7 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
  </div>
 </div></section>
 <section class="view pg" id="v-v8"><iframe title="Strategy v8: guide and backtests" data-src="v8/index.html"></iframe></section>
+<section class="view pg" id="v-v8sig"><iframe title="Strategy v8: daily signal" data-src="v8/signal.html"></iframe></section>
 <section class="view pg" id="v-monis"><div class="sub" role="group" aria-label="Monis pages"><a href="#monis" data-m="playbook">Oversold bounce playbook</a><a href="#monis-day" data-m="day">Day by day</a></div><iframe title="Monis oversold bounce playbook" data-k="playbook" data-src="monis/playbook.html"></iframe><iframe title="Monis day by day" data-k="day" data-src="monis/day.html" hidden></iframe></section>
 </div></main>
 <footer class="band" style="padding-top:0"><div class="wrap"><p class="note" id="foot"></p></div></footer>
@@ -1643,15 +1644,15 @@ document.getElementById('lbtog').addEventListener('click',()=>lbHide(!document.g
 try{if(localStorage.getItem('ts_lbhide')==='1')lbHide(true,false)}catch(e){}
 
 /* routing */
-function route(){const h=location.hash.slice(1);const v=['scanner','history','method','v8','monis'].includes(h)?h:h==='monis-day'?'monis':'scanner';
- const pg=v==='v8'||v==='monis';document.body.classList.toggle('ext',pg);
+function route(){const h=location.hash.slice(1);const v=['scanner','history','method','v8','v8sig','monis'].includes(h)?h:h==='monis-day'?'monis':'scanner';
+ const pg=v==='v8'||v==='v8sig'||v==='monis';document.body.classList.toggle('ext',pg);
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
  if(pg)pgShow(v,h==='monis-day'?'day':'playbook');
  if(v==='history'){bearHistUI();if(bearJump){bearJump=false;lbJump=false;requestAnimationFrame(()=>{const h3=document.getElementById('bearhh');if(h3)h3.scrollIntoView({block:'start'})})}lbHist();gantt();heat();heatM();waves();if(lbJump){lbJump=false;const h3=document.getElementById('lbh');if(h3)h3.scrollIntoView({block:'start'})}}}
 /* extra pages (Strategy v8, Monis) load their own files in a frame, only when first opened */
 function pgTheme(f){try{f.contentWindow.postMessage({ts:'theme',t:document.documentElement.getAttribute('data-theme')||''},'*')}catch(e){}}
 function pgLoad(f){if(!f.src){f.addEventListener('load',()=>pgTheme(f));f.src=f.dataset.src}}
-function pgShow(v,sub){if(v==='v8'){pgLoad(document.querySelector('#v-v8 iframe'));return}
+function pgShow(v,sub){if(v==='v8'||v==='v8sig'){pgLoad(document.querySelector('#v-'+v+' iframe'));return}
  document.querySelectorAll('#v-monis iframe').forEach(f=>{const on=f.dataset.k===sub;f.hidden=!on;if(on)pgLoad(f)});
  document.querySelectorAll('#v-monis .sub a').forEach(a=>{const on=a.dataset.m===sub;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  const n=document.querySelector('#nav a.on');if(n&&n.scrollIntoView)n.scrollIntoView({block:'nearest',inline:'nearest'})}

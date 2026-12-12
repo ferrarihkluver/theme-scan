@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>v8 每日信號</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--fg:#17202b;--muted:#5d6877;--line:#dde2e8;--grid:#e8ecf0;--accent:#1f5f8b;--accent-soft:#e3eef6;--good:#2f7a4f;--good-soft:#e3f1e8;--bad:#b0461b;--bad-soft:#f8e6dd;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--panel:#1a2029;--fg:#e6e9ee;--muted:#9aa4b2;--line:#2c3440;--grid:#262d38;--accent:#7fb6dd;--accent-soft:#1e3242;--good:#6cc394;--good-soft:#1d3327;--bad:#ec9a6c;--bad-soft:#3b261c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--panel:#1a2029;--fg:#e6e9ee;--muted:#9aa4b2;--line:#2c3440;--grid:#262d38;--accent:#7fb6dd;--accent-soft:#1e3242;--good:#6cc394;--good-soft:#1d3327;--bad:#ec9a6c;--bad-soft:#3b261c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px max(14px,env(safe-area-inset-left)) 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+h1{margin:0;font-size:clamp(22px,4vw,30px)}h2{margin:0 0 8px;font-size:18px}
+.lede{margin:4px 0 0;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.hero{display:grid;gap:6px}.hero.ok{border-color:var(--good);background:linear-gradient(var(--good-soft),var(--panel) 70%)}.hero.warn{border-color:var(--bad);background:linear-gradient(var(--bad-soft),var(--panel) 70%)}
+.status{font-size:clamp(22px,4.5vw,30px);font-weight:700}.ok .status{color:var(--good)}.warn .status{color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:6px}
+.kpi{background:var(--bg);border-radius:10px;padding:8px 12px}.kpi b{display:block;font-size:22px}.kpi span{color:var(--muted);font-size:13px}
+.muted{color:var(--muted);font-size:13px}
+ul.rs{margin:4px 0 0;padding-left:20px}ul.rs li.up{color:var(--good)}ul.rs li.dn{color:var(--bad)}
+.tw{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:5px 8px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:500}
+td.l{text-align:left;white-space:normal}
+.on{color:var(--good);font-weight:600}.off{color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+svg{display:block;width:100%;height:auto}
+button{font:inherit;padding:5px 12px;border-radius:8px;border:1px solid var(--line);background:var(--accent-soft);color:var(--fg);cursor:pointer}
+pre{max-width:100%;max-height:260px;overflow:auto;font-size:11px;background:var(--bg);padding:8px;border-radius:8px}
+ol{padding-left:20px;margin:6px 0}a{color:var(--accent)}
+.pill{display:inline-block;padding:0 8px;border-radius:99px;font-size:12px;background:var(--accent-soft)}
+.chg{color:var(--bad);font-weight:600}
+</style></head><body>
+<div class="wrap">
+  <header><h1>v8 每日信號</h1><p class="lede">每個美股交易日收市後自動計，計好會自動寄 Gmail 和推送到 ntfy。規則和「Strategy v8」頁的回測完全一樣。歷史回測規則，不是投資建議。</p></header>
+  <div id="main"><div class="card">載入中…</div></div>
+</div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const pc = x => Math.round(x * 100) + '%', p1 = x => (x * 100).toFixed(1) + '%', n0 = x => Math.round(x).toLocaleString('en-US'), n2 = x => x == null ? '—' : x.toFixed(2);
+  const WD = '日一二三四五六', wd = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
+  const J = async f => { try { const r = await fetch('../data/v8/' + f + '?t=' + Date.now(), {cache: 'no-store'}); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+  /* theme from the scanner app */
+  addEventListener('message', e => { if (window.parent !== window && e.source === window.parent && e.data && e.data.ts === 'theme') { const t = e.data.t, r = document.documentElement; t === 'dark' || t === 'light' ? r.setAttribute('data-theme', t) : r.removeAttribute('data-theme'); } });
+  if (window.parent !== window) window.parent.postMessage({ts: 'ready'}, '*');
+
+  function chart(s) {
+    const h = s.hist || []; if (h.length < 5) return '';
+    const W = 640, H = 200, P = 34, xs = h.map(x => x[1]), lo = Math.min(...xs, s.high * 0.82), hi = Math.max(...xs, s.high) * 1.01;
+    const X = i => P + i * (W - P - 8) / (h.length - 1), Y = v => 8 + (hi - v) * (H - 30) / (hi - lo);
+    const line = h.map((x, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(x[1]).toFixed(1)).join('');
+    const lv = (s.ladder || []).filter(x => (x.armed || x.held) && x.level >= lo).map(x => `<line x1="${P}" x2="${W - 8}" y1="${Y(x.level)}" y2="${Y(x.level)}" stroke="var(--bad)" stroke-dasharray="3 4" stroke-width="1"/><text x="${W - 10}" y="${Y(x.level) - 3}" text-anchor="end" font-size="10" fill="var(--bad)">撈底 ${x.k}（${Math.round(x.lv * 100)}%）</text>`).join('');
+    const ticks = [lo, (lo + hi) / 2, hi].map(v => `<text x="${P - 4}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${n0(v)}</text>`).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="納指最近 ${h.length} 日收市">${ticks}
+<line x1="${P}" x2="${W - 8}" y1="${Y(s.high)}" y2="${Y(s.high)}" stroke="var(--muted)" stroke-dasharray="2 3"/><text x="${P + 4}" y="${Y(s.high) - 3}" font-size="10" fill="var(--muted)">52 週高位 ${n0(s.high)}</text>
+${lv}<path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+<text x="${P}" y="${H - 4}" font-size="10" fill="var(--muted)">${h[0][0]}</text><text x="${W - 8}" y="${H - 4}" text-anchor="end" font-size="10" fill="var(--muted)">${h[h.length - 1][0]}</text></svg>`;
+  }
+
+  function gas() {
+    return `<div class="card"><h2>用 Google 每日電郵收信號（後備，不靠 GitHub）</h2>
+<ol><li>開 <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> &gt; 新專案，刪走原本的程式碼。</li>
+<li>按「複製 script」，貼上，按儲存。</li><li>上面選 <b>setup</b>，按「執行」，允許權限。之後每日香港早上 7 點和晚上 9 點自動計，有新信號就寄電郵給你。</li></ol>
+<button type="button" id="cp">複製 script</button> <span class="muted" id="cpm"></span><details id="gd"><summary class="muted">看 script</summary><pre id="gs"></pre></details></div>`;
+  }
+  function wireGas() {
+    let code = null; const load = async () => code || (code = await (await fetch('../google/v8-signal-gmail.gs?t=' + Date.now(), {cache: 'no-store'})).text(), $('gs').textContent = code, code);
+    $('gd').addEventListener('toggle', () => { if ($('gd').open) load().catch(() => {}); });
+    $('cp').addEventListener('click', async () => { try { await navigator.clipboard.writeText(await load()); $('cpm').textContent = '已複製'; } catch (e) { $('gd').open = true; $('cpm').textContent = '請在下面全選複製'; } });
+  }
+
+  async function run() {
+    const [s, hist, sent] = await Promise.all([J('signal.json'), J('history.json'), J('sent.json')]);
+    if (!s) { $('main').innerHTML = `<div class="card"><h2>未有信號</h2><p>GitHub 每個美股交易日收市後自動計（香港早上約 5:35）。第一次計完就會在這裏出現。</p></div>` + gas(); wireGas(); return; }
+    const adj = s.change || s.allocChange, lit = s.lights.filter(l => l.on).length, gen = new Date(s.generated);
+    const H = [];
+    H.push(`<div class="card hero ${adj ? 'warn' : 'ok'}">
+<div class="muted">${esc(s.asof)}（${wd(s.asof)}）美股收市${s.estimated ? '・收市價暫時用 QQQ 估算，晚上會用官方收市核對' : ''}</div>
+<div class="status">${adj ? `⚠️ 需要調整` : '✅ 不用調整'}</div>
+<div>${adj ? `在 <b>${esc(s.next)}（${wd(s.next)}）美股收市前</b>，把 TQQQ 買或賣到帳戶的 <b>${pc(s.target)}</b>。` : `TQQQ 保持帳戶的 <b>${pc(s.target)}</b>，甚麼都不用做。`}</div>
+<div class="kpis"><div class="kpi"><span>目標 TQQQ</span><b>${pc(s.target)}</b><span>${s.change ? `之前 ${pc(s.prev)}` : '沒有變'}</span></div>
+<div class="kpi"><span>其餘的錢</span><b style="font-size:17px">${esc(s.alloc)}</b><span>${s.allocChange ? `之前 ${esc(s.allocPrev)}` : '沒有變'}</span></div>
+<div class="kpi"><span>核心 / 撈底</span><b>${pc(s.core)} / ${pc(s.lad)}</b><span>目標 = 兩者較大</span></div>
+<div class="kpi"><span>納指收市</span><b>${n0(s.ndx)}</b><span>距 52 週高位 ${p1(s.dd)}</span></div></div>
+${s.reasons.length ? `<div><b>原因</b><ul class="rs">${s.reasons.map(r => `<li class="${r.t && r.s > 0 ? 'up' : r.s < 0 ? 'dn' : ''}">${esc(r.t)}</li>`).join('')}</ul></div>` : `<div class="muted">今日沒有任何燈或倍數改變。</div>`}
+${s.filledToday && s.filledToday.length ? `<div>今日撈底成交：第 ${s.filledToday.map(f => f.k).join('、')} 段</div>` : ''}
+${s.newMonth ? `<div>📅 ${esc(s.next)} 是新一個月：每月入金 $400，按目標 ${pc(s.target)} 分配。</div>` : ''}
+</div>`);
+    // indicators
+    const ind = [
+      ['趨勢燈', `${lit} / 3`, s.weekCheck ? '今日是每週第一個交易日：燈已重新檢查' : '燈只在每週第一個交易日檢查'],
+      ...s.lights.map((l, k) => [`　第 ${k + 1} 盞（50 日線 vs ${l.pair} 日線）`, `<span class="${l.on ? 'on' : 'off'}">${l.on ? '● 亮' : '○ 熄'}</span>`, `${n0(l.s50)} ${l.s50 > l.sl ? '>' : '≤'} ${n0(l.sl)}`]),
+      ['20 日波幅', p1(s.v20), `綠燈 ${p1(s.vin)}、紅燈 ${p1(s.vout)}`],
+      ['波幅倍數', esc(s.gm), '0、1/3、2/3、1 四級'],
+      ['核心 %', pc(s.core), `亮燈數 × 倍數 ÷ 3${s.hot ? '（過熱：每盞最多一半）' : ''}${s.early ? '（提早回補：100%）' : ''}`],
+      ['20 日線', n0(s.s20), s.ndx > s.s20 ? '收市高過 20 日線' : '收市低過 20 日線'],
+      ['200 日線', n0(s.s200), `收市距 200 日線 ${p1(s.ndx / s.s200 - 1)}${s.hot ? '・過熱' : '（30% 以上才過熱）'}`],
+      ['52 週最高收市', n0(s.high), `${esc(s.highDate)}・${s.fastWindow ? '急跌窗口內（撈底單有效）' : '不在急跌窗口'}`],
+      ['急跌現金模式', s.cash ? '<span class="chg">開</span>' : '關', '距高位 10% 或以上而撈底單未成交時開'],
+      ['債券燈', s.bond ? (s.bond.up ? '<span class="on">亮：IEF</span>' : '熄：SGOV／現金') + (s.cash ? '<div class="muted">現金模式優先</div>' : '') : '—', s.bond && s.bond.y != null ? `${esc(s.bond.m)} 10 年債息 ${s.bond.y.toFixed(2)}%，12 個月平均 ${s.bond.avg != null ? s.bond.avg.toFixed(2) + '%' : '—'}` : ''],
+    ];
+    H.push(`<div class="grid2"><div class="card"><h2>全部指標</h2><div class="tw"><table><tbody>${ind.map(r => `<tr><td class="l">${r[0]}${r[2] ? `<div class="muted">${r[2]}</div>` : ''}</td><td style="vertical-align:top">${r[1]}</td></tr>`).join('')}</tbody></table></div></div>
+<div class="card"><h2>納指最近 ${(s.hist || []).length} 日</h2>${chart(s)}<p class="muted">虛線：52 週高位和未成交／持有的撈底價位。</p></div></div>`);
+    // ladder
+    const L = s.ladder || [];
+    H.push(`<div class="card"><h2>撈底 7 段 ${s.fastWindow ? '<span class="pill">急跌窗口內</span>' : '<span class="pill">不在急跌窗口：不用放單</span>'}</h2>
+<div class="tw"><table><thead><tr><th>段</th><th>距高位</th><th>納指價位</th><th>距今日收市</th><th>QQQ 觸發價</th><th>TQQQ 限價</th><th>狀態</th><th>止蝕（收市低過）</th></tr></thead><tbody>
+${L.map(x => `<tr><td>${x.k}</td><td>${Math.round(x.lv * 100)}%</td><td>${n0(x.level)}</td><td>${p1(x.gap)}</td><td>${x.held ? '—' : n2(x.qqq)}</td><td>${x.held ? '—' : n2(x.tqqq)}</td><td>${x.held ? '<span class="on">持有</span>' : x.armed ? '掛單中' : s.fastWindow ? '<span class="off">已取消</span>' : '<span class="off">—</span>'}</td><td>${x.held && x.stop ? n0(x.stop) : ''}</td></tr>`).join('')}
+</tbody></table></div><p class="muted">每段買帳戶的 1/7（14.3%）。QQQ 觸發價和 TQQQ 限價按今日收市計，每晚更新。撈底是盤中自動成交的條件單，成交了不用等推送。</p></div>`);
+    // history
+    if (hist && hist.length) {
+      const rows = hist.slice().reverse().slice(0, 60);
+      H.push(`<div class="card"><h2>最近信號</h2><div class="tw"><table><thead><tr><th>收市日</th><th>目標 TQQQ</th><th>其餘的錢</th><th>做甚麼</th><th style="text-align:left">原因</th></tr></thead><tbody>
+${rows.map(h => `<tr><td>${esc(h.asof)}（${wd(h.asof)}）${h.est ? ' <span class="muted">估</span>' : ''}</td><td>${h.change && Math.abs(h.target - h.prev) > 0.005 ? `<span class="chg">${pc(h.prev)} → ${pc(h.target)}</span>` : pc(h.target)}</td><td>${esc(h.alloc)}</td><td>${h.change ? '<span class="chg">⚠️ 調整</span>' : '✅ 不用'}</td><td class="l muted">${(h.r || []).map(esc).join('；')}</td></tr>`).join('')}
+</tbody></table></div></div>`);
+    }
+    // notifications
+    H.push(`<div class="card"><h2>自動通知</h2>
+<p>${sent && sent.asof ? `最近一次寄出：<b>${esc(sent.asof)}</b> 的信號，${new Date(sent.at).toLocaleString('zh-HK', {hour12: false})}（你的時間），經 ${esc(sent.via)}。` : '還未寄出過：請在 GitHub 加好下面的 secrets。'}</p>
+<p class="muted">頁面更新：${gen.toLocaleString('zh-HK', {hour12: false})}（你的時間）。時間表：每個美股交易日收市後（香港早上約 5:35）計一次並寄出；晚上約 8:35 用 FRED 官方收市再核對，答案不同才再寄「更正」。美國假期不開市，那天不會寄。</p>
+<p class="muted">GitHub 寄送要在 repository 的 Settings &gt; Secrets and variables &gt; Actions 加：NTFY_TOPIC（ntfy app 訂閱的名字）、GMAIL_ADDRESS、GMAIL_APP_PASSWORD（Google 應用程式密碼）。</p>
+${(s.notes || []).length ? `<p class="muted">註：${s.notes.map(esc).join(' ')}</p>` : ''}</div>`);
+    $('main').innerHTML = H.join('') + gas(); wireGas();
+  }
+  run();
+})();
+</script>
+</body></html>

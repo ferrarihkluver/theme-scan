@@ -26,7 +26,7 @@ ${s.fastWindow && (L.length || H.length) ? `<details><summary>撈底單（${L.le
 ${s.ladder.filter(x => x.armed || x.held).map(x => `<tr><td>${x.k}</td><td>${Math.round(x.lv * 100)}%</td><td>${n0(x.level)}</td><td>${p1(x.gap)}</td><td>${x.held ? '持有' : x.qqq ? x.qqq.toFixed(2) : '—'}</td><td>${!x.held && x.tqqq ? x.tqqq.toFixed(2) : '—'}</td><td>${x.held ? n0(x.stop) : ''}</td></tr>`).join('')}</table></details>` : ''}
 ${s.newMonth ? `<div>${esc(s.next)} 是新一個月：每月入金 $400，按目標 ${pc(s.target)} 分配。</div>` : ''}
 <div class="muted">更新：${gen.toLocaleString('zh-HK', {hour12: false})}（你的時間）。每個美股交易日收市後約 35 分鐘自動計（香港早上 5:35 左右），晚上 8:35 再用 FRED 官方收市核對。${(s.notes || []).map(esc).join(' ')}</div>`;
-    box.innerHTML += gasBlock(); wireGas(box);
+    box.innerHTML += '<div><a href="../#v8sig" target="_top">看完整信號頁（全部指標、撈底、最近信號）→</a></div>' + gasBlock(); wireGas(box);
   }
   /* the Google Apps Script that emails the signal: shown here so it can be copied straight into script.google.com */
   function gasBlock() {
