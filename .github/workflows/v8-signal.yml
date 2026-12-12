@@ -1,0 +1,57 @@
+name: v8 daily signal
+
+on:
+  schedule:
+    # after the US close: 21:35 UTC Monday to Friday (5:35 AM Hong Kong the next morning, summer and winter)
+    - cron: '35 21 * * 1-5'
+    # re-check with FRED's official Nasdaq-100 close: 12:35 UTC Tuesday to Saturday (8:35 PM Hong Kong, before the US open);
+    # sends again only if the answer changed
+    - cron: '35 12 * * 2-6'
+  workflow_dispatch:
+    inputs:
+      send:
+        description: 'Send the message even if it was already sent'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: v8-signal
+  cancel-in-progress: false
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Work out the v8 signal and send it
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          V8_MODE: ${{ github.event.schedule == '35 12 * * 2-6' && 'confirm' || 'close' }}
+          FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' && inputs.send }}
+        run: node runner/v8signal.js
+
+      - name: Publish the signal on the website
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/v8
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -q -m "v8 signal $(date -u +'%Y-%m-%d %H:%M UTC')"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep $((i*5)); done; exit 1
