@@ -21,6 +21,8 @@ const BASE=process.env.ALPACA_DATA_URL||'https://data.alpaca.markets';
 const GKEY=process.env.GEMINI_API_KEY||'';
 const GBASE=process.env.GEMINI_URL||'https://generativelanguage.googleapis.com/v1beta';
 const GMODEL=(process.env.GEMINI_MODEL||'').trim()||'gemini-flash-latest';
+/* the free plan allows few Flash calls a day (20 in late 2026) but many more Flash-Lite calls: Lite takes over when Flash runs out */
+const GLITE=(process.env.GEMINI_LITE_MODEL||'').trim()||'gemini-flash-lite-latest';
 const NOW=+process.env.LOOP_NOW||(process.env.FAKE_NOW?Date.parse(process.env.FAKE_NOW):Date.now());
 const MAXJOBS=+process.env.NOTES_MAX||10;      /* notes written per run (each needs 2 or 3 Alpaca requests) */
 const GMAX=+process.env.GEMINI_MAX||6;         /* Gemini calls per run, well inside the free plan */
@@ -105,7 +107,7 @@ async function bigDays(syms,from,to){const o={};if(apDown)return o;
 const NAMES={},INDS={};
 const LEGAL=/[\s,]+(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|p\.l\.c|s\.?a|n\.?v|se|ag|asa|oyj|s\.?p\.?a|l\.?p|llc|l\.l\.c)\.?$/i;
 const BRANDISH=/[\s,]+(holdings?|group|technologies|technology|international|enterprises|industries)\.?$/i;
-function shortName(raw){let s=String(raw||'').replace(/\s+/g,' ').trim();
+function shortName(raw){let s=String(raw||'').replace(/\((the|new)\)/ig,' ').replace(/\s+/g,' ').trim();
  s=s.replace(/\s+(-\s+)?(Class [A-C]\b|Series [A-C]\b|Common Stock|Common Shares?|Ordinary Shares?|American Depositary|Depositary Shares?|Sponsored ADR|ADRs?\b|Subordinate Voting|Voting Shares|Units?\b|Warrants?\b).*$/i,'');
  for(let i=0;i<5;i++){let t=s.replace(LEGAL,'');if(t===s){t=s.replace(BRANDISH,'');if(t.replace(/[^A-Za-z0-9]/g,'').length<5)t=s}if(t===s||!t.trim())break;s=t}
  s=s.replace(/^the\s+/i,'').replace(/[,.\s]+$/,'').replace(/[‘’]/g,"'");
@@ -190,7 +192,7 @@ function dataText(J,F){const t=[];const who=s=>NAMES[s]?`${s} (${NAMES[s]}${J.ty
  return t.join('\n')}
 
 /* ---------- notes built from the headlines and the price data (no AI) ---------- */
-const quote=n=>{const w=srcName(n);return `${w.charAt(0).toUpperCase()+w.slice(1)} headline, ${fmtD(n.d)}: "${n.h.replace(/[.\s]+$/,'')}."`};
+const quote=n=>{const w=srcName(n);const h=n.h.replace(/[.\s]+$/,'');return `${w.charAt(0).toUpperCase()+w.slice(1)} headline, ${fmtD(n.d)}: "${h}${/[?!]$/.test(h)?'':'.'}"`};
 function firstSentence(s,h){if(!s)return '';const f=(s.match(/^.{20,300}?[.!?](\s|$)/)||[s.slice(0,240)])[0].trim();
  const a=f.toLowerCase().replace(/[^a-z0-9 ]/g,''),b=h.toLowerCase().replace(/[^a-z0-9 ]/g,'');return a.slice(0,40)===b.slice(0,40)?'':f}
 function lessonTpl(J,F){const ld=F.L[0]?F.L[0].s:F.anc;const all=[...F.L,...F.O].sort((a,b)=>b.g-a.g);
@@ -208,7 +210,8 @@ function nameTpl(J,R){const TH=[[/obesity|glp-?1|weight[- ]loss/i,'Obesity drugs
   [/bank/i,'Banks'],[/insur/i,'Insurers'],[/homebuild|mortgage/i,'Homebuilders'],[/\bai\b|artificial intelligence/i,'AI']];
  for(const [re,lab] of TH){const by=new Set();for(const n of R.slice(0,40))if(re.test(n.h+' '+n.s))for(const s of n.ts)by.add(s);if(by.size>=2)return `${lab} (${J.syms.slice(0,2).join(', ')})`}
  return J.name}
-function template(J,F,R){const key=R.find(n=>n.sc>=6)||R[0]||null;const syms=F.burst.length?F.burst.slice(0,3):F.L.slice(0,3).map(l=>({s:l.s,r:l.g}));
+function template(J,F,R){const ref=F.sig||F.tr,near=n=>{const a=dayDiff(n.d,ref),b=dayDiff(n.d,F.tr);return a>=-10&&a<=2||J.type!=='fail'&&b>=-3&&b<=7};
+ const key=R.find(n=>n.sc>=6&&near(n))||R.find(n=>n.sc>=6)||R.find(near)||R[0]||null;const syms=F.burst.length?F.burst.slice(0,3):F.L.slice(0,3).map(l=>({s:l.s,r:l.g}));
  const date=key?fmtD(key.d):fmtD(F.sig||F.tr);
  const what=key?`${quote(key)}${(t=>t?' '+t:'')(firstSentence(key.s,key.h))}`:`No news headline explains this move; the scanner found it from prices alone.`;
  let why='';
@@ -220,7 +223,7 @@ function template(J,F,R){const key=R.find(n=>n.sc>=6)||R[0]||null;const syms=F.b
  return{date,what,why,url,src,lesson:J.type==='fail'?'':lessonTpl(J,F),name:J.type==='auto'?nameTpl(J,R):'',compare:J.compare||'',by:'headlines'}}
 
 /* ---------- Gemini ---------- */
-let gCalls=0,gModel=GMODEL,gErr='',gOk=0,gStop=false;
+let gCalls=0,gModel=GMODEL,gErr='',gOk=0,gStop=false,gLite=0,gLiteTried=false,gStopAt=0;
 async function gemini(prompt){
  const call=async m=>{gCalls++;const r=await fetch(`${GBASE}/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',signal:AbortSignal.timeout(90e3),
    headers:{'content-type':'application/json','x-goog-api-key':GKEY},
@@ -233,8 +236,11 @@ async function gemini(prompt){
  for(let i=0;i<3;i++){
   try{const o=await call(gModel);gOk++;return o}
   catch(e){if(!e.status&&!(e instanceof SyntaxError)&&e.cause)e.message=why(e);gErr=e.message;
-   if(e.status===404||(e.status===400&&/model/i.test(e.message))){const alt=await pickModel();if(alt&&alt!==gModel){log(`model ${gModel} is not available, using ${alt}`);gModel=alt;continue}throw e}
-   if(e.status===429&&(i>0||/quota|exhausted|per ?day/i.test(e.message))){gStop=true;throw e}
+   const quota=e.status===429&&(i>0||/quota|exhausted|per ?day/i.test(e.message));
+   if(quota&&gModel!==GLITE&&!gLiteTried){gLiteTried=true;log(`Gemini ${gModel} has used its free limit; ${GLITE} writes the notes for the next 3 hours.`);gModel=GLITE;gLite=NOW;i--;continue}
+   if(quota){gStop=true;gStopAt=NOW;throw e}
+   if(e.status===404||(e.status===400&&/model/i.test(e.message))){if(gModel===GLITE){gStop=true;throw e}
+    const alt=await pickModel();if(alt&&alt!==gModel){log(`model ${gModel} is not available, using ${alt}`);gModel=alt;continue}throw e}
    if(e.status===429||e.status>=500||e instanceof SyntaxError){await sleep(e.status===429?20e3:5e3);continue}
    throw e}}
  throw new Error(gErr||'Gemini failed')}
@@ -293,7 +299,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
   if(J.type==='auto'){const nm=clean(o.name,50).replace(/\s*\([^)]*\)\s*$/,'');const ns=[...new Set((Array.isArray(o.name_stocks)?o.name_stocks:[]).map(x=>String(x).trim().toUpperCase()))].filter(x=>J.members.includes(x)).slice(0,2);
    note.name=nm&&nm.split(' ').length<=7?`${nm} (${(ns.length===2?ns:J.syms.slice(0,2)).join(', ')})`:T.name}
   return note}
- catch(e){log(`Gemini could not write the note for ${J.label}: ${e.message}`);gErr=e.message;return null}}
+ catch(e){log(`Gemini could not write the note for ${J.label}: ${e.message}`);gErr=e.message;if(e.status===429)J.aiTried=false;return null}}
 
 /* ---------- the work list ---------- */
 (async()=>{
@@ -303,6 +309,8 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  const story=readDoc('story')||{};
  const gDown0=(N.status&&+N.status.gnDown)||0;   /* since when Google News has not answered */
  gnLate=!!(gDown0&&NOW-gDown0>864e5);
+ /* Gemini's free limit: Lite for 3 hours after Flash ran out; no Gemini for an hour after Lite ran out too */
+ const S0=N.status||{};if(GKEY){if(+S0.gLite&&NOW-S0.gLite<3*3600e3&&GMODEL!==GLITE){gModel=GLITE;gLite=+S0.gLite;gLiteTried=true}if(+S0.gStop&&NOW-S0.gStop<3600e3){gStop=true;gStopAt=+S0.gStop}}
  const staticFail=new Set((P.fail.w||[]).map(r=>r[0]+'|'+r[2]));
  const staticCur=(P.cur&&P.cur.txt)||{};
  const staticStory=(P.auto&&P.auto.story)||{};const staticTr={},staticPrev={};
@@ -312,7 +320,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  const metaName=k=>(P.meta[k]&&P.meta[k].name)||k;
  const earlier=k=>(P.waves||[]).filter(r=>r[0]===k&&!r[25]&&!r[29]).map(r=>({tr:r[1],pk:r[4],g:r[11]})).sort((a,b)=>a.tr.localeCompare(b.tr));
  const overlapsHistory=(k,w)=>(P.waves||[]).some(r=>r[0]===k&&!r[25]&&r[1]<=(w[6]||w[7]||w[4])&&(r[6]||r[7]||r[4])>=w[1]);
- const retry=n=>GKEY&&n&&n.by==='headlines'&&(n.tries||0)<3&&NOW-(n.tried||0)>3*3600e3;
+ const retry=n=>GKEY&&!gStop&&n&&n.by==='headlines'&&(n.tries||0)<3&&NOW-(n.tried||0)>3*3600e3;
  const jobs=[];
  const membersOf=(k,x)=>{const t=(P.thm[k]&&P.thm[k].t)||[];return t.length?t:[...((x.rw||[])[0]||[]),...((x.rw||[])[1]||[])].map(r=>r[0])};
  const symsOf=(F)=>[...new Set([...F.burst.slice(0,6).map(b=>b.s),...F.L.map(l=>l.s),...F.O.slice(0,2).map(l=>l.s)])].filter(s=>SYMOK.test(s)).slice(0,10);
@@ -381,7 +389,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  /* hindsight lessons for ended waves (Gemini when it can, otherwise from the numbers) */
  for(const key of Object.keys(D.waves)){const a=D.waves[key];if(a.hl===2||(a.hl===1&&!(GKEY&&(a.ht||0)<3&&NOW-(a.htt||0)>3*3600e3)))continue;const J={type:'done',k:a.k,w:a.w,x:a,name:a.name||metaName(a.k),members:[],earlier:a.auto?[]:earlier(a.k).filter(e=>e.tr<a.w[1]),label:`ended wave ${key}`};
   const F=facts(J);let l=null;
-  if(GKEY&&!gStop&&gCalls<GMAX&&Date.now()-T0<BUDGET+60e3){a.ht=(a.ht||0)+1;a.htt=NOW;try{const o=await gemini(hindsightPrompt(J,F,{what:a.cx?a.cx[1]:'',why:a.cx?a.cx[2]:''}));l=clean(o&&o.lesson,500)}catch(e){log('Gemini could not write the hindsight lesson: '+e.message)}}
+  if(GKEY&&!gStop&&gCalls<GMAX&&Date.now()-T0<BUDGET+60e3){a.ht=(a.ht||0)+1;a.htt=NOW;try{const o=await gemini(hindsightPrompt(J,F,{what:a.cx?a.cx[1]:'',why:a.cx?a.cx[2]:''}));l=clean(o&&o.lesson,500)}catch(e){if(e.status===429)a.ht--;log('Gemini could not write the hindsight lesson: '+e.message)}}
   if(l){a.lesson=l;a.hl=2}else if(!a.hl){a.lesson=hindsight(F);a.hl=1}}
  /* failed signals: keep every one; one that recovered (gone from the page's window) leaves the record */
  const live=new Set();
@@ -396,7 +404,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  for(const k in cur){const p=cur[k],x=p&&p.ws&&last(p.ws);if(!x)continue;const w=x.w;if(p.run&&w[2]&&!w[6]&&!w[7]&&!(staticCur[k]&&staticCur[k].tr===w[1])&&!(N.cur[k]&&N.cur[k].tr===w[1]))waiting.push({name:metaName(k),since:w[2]})}
  for(const d of alist){const p=d&&!d.off&&packs[d.k];if(!p||!p.ws||!p.ws.length)continue;const s=story[d.k];if(!(s&&s.tr===last(p.ws).w[1]))waiting.push({name:d.name,since:d.born})}
  N.status={at:NOW,by:GKEY?(gOk?'Gemini':gCalls?'headlines (Gemini failed)':'Gemini'):'headlines',model:GKEY?gModel:'',waiting,err:gErr?gErr.slice(0,200):'',
-  gnDown:!GN_ON||!gnReq?gDown0:gnOk?0:(gDown0||NOW),
+  gnDown:!GN_ON||!gnReq?gDown0:gnOk?0:(gDown0||NOW),gLite:gLite||0,gStop:gStopAt||0,
   counts:{cur:Object.keys(N.cur).length,fail:Object.keys(N.fail).length,waves:Object.keys(D.waves).length,fails:Object.keys(D.fails).length}};
  /* write only what changed, so a quiet run adds nothing to the next commit */
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);const bare=o=>o?{...o,status:{...(o.status||{}),at:0}}:o;

@@ -38,8 +38,12 @@ Claude's researched notes that came with the page are never replaced. It also ke
 slide out of the months the scanner re-checks; the heatmaps keep every new month and quarter. New theme names and
 notes are in `data/auto/story.json`.
 
-Optional: a repository variable `GEMINI_MODEL` picks the Gemini model (default `gemini-flash-latest`; if Google retires
-a model, the job switches to the newest Flash model by itself).
+Gemini's free plan allows only a few Flash calls a day (20 in late 2026) but many more Flash-Lite calls: when Flash
+runs out, Flash-Lite writes the notes for the next 3 hours; when both run out, headline notes are written and Gemini
+tries again an hour later (a limit never uses up one of the 3 tries).
+
+Optional: repository variables `GEMINI_MODEL` and `GEMINI_LITE_MODEL` pick the models (defaults `gemini-flash-latest`
+and `gemini-flash-lite-latest`; if Google retires a model, the job switches to the newest Flash model by itself).
 
 ## Daily health check
 

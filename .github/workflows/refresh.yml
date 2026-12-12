@@ -52,6 +52,7 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_LITE_MODEL: ${{ vars.GEMINI_LITE_MODEL }}
           LOOP_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'loop' }}
           PUBLISH: ${{ github.ref_name == github.event.repository.default_branch }}
         run: |
