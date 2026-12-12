@@ -6,6 +6,9 @@ A copy of the Theme scanner, Strategy v8 and the Monis pages that opens in any b
 - `data/` holds the latest prices, theme stages, radar groups and auto-added themes.
 - `.github/workflows/refresh.yml` updates `data/` about every 10 minutes while the US market is open
   (Monday to Friday, 9:30 AM to 4:30 PM New York). GitHub sometimes starts scheduled runs a few minutes late.
+- `.github/workflows/premarket.yml` runs `runner/premarket.js` about every 10 minutes from 4:10 to 9:50 AM New York
+  (Monday to Friday). It compares premarket prices with the previous close, groups the moves by theme and writes
+  `data/live/pre.json`; `pre.js` shows it at the top of the Scanner tab.
 - `runner/run.js` does the update: it opens the scanner in headless Chrome and runs the same refresh as the Mac app,
   with prices from Alpaca.
 

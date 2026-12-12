@@ -1,0 +1,48 @@
+name: Premarket scan
+
+on:
+  schedule:
+    # every 10 minutes, Monday to Friday, 08:00 to 14:59 UTC; the script itself only works from 4:10 to 9:50 AM New York (summer and winter)
+    - cron: '7-59/10 8-14 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Run even outside premarket hours'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: premarket-scan
+  cancel-in-progress: false
+
+jobs:
+  premarket:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Scan premarket moves
+        id: run
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: node runner/premarket.js
+
+      - name: Publish the premarket scan
+        if: steps.run.outputs.ran == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/live/pre.json
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -q -m "Premarket $(date -u +'%Y-%m-%d %H:%M UTC')"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep $((i*5)); done; exit 1
