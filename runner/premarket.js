@@ -26,7 +26,8 @@ const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100;
 
 let requests=0;
 async function get(url){for(let tryN=0;;tryN++){requests++;
- let r;try{r=await fetch(url,{headers:{'APCA-API-KEY-ID':KEY,'APCA-API-SECRET-KEY':SEC}})}catch(e){if(tryN<3){await sleep(3000*(tryN+1));continue}throw e}
+ let r;try{r=await fetch(url,{headers:{'APCA-API-KEY-ID':KEY,'APCA-API-SECRET-KEY':SEC}})}catch(e){if(tryN<3){await sleep(3000*(tryN+1));continue}
+  const c=e&&e.cause;throw new Error(`Alpaca could not be reached: ${e&&e.message||e}${c?` (${[c.code,c.message].filter(Boolean).join(': ')})`:''}`)}
  if(r.status===200)return r.json();
  if(r.status===429&&tryN<4){await sleep(15000*(tryN+1));continue}
  if(r.status>=500&&tryN<3){await sleep(5000);continue}
