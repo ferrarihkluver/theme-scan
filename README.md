@@ -58,8 +58,9 @@ updated for the last trading day, starts a missed price refresh or v8 signal onc
 Alerts arrive as GitHub issues: when something is wrong, the check opens an issue "Website alert: ..." that mentions
 the repository owner, so GitHub emails it; later problems are added to the same issue as comments, and the issue
 closes by itself once a check finds everything working. (GitHub's own "Run failed" emails only go to whoever started
-a run, and the Keeper's runs belong to GitHub's bot.) The Keeper alerts the same way when a job fails 3 times in a row
-in one day (it then stops restarting that job until the next day) or when it cannot start its next run.
+a run, and the Keeper's runs belong to GitHub's bot.) The Keeper alerts the same way when the price refresh or the
+premarket scan fails 3 times in a row in one day (it then stops restarting it until the next day), when the v8 signal or
+the health check fails twice (it tries once more 30 minutes after a failure), or when it cannot start its next run.
 Actions > Daily health check > Run workflow with "Fail on purpose once" ticked sends a test alert.
 
 If GitHub starts no job at all, nothing above can email. The Google script below (`google/v8-signal-gmail.gs`) also
