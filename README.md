@@ -80,9 +80,10 @@ so they cannot run on their own. Everything already published stays on the site.
 `.github/workflows/v8-signal.yml` runs `runner/v8signal.js` at 21:35 UTC Monday to Friday (about 5:35 AM Hong Kong,
 after the US close) and again at 12:35 UTC Tuesday to Saturday (8:35 PM Hong Kong, before the US open).
 
-- It adds the newest days to the stored Nasdaq-100 history (`v8/data2/sig.json`): official closes from FRED, open and
-  intraday low from QQQ on Alpaca. If FRED does not have the latest close yet, it estimates it from QQQ and says so;
-  the evening run re-checks with the official close and only sends again if the answer changed.
+- It adds the newest days to the stored Nasdaq-100 history (`v8/data2/sig.json`): official closes from FRED (or, when
+  FRED stalls or doesn't have the day yet, the same official close from Nasdaq's index history or Yahoo), open and
+  intraday low from QQQ on Alpaca. If no source has the latest close yet, it estimates it from QQQ and says so; the
+  next run re-checks with the official close and only sends again if the answer changed.
 - It runs the v8 page's own signal code (SigCore, read out of `v8/index.html`), writes `data/v8/signal.json` and
   `data/v8/history.json`, and the v8 page shows the card "今日信號" from it (`v8/live.js`).
 - It sends the message to whichever of these is set up as repository secrets:
