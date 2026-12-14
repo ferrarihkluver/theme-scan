@@ -61,8 +61,9 @@ function siteCheck_(asof, me, props) {
     props.setProperty('siteWarn', asof);
     GmailApp.sendEmail(me, '⚠️ 網站停咗更新 Theme scanner website is behind',
       'The website still shows prices from ' + site + ', but the US market traded on ' + asof + '.\n' +
-      'GitHub did not run the cloud job. Open https://github.com/ferrarihkluver/theme-scan/actions , click "Refresh prices", ' +
-      'then "Run workflow" (mode "loop" during US market hours, "once" at other times).\n' +
+      'GitHub did not run the cloud jobs. To restart them, open https://github.com/ferrarihkluver/theme-scan/actions/workflows/keeper.yml , ' +
+      'press "Run workflow" and keep mode "loop": the Keeper starts the other jobs on time again.\n' +
+      'For prices right away, also run "Refresh prices" there (mode "loop" during US market hours, "once" at other times).\n' +
       'If a run there failed, open it: the red lines say why (most often an expired Alpaca key).\n\n' +
       'https://ferrarihkluver.github.io/theme-scan/');
   } catch (e) {}

@@ -4,12 +4,16 @@ A copy of the Theme scanner, Strategy v8 and the Monis pages that opens in any b
 
 - `index.html` is the scanner. The **Strategy v8** and **Monis** tabs load `v8/` and `monis/`.
 - `data/` holds the latest prices, theme stages, radar groups and auto-added themes.
+- `.github/workflows/keeper.yml` starts the other jobs on time. GitHub's own timer (the `schedule:` lines in the
+  workflows) has started almost none of the scheduled runs in this repository, so a small job, the Keeper
+  (`runner/keeper.js`), runs around the clock instead: every 5 minutes it reads the New York time and Alpaca's market
+  calendar (holidays, early closes) and starts the premarket scan, the price refresh, the v8 signal and the health
+  check when they are due and not already running. Before GitHub's 6-hour job limit it starts the next Keeper run,
+  which takes over, and the refresh and premarket jobs start a Keeper if none is running. The schedules stay as
+  backups. If the Keeper ever stops: Actions > Keeper > Run workflow (mode "loop").
 - `.github/workflows/refresh.yml` keeps `data/` current while the US market is open (Monday to Friday, 9:25 AM to
   4:35 PM New York). Each run starts `runner/loop.js`, which updates every 10 minutes until the session ends, so one
-  run covers the whole day; the schedule starts a backup run every 30 minutes in case GitHub skips or delays one.
-  A run that starts early waits for its window, a run that reaches GitHub's 6-hour limit starts the next one itself,
-  and the premarket job starts the refresh job just before the open, so one schedule that GitHub does start each
-  morning covers the day. Holidays and early closes come from Alpaca's market calendar.
+  run covers the whole day; a run that reaches GitHub's 6-hour limit starts the next one itself.
 - Each update runs `runner/run.js` (the scanner in headless Chrome doing the same refresh as the Mac app: Alpaca
   prices, stages, the new theme radar, themes it adds by itself, leaders, failed signals), then `runner/notes.js`
   (catalyst notes, below), then commits the new data. Once a day the radar's list of liquid stocks is refreshed
@@ -47,19 +51,24 @@ and `gemini-flash-lite-latest`; if Google retires a model, the job switches to t
 
 ## Daily health check
 
-`.github/workflows/health.yml` runs after each US session (about 7:20 AM Hong Kong, with two backups). It checks that
-the prices, the premarket scan, the v8 signal and the catalyst notes all updated for the last trading day, starts a
-missed price refresh or v8 signal once, and writes `data/health.json`. When something is wrong the run fails, and
-GitHub emails the repository owner "Run failed: Daily health check"; the run's summary says what broke and what to try.
-Actions > Daily health check > Run workflow with "Fail on purpose once" ticked checks that the email arrives.
+The Keeper starts `.github/workflows/health.yml` 2 hours 20 minutes after each US close (about 7:20 AM Hong Kong in
+winter, 6:20 AM in summer). It checks that the prices, the premarket scan, the v8 signal and the catalyst notes all
+updated for the last trading day, starts a missed price refresh or v8 signal once, and writes `data/health.json`.
+
+Alerts arrive as GitHub issues: when something is wrong, the check opens an issue "Website alert: ..." that mentions
+the repository owner, so GitHub emails it; later problems are added to the same issue as comments, and the issue
+closes by itself once a check finds everything working. (GitHub's own "Run failed" emails only go to whoever started
+a run, and the Keeper's runs belong to GitHub's bot.) The Keeper alerts the same way when a job fails 3 times in a row
+in one day (it then stops restarting that job until the next day) or when it cannot start its next run.
+Actions > Daily health check > Run workflow with "Fail on purpose once" ticked sends a test alert.
 
 If GitHub starts no job at all, nothing above can email. The Google script below (`google/v8-signal-gmail.gs`) also
 watches the site: when the website's prices are older than the last US trading day, it emails
 "Theme scanner website is behind" (once a day). It needs the current version of the script, copied from the v8 page.
 
 If something breaks: open Actions, click the failed run, and read the red lines. Most problems are an Alpaca key that
-expired (make new keys and update the two secrets) or GitHub pausing scheduled jobs after 60 days without a commit
-(Actions > the workflow > Enable workflow). Actions > Refresh prices > Run workflow updates the site right away.
+expired (make new keys and update the two secrets). If nothing updates at all, restart the Keeper: Actions > Keeper >
+Run workflow (mode "loop"). Actions > Refresh prices > Run workflow updates the site right away.
 
 ## What still needs Claude
 

@@ -16,6 +16,10 @@ on:
         description: 'Send the message even if it was already sent'
         type: boolean
         default: true
+      confirm:
+        description: "The morning re-check with FRED's official close (the keeper starts it at 7:35 AM New York)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -45,7 +49,7 @@ jobs:
           MAIL_TO: ${{ secrets.MAIL_TO }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          V8_MODE: ${{ (github.event.schedule == '35 12 * * 2-6' || github.event.schedule == '10 13 * * 2-6') && 'confirm' || 'close' }}
+          V8_MODE: ${{ (github.event.schedule == '35 12 * * 2-6' || github.event.schedule == '10 13 * * 2-6' || (github.event_name == 'workflow_dispatch' && inputs.confirm)) && 'confirm' || 'close' }}
           FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' && inputs.send }}
         run: node runner/v8signal.js
 

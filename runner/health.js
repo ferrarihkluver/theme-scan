@@ -5,13 +5,16 @@
      - v8 daily signal: the signal for that day
      - Catalyst notes: no new wave or theme waited more than 2 days for its note
    It writes data/health.json, re-starts a missed price refresh or v8 signal once (GitHub step outputs rerun_refresh /
-   rerun_v8), and reports each problem once per day: the check FAILS, so GitHub emails the repository owner
-   ("Run failed: Daily health check"), and the run page shows what is wrong. If NTFY_TOPIC, GMAIL_* or TELEGRAM_*
-   secrets exist, the same text also goes there, plus a one-line weekly summary on the week's last trading day.
-   HEALTH_TEST=true fails on purpose once, to check that the emails arrive. */
+   rerun_v8), and reports each problem once per day: on the main branch it sends an alert as a GitHub issue, which
+   GitHub emails to the repository owner (runner/market.js; a run that the keeper starts belongs to GitHub's bot, so
+   GitHub's own "Run failed" email would not reach the owner), and the check FAILS, so the run page shows what is wrong.
+   When everything works again, the open alert issue is closed. If NTFY_TOPIC, GMAIL_* or TELEGRAM_* secrets exist, the
+   same text also goes there, plus a one-line weekly summary on the week's last trading day.
+   HEALTH_TEST=true sends a test alert and fails on purpose once, to check that the emails arrive. */
 'use strict';
 const fs=require('fs'),path=require('path');
 const {notify,hasChannel}=require('./notify');
+const {alert,clearAlerts}=require('./market');
 
 const ROOT=path.resolve(__dirname,'..');
 const OUT=path.join(ROOT,'data','health.json');
@@ -20,6 +23,11 @@ const NOW=process.env.FAKE_NOW?Date.parse(process.env.FAKE_NOW):Date.now();
 const SITE=process.env.SITE_URL||'https://ferrarihkluver.github.io/theme-scan/';
 const ACTIONS=process.env.ACTIONS_URL||'https://github.com/ferrarihkluver/theme-scan/actions';
 const QUIET=process.env.HEALTH_WEEKLY==='off';
+/* alerts as GitHub issues only on the main branch, with a token */
+const ISSUES=!!(process.env.GH_TOKEN||process.env.GITHUB_TOKEN)&&(process.env.GITHUB_REF_NAME||'')===(process.env.DEFAULT_BRANCH||'main');
+async function issueAlert(title,text){if(!ISSUES)return;
+ try{const k=await alert(title,text);console.log(`Alert sent: GitHub issue #${k} (GitHub emails it to the owner).`)}
+ catch(e){console.log('::warning::Could not send the alert as a GitHub issue: '+e.message)}}
 
 const readJson=f=>{try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){return null}};
 const inner=d=>{try{return d&&typeof d.d==='string'?JSON.parse(d.d):null}catch(e){return null}};
@@ -46,6 +54,7 @@ function summary(md){if(process.env.GITHUB_STEP_SUMMARY)try{fs.appendFileSync(pr
 
 (async()=>{
  if(process.env.HEALTH_TEST==='true'){const m='Test alert from the Theme scanner health check. If this reached your email, alerts work. Nothing is wrong.';
+  await issueAlert('Test alert',m+' This issue closes after the next check that finds everything working.');
   console.log('::error::'+m);summary('## Test alert\n\n'+m);process.exitCode=1;return}
  const today=ny(NOW).day;
  const cal=await tradingDays(addDays(today,-12),today);
@@ -91,14 +100,19 @@ function summary(md){if(process.env.GITHUB_STEP_SUMMARY)try{fs.appendFileSync(pr
   const text=[`Theme scanner check for ${dayText(day)}:`,...fresh.map(([k,c])=>`• ${NAME[k]}: ${c.msg}`),
    rr||rv?`I started ${[rr&&'the price refresh',rv&&'the v8 signal'].filter(Boolean).join(' and ')} again; look again in about 15 minutes.`:'',
    `Runs and errors: ${ACTIONS}`,`Website: ${SITE}`].filter(Boolean).join('\n');
-  await notify(`Theme scanner: ${fresh.map(([k])=>NAME[k]).join(', ')} need${fresh.length===1?'s':''} a look`,text,{urgent:true});
+  const title=`${fresh.map(([k])=>NAME[k]).join(', ')} need${fresh.length===1?'s':''} a look (${dayText(day)})`;
+  await notify('Theme scanner: '+title,text,{urgent:true});
+  await issueAlert(title,text.split('\n').slice(1).join('\n')+'\n\nWhat to try: open the failed run in Actions and press "Re-run all jobs". '+
+   'Most often an Alpaca key expired: make new keys and update the ALPACA_KEY_ID and ALPACA_SECRET_KEY secrets.');
   console.log(text);for(const [k,c] of fresh){H.sent[`${day}|${k}`]=NOW;console.log(`::error::${NAME[k]}: ${c.msg}`)}
   summary(`## Theme scanner check for ${dayText(day)}\n\n${text.split('\n').slice(1).map(l=>l.startsWith('•')?'- '+l.slice(2):l).join('\n')}\n\n`+
    'What to try: open the failed run in Actions and press **Re-run all jobs**. A price refresh can also be started by hand: '+
    'Actions > Refresh prices > Run workflow. The health check runs again after the next close.');
   process.exitCode=1}
  else{const m=bad.length?'Problems already reported today.':`All cloud jobs did their work for ${dayText(day)}.`;console.log(m);
-  summary(`## Theme scanner check for ${dayText(day)}\n\n${Object.entries(checks).map(([k,c])=>`- ${c.ok?'✅':'⚠️'} ${NAME[k]}: ${c.msg}`).join('\n')}`)}
+  summary(`## Theme scanner check for ${dayText(day)}\n\n${Object.entries(checks).map(([k,c])=>`- ${c.ok?'✅':'⚠️'} ${NAME[k]}: ${c.msg}`).join('\n')}`);
+  if(!bad.length&&ISSUES)try{const k=await clearAlerts(`✅ All cloud jobs did their work for ${dayText(day)}. Closing this alert.`);if(k)console.log(`Closed ${k} alert issue${k===1?'':'s'}.`)}
+   catch(e){console.log('Could not close the alert issues: '+e.message)}}
 
  /* weekly summary on the week's last trading day */
  const nextTd=Object.keys(cal).sort().find(d=>d>day);const weekEnd=nextTd?new Date(nextTd+'T12:00:00Z').getUTCDay()<new Date(day+'T12:00:00Z').getUTCDay():new Date(day+'T12:00:00Z').getUTCDay()===5;

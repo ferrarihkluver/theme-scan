@@ -5,11 +5,13 @@
    LOOP_MODE=once runs one update now (even when the market is closed) and stops.
    Each update runs the job's scripts as separate processes, then commits and pushes the new data.
    The loop stops when the window ends, on a market holiday, or before GitHub's 6-hour job limit; then it starts the
-   next run itself (the same concurrency group queues it), so one schedule that GitHub does start covers the whole day:
-   a run that starts early waits for its window, and the premarket job starts the refresh job before the open. */
+   next run itself (the same concurrency group queues it): a run that starts early waits for its window, and the
+   premarket job starts the refresh job before the open. runner/keeper.js starts these jobs on time in the first place,
+   because GitHub's own timer has started almost none of them; each loop also restarts the keeper if none is running. */
 'use strict';
 const {spawnSync}=require('child_process');
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),os=require('os');
+const {ny:nyAt,hm,session:calendar,runsOf,dispatchRun,ACTIVE}=require('./market');
 
 const ROOT=path.resolve(__dirname,'..');
 const JOB=process.argv[2]||'refresh';
@@ -32,22 +34,9 @@ const T0=now();
 const log=m=>console.log(`[${new Date(now()).toISOString().slice(11,19)} UTC] ${m}`);
 function out(k,v){if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,`${k}=${v}\n`)}
 
-/* New York date, weekday and minute of the day */
-function ny(ms=now()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'})
- .formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return{day:`${p.year}-${p.month}-${p.day}`,wd:p.weekday,min:(+p.hour%24)*60+(+p.minute),sec:new Date(ms).getUTCSeconds()}}
-const hm=m=>`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`;
-
-/* today's session from Alpaca's market calendar: {open,close} in New York minutes, null on a holiday,
-   undefined when the calendar can't be read (then a normal Monday-to-Friday session is assumed) */
-async function session(day){if(!KEY||!SEC)return undefined;
- for(const host of ['https://paper-api.alpaca.markets','https://api.alpaca.markets']){
-  try{const r=await fetch(`${host}/v2/calendar?start=${day}&end=${day}`,{headers:{'APCA-API-KEY-ID':KEY,'APCA-API-SECRET-KEY':SEC},signal:AbortSignal.timeout(20e3)});
-   if(r.status===401||r.status===403)continue;if(!r.ok)return undefined;const j=await r.json();if(!Array.isArray(j))return undefined;
-   const d=j.find(x=>x&&x.date===day);if(!d)return null;
-   const t=s=>{const m=/^(\d\d?):(\d\d)/.exec(String(s||''));return m?(+m[1])*60+(+m[2]):null};
-   const o=t(d.open),c=t(d.close);return o!=null&&c!=null&&c>o?{open:o,close:c}:undefined}
-  catch(e){return undefined}}
- return undefined}
+/* New York date, weekday and minute of the day; today's session from the market calendar (runner/market.js) */
+const ny=(ms=now())=>nyAt(ms);
+const session=day=>calendar(day,KEY,SEC);
 
 /* the job's window today, in New York minutes */
 function windowOf(s){const open=s?s.open:570,close=s?s.close:960;
@@ -58,13 +47,21 @@ const CACHE=path.resolve(process.env.SCANNER_CACHE||path.join(os.homedir(),'.cac
 const cacheHash=()=>['main-cache.json','radar-cache.json'].map(f=>{try{return crypto.createHash('sha256').update(fs.readFileSync(path.join(CACHE,f))).digest('hex')}catch(e){return''}}).join(',');
 
 function git(args,quiet){const r=spawnSync('git',args,{cwd:ROOT,encoding:'utf8'});if(r.status&&!quiet)log(`git ${args[0]}: ${(r.stderr||r.stdout||'').trim().slice(0,300)}`);return r.status===0}
+const branch=()=>process.env.GITHUB_REF_NAME||(spawnSync('git',['rev-parse','--abbrev-ref','HEAD'],{cwd:ROOT,encoding:'utf8'}).stdout||'').trim()||'main';
 /* start another run of a workflow on this branch (the main branch only; GitHub allows this with the job's own token) */
-function dispatch(file,why){
+async function dispatch(file,why,inputs={mode:'loop'}){
  if(!PUBLISH){log(`Test run: would start ${file} (${why}).`);return false}
- const br=(spawnSync('git',['rev-parse','--abbrev-ref','HEAD'],{cwd:ROOT,encoding:'utf8'}).stdout||'').trim()||'main';
- const r=spawnSync('gh',['workflow','run',file,'--ref',br,'-f','mode=loop'],{cwd:ROOT,encoding:'utf8'});
- if(r.status===0){log(`Started ${file} ${why}.`);return true}
- console.log(`::warning::Could not start ${file} ${why}: ${(r.stderr||r.stdout||String(r.error||'')).trim().slice(0,200)}`);return false}
+ for(let i=1;;i++){
+  try{await dispatchRun(file,branch(),inputs);log(`Started ${file} ${why}.`);return true}
+  catch(e){if(i>=3){console.log(`::warning::Could not start ${file} ${why}: ${e.message}`);return false}await sleep(20e3*i)}}}
+/* start a workflow only if no run of it is waiting or running already (the keeper may have started it) */
+async function dispatchIfIdle(file,why){if(!PUBLISH)return dispatch(file,why);
+ try{if((await runsOf(file,branch())).some(r=>ACTIVE.has(r.status))){log(`${file} is already waiting or running.`);return false}}catch(e){}
+ return dispatch(file,why)}
+/* the keeper starts the jobs on time; if no keeper run is waiting or running (its chain broke), start one */
+async function keeperAlive(){if(!PUBLISH||FAKE)return;
+ try{const rs=await runsOf('keeper.yml',branch());if(!rs.some(r=>ACTIVE.has(r.status)))await dispatch('keeper.yml','because no keeper run was waiting or running')}
+ catch(e){log('Could not check the keeper: '+e.message)}}
 /* commit and push the new data; on a clash with someone else's push, drop this commit (the next update redoes it) */
 function publish(){
  if(!PUBLISH){log('Test run on a branch: the data is not pushed.');return true}
@@ -94,6 +91,7 @@ function update(force){let ok=true;
  const h0=cacheHash();
  try{
   if(ONCE){const ok=update(true);publish();if(!ok)process.exitCode=1;return}
+  await keeperAlive();
   const t0=ny();
   if(['Sat','Sun'].includes(t0.wd)){log(`It is ${t0.wd} in New York: nothing to do.`);return}
   const s=await session(t0.day);
@@ -106,12 +104,12 @@ function update(force){let ok=true;
    const t=ny();
    if(t.day!==t0.day||t.min>w.to){log(`The window is over after ${runs} update${runs===1?'':'s'}.`);break}
    /* the premarket job starts the session's refresh job shortly before the open (it waits in line if one already runs) */
-   if(CFG.pre&&!started&&t.min>=open-15){started=true;dispatch('refresh.yml','for the session')}
+   if(CFG.pre&&!started&&t.min>=open-15){started=true;await dispatchIfIdle('refresh.yml','for the session')}
    if(t.min<w.from){const wait=((w.from-t.min)*60-t.sec)*1e3;
     if(wait>WAITMAX){log(`The window starts in ${Math.round(wait/60e3)} minutes; a later starter covers it.`);break}
     if(now()-T0+wait>BUDGET-20*60e3){log('Not enough time left in this job for the window.');break}
     log(`Waiting ${Math.round(wait/60e3)} minutes for the window to open.`);await sleep(wait);continue}
-   if(now()-T0>BUDGET-20*60e3){log('This job has used its time.');dispatch(`${JOB}.yml`,'to carry on until the window ends');break}
+   if(now()-T0>BUDGET-20*60e3){log('This job has used its time.');await dispatch(`${JOB}.yml`,'to carry on until the window ends');break}
    const start=now();const ok=update(false);runs++;fails=ok?0:fails+1;publish();
    if(fails>=5){console.log('::error::5 updates in a row failed. The next starter will try again.');process.exitCode=1;break}
    /* the next slot: every 10 minutes at the job's own offset (refresh :04, :14 ... premarket :07, :17 ...),

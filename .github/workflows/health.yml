@@ -18,6 +18,7 @@ on:
 permissions:
   contents: write
   actions: write
+  issues: write    # alerts go out as a GitHub issue, which GitHub emails to the owner
 
 concurrency:
   group: health-check
@@ -47,6 +48,8 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           HEALTH_WEEKLY: ${{ vars.HEALTH_WEEKLY }}
           HEALTH_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: node runner/health.js
 
       - name: Start a missed price refresh again
