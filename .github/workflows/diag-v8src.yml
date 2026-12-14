@@ -1,0 +1,41 @@
+name: Data source check (temporary)
+
+# TEMPORARY: checks from GitHub's runner which sources answer for the Nasdaq-100 close; removed right after
+on:
+  push:
+    branches: [claude/project-thread-b5kaxt]
+    paths: [.github/workflows/diag-v8src.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Probe
+        run: |
+          cat > p.js <<'JS'
+          const UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+          const T=[
+           ['fred node-default','https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=2026-12-01',{}],
+           ['fred browser-UA','https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=2026-12-01',{'user-agent':UA}],
+           ['fred home','https://fred.stlouisfed.org/',{'user-agent':UA}],
+           ['fred gs10','https://fred.stlouisfed.org/graph/fredgraph.csv?id=GS10&cosd=2026-06-01',{'user-agent':UA}],
+           ['nasdaq NDX hist','https://api.nasdaq.com/api/quote/NDX/historical?assetclass=index&fromdate=2026-11-20&limit=30&todate=2026-12-14',{'user-agent':UA,accept:'application/json, text/plain, */*',origin:'https://www.nasdaq.com',referer:'https://www.nasdaq.com/'}],
+           ['nasdaq NDX hist plain','https://api.nasdaq.com/api/quote/NDX/historical?assetclass=index&fromdate=2026-11-20&limit=30&todate=2026-12-14',{}],
+           ['yahoo NDX','https://query1.finance.yahoo.com/v8/finance/chart/%5ENDX?range=1mo&interval=1d',{'user-agent':UA}],
+           ['yahoo NDX q2','https://query2.finance.yahoo.com/v8/finance/chart/%5ENDX?range=1mo&interval=1d',{'user-agent':UA}],
+          ];
+          (async()=>{for(const [n,u,h] of T){const t=Date.now();
+           try{const r=await fetch(u,{headers:h,signal:AbortSignal.timeout(25e3)});const x=await r.text();
+            console.log(`== ${n}: HTTP ${r.status} in ${Date.now()-t} ms, ${x.length} chars\n${x.slice(0,900).replace(/\s+/g,' ')}\n`)}
+           catch(e){console.log(`== ${n}: ${e.name} ${e.message} (${e.cause&&e.cause.code||''}) after ${Date.now()-t} ms\n`)}}})();
+          JS
+          node p.js
+          echo "== curl fred"; curl -s -m 25 -o /tmp/f -w "%{http_code} %{time_total}s\n" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=2026-12-01" || echo "curl failed $?"; head -c 200 /tmp/f 2>/dev/null; echo
+          getent hosts fred.stlouisfed.org || true
