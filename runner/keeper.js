@@ -17,7 +17,7 @@
      KEEPER_MODE=test    one check like "check", then really start one keeper run in "noop" mode (proves that starting works)
      KEEPER_MODE=noop    do nothing */
 'use strict';
-const {ny,hm,session,runsOf,dispatchRun,ACTIVE,REPO,runUrl,alert}=require('./market');
+const {ny,hm,session,runsOf,dispatchRun,ACTIVE,REPO,runUrl,openAlerts,alert}=require('./market');
 
 const KEY=process.env.ALPACA_KEY_ID||'',SEC=process.env.ALPACA_SECRET_KEY||'';
 const MODE=process.env.KEEPER_MODE||'loop';
@@ -79,7 +79,9 @@ module.exports=(async()=>{
  log(`Keeper on ${REF}${DRY?': it only logs what it would start':''}.`);
  if(MODE==='check'||MODE==='test'){const n=await tick();log(`Checked at ${hm(n.min)} New York (${n.wd} ${n.day}).`);
   if(MODE==='test'){try{await dispatchRun('keeper.yml',REF,{mode:'noop'});log("Started an empty keeper run: starting runs with this job's token works.")}
-   catch(e){console.log('::error::Could not start a keeper run: '+e.message);process.exitCode=1}}
+   catch(e){console.log('::error::Could not start a keeper run: '+e.message);process.exitCode=1}
+   try{const a=await openAlerts();log(`Alert issues open: ${a.length} (reading issues works).`)}
+   catch(e){console.log('::error::Could not read the alert issues: '+e.message);process.exitCode=1}}
   return}
  let handed=false,lastNote='';
  for(;;){const n=await tick();

@@ -59,4 +59,4 @@ async function clearAlerts(text){const open=await openAlerts();
   await gh(`/issues/${i.number}`,{method:'PATCH',body:{state:'closed',state_reason:'completed'}})}
  return open.length}
 
-module.exports={ny,hm,session,gh,runsOf,dispatchRun,ACTIVE,REPO,runUrl,alert,clearAlerts};
+module.exports={ny,hm,session,gh,runsOf,dispatchRun,ACTIVE,REPO,runUrl,openAlerts,alert,clearAlerts};
