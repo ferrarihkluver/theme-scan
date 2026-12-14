@@ -6,8 +6,8 @@
    - the v8 signal runs 35 minutes after the close (v8-signal.yml), and again at 7:35 AM the next morning,
      Tuesday to Saturday, to confirm with FRED's official close;
    - the daily health check runs 2 hours 20 minutes after the close (health.yml).
-   A looping job is started only when no run of it is waiting or running; a timed job only when it has not run since
-   its time. When a looping job failed 3 times in a row that day, the keeper stops restarting it until the next day and
+   A looping job is started only when no run of it is waiting or running; a timed job only when no run since its time
+   is waiting, running or succeeded (a failed one gets one more try 30 minutes later, while its window lasts). When a looping job failed 3 times in a row that day, the keeper stops restarting it until the next day and
    sends an alert (a GitHub issue, which GitHub emails to the owner; see runner/market.js). About 10 minutes before
    GitHub's 6-hour job limit the keeper starts the next keeper run, which waits in line (same concurrency group) and
    takes over, so the chain doesn't stop; if that can't be started, it sends an alert. The refresh and premarket jobs
@@ -50,6 +50,7 @@ async function wants(t){const n=ny(t),w=[];const weekday=!['Sat','Sun'].includes
   w.push({file:'v8-signal.yml',since:455-5,inputs:{send:'false',confirm:'true'},what:"the v8 signal's morning check with FRED's close"});
  return{n,w}}
 
+const cap=x=>x[0].toUpperCase()+x.slice(1);
 /* send an alert (once per key); in a test run only log it */
 const alerted={};
 async function warn(key,title,text){if(alerted[key])return;alerted[key]=1;console.log(`::warning::${title}. ${text}`);
@@ -58,16 +59,23 @@ async function warn(key,title,text){if(alerted[key])return;alerted[key]=1;consol
 const started={};   /* what this keeper run started, and when */
 async function tick(){const t=now();const{n,w}=await wants(t);
  for(const x of w){const key=x.loop?x.file:`${x.file}|${n.day}|${x.since}`;
-  if(started[key]&&(!x.loop||t-started[key]<20*60e3))continue;   /* a new run can take a while to show up in the list */
+  if(started[key]&&t-started[key]<20*60e3)continue;   /* a new run can take a while to show up in the list */
   let rs;try{rs=await runsOf(x.file,REF)}catch(e){log(`Could not read the runs of ${x.file}: ${e.message}`);continue}
-  if(x.loop?rs.some(r=>ACTIVE.has(r.status)):rs.some(r=>r.created>=t-((n.min-x.since)*60+n.sec)*1e3))continue;
-  /* a looping job that failed 3 times in a row today is not started again until tomorrow (it would only fail again) */
-  if(x.loop){const last=rs.filter(r=>ny(r.created).day===n.day&&(r.conclusion==='success'||r.conclusion==='failure')).slice(0,3);
+  if(x.loop){if(rs.some(r=>ACTIVE.has(r.status)))continue;
+   /* a looping job that failed 3 times in a row today is not started again until tomorrow (it would only fail again) */
+   const last=rs.filter(r=>ny(r.created).day===n.day&&(r.conclusion==='success'||r.conclusion==='failure')).slice(0,3);
    if(last.length===3&&last.every(r=>r.conclusion==='failure')){
-    await warn(`${x.file}|${n.day}`,`${x.what[0].toUpperCase()+x.what.slice(1)} failed 3 times in a row`,
+    await warn(`${x.file}|${n.day}`,`${cap(x.what)} failed 3 times in a row`,
      `The Keeper stops restarting it until tomorrow. Open the latest failed run and read the red lines: ${runUrl(last[0].id)} . `+
      'Most often an Alpaca key expired: make new keys and update the ALPACA_KEY_ID and ALPACA_SECRET_KEY secrets, then press "Re-run all jobs" on that run.');
     continue}}
+  else{/* a timed job is done when a run since its time is waiting, running or succeeded; a failed or cancelled one
+     gets one more try 30 minutes after it started; after two failed runs it waits for the next day */
+   const mine=rs.filter(r=>r.created>=t-((n.min-x.since)*60+n.sec)*1e3);
+   if(mine.some(r=>ACTIVE.has(r.status)||r.conclusion==='success'))continue;
+   if(mine.length>=2){await warn(key,`${cap(x.what)} failed twice`,`Open the latest failed run and read the red lines: ${runUrl(mine[0].id)} . `+
+     'Press "Re-run all jobs" there once the cause is fixed; otherwise the Keeper tries again at the next usual time.');continue}
+   if(mine.length&&t-mine[0].created<30*60e3)continue}
   started[key]=t;
   if(DRY){log(`Would start ${x.what} (${x.file}).`);continue}
   try{await dispatchRun(x.file,REF,x.inputs);log(`Started ${x.what} (${x.file}).`)}
