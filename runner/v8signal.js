@@ -36,17 +36,25 @@ function loadSigCore() {
 }
 
 /* ---------- data ---------- */
+/* every download has a time limit: on 14 Dec 2026 FRED stopped answering and one request without a limit hung until
+   GitHub cancelled the whole job, so no signal came out at all (not even the estimate from QQQ) */
 async function getText(url, headers) {
   for (let n = 0; ; n++) {
-    try { const r = await fetch(url, {headers}); if (r.ok) return await r.text();
+    try { const r = await fetch(url, {headers, signal: AbortSignal.timeout(25e3)}); if (r.ok) return await r.text();
       if (n >= 3 || r.status < 500 && r.status !== 429) throw new Error(`HTTP ${r.status} from ${new URL(url).host}`); }
-    catch (e) { if (n >= 3) throw e; }
+    catch (e) { if (n >= 3 || e.name === 'TimeoutError' && n >= 1) throw e; }   /* a site that doesn't answer gets 2 tries */
     await sleep(4000 * (n + 1));
   }
 }
 const fredUrl = (id, from) => `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}${from ? '&cosd=' + from : ''}`;
 function parseCsv(t) { const rows = []; for (const line of t.trim().split(/\r?\n/).slice(1)) { const [d, v] = line.split(','); const x = parseFloat(v); if (/^\d{4}-\d\d-\d\d$/.test(d) && isFinite(x)) rows.push([d, x]); } return rows; }
-async function fred(id, from) { return parseCsv(FIX ? fs.readFileSync(path.join(FIX, id === 'GS10' ? 'gs10.csv' : 'fred.csv'), 'utf8') : await getText(fredUrl(id, from))); }
+let fredDown = null;   /* once FRED fails in a run, the other FRED download is skipped */
+async function fred(id, from) {
+  if (FIX) return parseCsv(fs.readFileSync(path.join(FIX, id === 'GS10' ? 'gs10.csv' : 'fred.csv'), 'utf8'));
+  if (fredDown) throw new Error('skipped, FRED did not answer before (' + fredDown + ')');
+  try { return parseCsv(await getText(process.env.FRED_URL ? process.env.FRED_URL + id : fredUrl(id, from))); }
+  catch (e) { fredDown = e.message; throw e; }
+}
 const AP = {'APCA-API-KEY-ID': KEY, 'APCA-API-SECRET-KEY': SEC};
 async function alpacaBars(syms, from) {
   if (FIX) return readJson(path.join(FIX, 'bars.json'));
