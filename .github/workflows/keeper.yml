@@ -11,9 +11,6 @@ on:
         type: choice
         options: [loop, check, test, noop]
         default: loop
-  push:   # TEMPORARY: one test run on the pull request branch; removed before merging
-    branches: [claude/project-thread-b5kaxt]
-    paths: [.github/workflows/keeper.yml]
   schedule:
     # backup starters in case the chain of keeper runs ever stops (it waits in line if a keeper is already running)
     - cron: '17 */4 * * *'
@@ -44,5 +41,5 @@ jobs:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          KEEPER_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || github.event_name == 'push' && 'test' || 'loop' }}
+          KEEPER_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'loop' }}
         run: node runner/keeper.js
