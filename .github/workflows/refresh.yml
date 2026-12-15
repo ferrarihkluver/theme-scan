@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # a run starts the next one itself (runner/loop.js)
 
 concurrency:
   group: refresh-prices
@@ -27,9 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 358
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
 
@@ -37,7 +38,7 @@ jobs:
         run: npm install --prefix runner --no-audit --no-fund
 
       - name: Restore saved prices
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: ~/.cache/theme-scanner
           key: prices-${{ github.run_id }}
@@ -47,9 +48,11 @@ jobs:
         id: run
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          GH_TOKEN: ${{ github.token }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_LITE_MODEL: ${{ vars.GEMINI_LITE_MODEL }}
           LOOP_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'loop' }}
           PUBLISH: ${{ github.ref_name == github.event.repository.default_branch }}
         run: |
@@ -59,7 +62,7 @@ jobs:
 
       - name: Keep saved prices for the next run
         if: always() && steps.run.outputs.cache_changed == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: ~/.cache/theme-scanner
           key: prices-${{ github.run_id }}

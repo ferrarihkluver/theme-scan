@@ -1,10 +1,11 @@
 /* Strategy v8 daily signal for the Theme scanner website.
    Runs in GitHub Actions after the US close. Takes the Nasdaq-100 history stored with the v8 page (v8/data2/sig.json),
-   adds the newer days (official Nasdaq-100 closes from FRED; open and intraday low from QQQ on Alpaca, converted with the
+   adds the newer days (official Nasdaq-100 closes from FRED, or from Nasdaq's index history or Yahoo for days FRED
+   doesn't have or when FRED doesn't answer; open and intraday low from QQQ on Alpaca, converted with the
    last 5 days' Nasdaq-100 / QQQ ratio, like the backtest), runs the page's own signal code (SigCore, read straight out of
    v8/index.html so the rules can never drift apart), then writes data/v8/signal.json and data/v8/history.json and
    sends the message to Telegram, ntfy and/or Gmail, whichever secrets are set.
-   If FRED does not have the latest close yet, that close is estimated from QQQ and the message says so; the later
+   If no source has the latest close yet, that close is estimated from QQQ and the message says so; the later
    confirm run re-checks with the official close and only sends again if the answer changed.
    Plain Node 20, no packages. */
 const fs = require('fs'), path = require('path'), vm = require('vm'), cp = require('child_process');
@@ -36,17 +37,39 @@ function loadSigCore() {
 }
 
 /* ---------- data ---------- */
+/* every download has a time limit: on 14 Dec 2026 FRED stopped answering and one request without a limit hung until
+   GitHub cancelled the whole job, so no signal came out at all (not even the estimate from QQQ) */
 async function getText(url, headers) {
   for (let n = 0; ; n++) {
-    try { const r = await fetch(url, {headers}); if (r.ok) return await r.text();
+    try { const r = await fetch(url, {headers, signal: AbortSignal.timeout(25e3)}); if (r.ok) return await r.text();
       if (n >= 3 || r.status < 500 && r.status !== 429) throw new Error(`HTTP ${r.status} from ${new URL(url).host}`); }
-    catch (e) { if (n >= 3) throw e; }
+    catch (e) { if (n >= 3 || e.name === 'TimeoutError' && n >= 1) throw e; }   /* a site that doesn't answer gets 2 tries */
     await sleep(4000 * (n + 1));
   }
 }
 const fredUrl = (id, from) => `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}${from ? '&cosd=' + from : ''}`;
 function parseCsv(t) { const rows = []; for (const line of t.trim().split(/\r?\n/).slice(1)) { const [d, v] = line.split(','); const x = parseFloat(v); if (/^\d{4}-\d\d-\d\d$/.test(d) && isFinite(x)) rows.push([d, x]); } return rows; }
-async function fred(id, from) { return parseCsv(FIX ? fs.readFileSync(path.join(FIX, id === 'GS10' ? 'gs10.csv' : 'fred.csv'), 'utf8') : await getText(fredUrl(id, from))); }
+let fredDown = null;   /* once FRED fails in a run, the other FRED download is skipped */
+async function fred(id, from) {
+  if (FIX) return parseCsv(fs.readFileSync(path.join(FIX, id === 'GS10' ? 'gs10.csv' : 'fred.csv'), 'utf8'));
+  if (fredDown) throw new Error('skipped, FRED did not answer before (' + fredDown + ')');
+  try { return parseCsv(await getText(fredUrl(id, from))); }
+  catch (e) { fredDown = e.message; throw e; }
+}
+/* backups for the official Nasdaq-100 close, for days FRED doesn't have yet or when FRED doesn't answer (it often
+   stalls on GitHub's runners): Nasdaq's own index history, then Yahoo. Both answered from the runner on 14 Dec 2026. */
+const UA = {'user-agent': 'Mozilla/5.0 (compatible; theme-scan v8 signal)', accept: 'application/json'};
+async function nasdaqNdx(from) {
+  const j = JSON.parse(await getText(`https://api.nasdaq.com/api/quote/NDX/historical?assetclass=index&fromdate=${from}&limit=9999&todate=${addDays(nyDay(NOW), 1)}`, UA));
+  const rows = (((j || {}).data || {}).tradesTable || {}).rows || [];
+  return rows.map(r => { const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(r && r.date || ''), c = parseFloat(String(r && r.close || '').replace(/[$,]/g, ''));
+    return m && c > 0 ? [`${m[3]}-${m[1]}-${m[2]}`, c] : null; }).filter(Boolean);
+}
+async function yahooNdx(from) {
+  const j = JSON.parse(await getText(`https://query1.finance.yahoo.com/v8/finance/chart/%5ENDX?period1=${Math.floor(Date.parse(from + 'T00:00:00Z') / 1000)}&period2=${Math.floor(NOW / 1000) + 86400}&interval=1d`, UA));
+  const r = j && j.chart && j.chart.result && j.chart.result[0], ts = r && r.timestamp || [], cl = r && r.indicators && r.indicators.quote && r.indicators.quote[0].close || [];
+  return ts.map((t, k) => [nyDay(t * 1000), cl[k]]).filter(([, c]) => c > 0);
+}
 const AP = {'APCA-API-KEY-ID': KEY, 'APCA-API-SECRET-KEY': SEC};
 async function alpacaBars(syms, from) {
   if (FIX) return readJson(path.join(FIX, 'bars.json'));
@@ -79,18 +102,29 @@ const wdOf = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
   const end0 = S.D[S.D.length - 1], from = addDays(end0, -40);
   const notes = [];
 
+  /* monthly 10-year yield (asked first: FRED answers a run's first request best, and the closes have backups) */
+  try { const g = await fred('GS10', '1990-01-01'); const have = new Set(S.gs.map(x => x[0])); for (const [d, v] of g) { const m = d.slice(0, 7); if (!have.has(m)) S.gs.push([m, v]); } }
+  catch (e) { notes.push('FRED 債息取不到：' + e.message); console.log('::warning::FRED GS10: ' + e.message); }
+  S.gs.sort((a, b) => a[0] < b[0] ? -1 : 1);
+
   /* official closes from FRED, checked against the stored history where they overlap */
   let nd = [];
-  try { nd = await fred('NASDAQ100', from); } catch (e) { notes.push('FRED 納指取不到：' + e.message); console.log('::warning::FRED NASDAQ100: ' + e.message); }
+  try { nd = await fred('NASDAQ100', from); } catch (e) { console.log('::warning::FRED NASDAQ100: ' + e.message); }
   const idx = new Map(S.D.map((d, i) => [d, i]));
   let bad = 0; for (const [d, v] of nd) if (idx.has(d) && Math.abs(v / S.C[idx.get(d)] - 1) > 1e-4) bad++;
   if (bad) console.log(`::warning::${bad} FRED closes differ from the stored history (kept the stored ones).`);
-  const ndx = new Map(nd);
-
-  /* monthly 10-year yield */
-  try { const g = await fred('GS10', '1990-01-01'); const have = new Set(S.gs.map(x => x[0])); for (const [d, v] of g) { const m = d.slice(0, 7); if (!have.has(m)) S.gs.push([m, v]); } }
-  catch (e) { notes.push('FRED 債息取不到：' + e.message); }
-  S.gs.sort((a, b) => a[0] < b[0] ? -1 : 1);
+  const ndx = new Map(nd), src = new Map(nd.map(([d]) => [d, 'FRED']));
+  /* days FRED doesn't have: the same official close from Nasdaq, then Yahoo, each used only if it matches the
+     stored history on the days they share */
+  if (!FIX) for (const [name, get] of [['Nasdaq', nasdaqNdx], ['Yahoo', yahooNdx]]) {
+    try { const rows = await get(from), both = rows.filter(([d]) => idx.has(d));
+      const off = both.filter(([d, v]) => Math.abs(v / S.C[idx.get(d)] - 1) > 5e-4).length;
+      if (both.length < 5 || off) { console.log(`::warning::${name}: ${off} of ${both.length} shared closes differ from the stored history, not used.`); continue; }
+      let k = 0; for (const [d, v] of rows) if (d > end0 && !ndx.has(d)) { ndx.set(d, v); src.set(d, name); k++; }
+      if (k) console.log(`${name}: ${k} close${k === 1 ? '' : 's'} that FRED does not have.`); }
+    catch (e) { console.log(`::warning::${name} Nasdaq-100: ${e.message}`); }
+  }
+  if (!nd.length) notes.push(ndx.size ? 'FRED 未能回應，納指官方收市改用 Nasdaq／Yahoo。' : 'FRED 納指取不到，Nasdaq／Yahoo 亦取不到。');
 
   /* QQQ and TQQQ daily bars */
   let B = {}; try { B = await alpacaBars(['QQQ', 'TQQQ'], from); } catch (e) { notes.push('Alpaca 取不到：' + e.message); console.log('::warning::Alpaca: ' + e.message); }
@@ -101,7 +135,7 @@ const wdOf = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
   const closed = d => d < todayNY || (d === todayNY && nyMin >= 16 * 60 + 20);
   const newDays = [...new Set([...ndx.keys(), ...Q.keys()])].filter(d => d > end0 && closed(d)).sort();
 
-  /* append each new day: official close if FRED has it, otherwise QQQ close x ratio (marked estimated) */
+  /* append each new day: the official close (FRED, else Nasdaq or Yahoo), otherwise QQQ close x ratio (marked estimated) */
   const ratio = i => { const r = []; for (let k = i - 1; k >= 0 && r.length < 5; k--) { const q = Q.get(S.D[k]); if (q) r.push(S.C[k] / q.c); } return r.length ? r.reduce((a, b) => a + b) / r.length : NaN; };
   const est = [];
   for (const d of newDays) {
@@ -112,7 +146,7 @@ const wdOf = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
     S.O.push(q && isFinite(k) ? q.o * k / prev : 1); S.L.push(q && isFinite(k) ? q.l * k / prev : 1);
   }
   const last = S.D.length - 1, asof = S.D[last];
-  if (est.some(d => d !== asof)) notes.push(`${est.filter(d => d !== asof).join('、')} 的納指收市是用 QQQ 估算的（FRED 未有）。`);
+  if (est.some(d => d !== asof)) notes.push(`${est.filter(d => d !== asof).join('、')} 的納指收市是用 QQQ 估算的（FRED、Nasdaq、Yahoo 都未有）。`);
 
   /* the next trading day (Alpaca calendar, else the next weekday) */
   const cal = await calendar(addDays(asof, 1), addDays(asof, 10));
@@ -174,7 +208,7 @@ const wdOf = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
   }
   if (sig.cash) M.push('急跌現金模式：IEF／SGOV 轉做美元現金，準備撈底單。');
   if (newMonth) M.push(`\n${next} 是新一個月：每月入金 $400，按目標 ${pc(tgt)} 分配。`);
-  if (sig.estimated) M.push(`\n註：FRED 未有 ${asof} 官方收市，用 QQQ 估算；稍後會用官方收市再核對，有分別會再通知。`);
+  if (sig.estimated) M.push(`\n註：未有 ${asof} 官方收市（FRED、Nasdaq、Yahoo），用 QQQ 估算；稍後會用官方收市再核對，有分別會再通知。`);
   for (const n of notes) M.push('註：' + n);
   M.push(`\n${SITE}#v8`);
   M.push('（歷史回測規則，不是投資建議）');

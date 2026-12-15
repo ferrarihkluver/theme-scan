@@ -26,7 +26,8 @@ const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100;
 
 let requests=0;
 async function get(url){for(let tryN=0;;tryN++){requests++;
- let r;try{r=await fetch(url,{headers:{'APCA-API-KEY-ID':KEY,'APCA-API-SECRET-KEY':SEC}})}catch(e){if(tryN<3){await sleep(3000*(tryN+1));continue}throw e}
+ let r;try{r=await fetch(url,{headers:{'APCA-API-KEY-ID':KEY,'APCA-API-SECRET-KEY':SEC}})}catch(e){if(tryN<3){await sleep(3000*(tryN+1));continue}
+  const c=e&&e.cause;throw new Error(`Alpaca could not be reached: ${e&&e.message||e}${c?` (${[c.code,c.message].filter(Boolean).join(': ')})`:''}`)}
  if(r.status===200)return r.json();
  if(r.status===429&&tryN<4){await sleep(15000*(tryN+1));continue}
  if(r.status>=500&&tryN<3){await sleep(5000);continue}
@@ -69,6 +70,8 @@ function readJson(f){try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){r
  const th=exp.th||{};
  let auto=[];try{auto=JSON.parse(readJson(path.join(ROOT,'data','auto','list.json')).d)}catch(e){}
  const autoName={};for(const a of auto)if(a&&a.k&&!a.off)autoName[a.k]=a.name;
+ /* the names the catalyst notes gave new themes (data/auto/story.json), as the page shows them */
+ try{const st=JSON.parse(readJson(path.join(ROOT,'data','auto','story.json')).d)||{};for(const k in autoName)if(st[k]&&typeof st[k].name==='string'&&st[k].name.trim())autoName[k]=st[k].name.trim().slice(0,60)}catch(e){}
  const themes=[];
  for(const k in th){if(hide.has(k))continue;const r=th[k];if(!Array.isArray(r))continue;
   const stage=r[0];if(stage==='thin')continue;
