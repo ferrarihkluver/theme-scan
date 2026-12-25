@@ -7,7 +7,7 @@
 "分頁": "Tabs",
 "TQQQ 策略 v{0}：幾時買、幾時賣、每次買賣幾多 %。「歷史回測」可以自選任何一段日子，或者揀持有 {1} 至 {2} 年和排名（由 {3} 次回測排出），列出每一個買賣動作和它的全部資料。全部是歷史回測，不是投資建議。": "TQQQ strategy v{0}: when to buy, when to sell, and what % each time. \"Backtests\" lets you pick any period, or a holding time of {1} to {2} years and a rank (out of {3} backtests), and lists every trade with all its details. All of this is historical backtesting, not investment advice.",
 "v{0} 新手指南及歷史例子": "v{0} beginner's guide and past examples",
-"每個美股交易日收市後自動計，計好會自動寄 Gmail 和推送到 ntfy。規則和「Strategy v{0}」頁的回測完全一樣。歷史回測規則，不是投資建議。": "Worked out by itself after every US market close, then sent to your email. The rules are exactly those of the backtests on the \"Strategy v{0}\" page. Rules from past data, not investment advice.",
+"每個美股交易日收市後自動計，計好會自動寄電郵給你。規則和「Strategy v{0}」頁的回測完全一樣。歷史回測規則，不是投資建議。": "Worked out by itself after every US market close, then sent to your email. The rules are exactly those of the backtests on the \"Strategy v{0}\" page. Rules from past data, not investment advice.",
 "v{0} 每日信號": "v{0} daily signal",
 "再顯示 {0} 個（尚餘 {1} 個）": "Show {0} more ({1} left)",
 "表格": "Table",

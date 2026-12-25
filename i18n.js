@@ -423,6 +423,14 @@ function choose(l) {
   try { localStorage.setItem(KEY, l); } catch (e) {}
   setLang(l);
   if (HOST) frames(f => f.postMessage({ts: 'lang', l}, '*'));
+  setTimeout(keepTab, 300);
+}
+/* the tabs change width with the language: keep the open one in view, not under the buttons */
+function keepTab() {
+  const nav = ui && ui.closest('nav'), on = nav && nav.querySelector('a.on'); if (!on) return;
+  const n = nav.getBoundingClientRect(), t = on.getBoundingClientRect(), b = ui.getBoundingClientRect();
+  const right = b.top < n.bottom && b.bottom > n.top ? Math.min(n.right, b.left - 10) : n.right;
+  if (t.right > right) nav.scrollLeft += t.right - right; else if (t.left < n.left) nav.scrollLeft -= n.left - t.left;
 }
 function frames(fn) { for (const f of document.querySelectorAll('iframe')) { try { if (f.contentWindow) fn(f.contentWindow); } catch (e) {} } }
 
@@ -434,6 +442,7 @@ const CSS = `.tslang{display:inline-flex;flex:none;align-items:stretch;border:1p
 .tslang.tsfloat{float:right;margin:2px 0 10px 14px;position:relative;z-index:5}
 .tslang.tsabs{position:absolute;top:10px;right:12px;z-index:50}
 nav .tslang{margin-left:auto;align-self:center;position:sticky;right:0;box-shadow:-10px 0 10px -4px var(--bg,#fff)}
+@media(max-width:700px){nav:has(.tslang){scroll-padding-right:100px}body:not(.ext) nav .tslang{position:absolute;top:calc(22px + env(safe-area-inset-top,0px));right:16px;box-shadow:none}}
 html.tslwait body{visibility:hidden}`;
 let ui = null;
 function mount() {
@@ -447,6 +456,8 @@ function mount() {
   else if (slot) slot.append(ui);
   else { ui.classList.add('tsabs'); document.body.append(ui); }
   paint();
+  for (const ms of [300, 1500]) setTimeout(keepTab, ms);
+  addEventListener('hashchange', () => setTimeout(keepTab, 300));
 }
 /* the scanner's buttons show the language of what is on screen, including a framed page */
 const FL = new Map();

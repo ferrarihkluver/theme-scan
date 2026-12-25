@@ -82,6 +82,10 @@ After each close `runner/score.js` adds the day's signals to `data/auto/score.js
 what happened: the theme's liquid stocks bought at the next open and held to the close of trading day 5, 20 and 60, next
 to SPY over the same days. `score.js` shows it at the top of "How it works and test results".
 
+## English / 繁體中文
+
+The buttons at the top switch every page except Monis. The scanner is written in English and the v8 pages in Chinese; `i18n.js` swaps the text using the dictionaries in `i18n/`. Long catalyst notes stay in English. When text on a page changes, change its key in the dictionary too: see [i18n/README.md](i18n/README.md).
+
 ## Email before the US open
 
 From 8:00 AM New York until the open, `runner/premail.js` (part of the premarket job) writes `data/mail/premarket.json`
