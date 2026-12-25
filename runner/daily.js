@@ -91,11 +91,12 @@ function write(exp,prev,R){
   `<p style="margin:20px 0 0"><a href="${SITE}">Open the scanner</a></p><p style="font-size:12px;color:#777;margin:8px 0 0">Not financial advice.</p></div>`;
  return{subject,text,html}}
 
-/* names and saved records of every theme, as the page shows them */
-function known(){const {meta,hide}=pageInfo(),list=(readDoc('list')||[]).filter(d=>d&&d.k&&!d.off),story=readDoc('story')||{};
+/* names and saved records of every theme, as the page shows them (no name = not a theme on the board: hidden, mixed
+   movers, or merged into a tracked theme; runner/tidy.js) */
+function known(){const {meta,hide}=pageInfo(),list=(readDoc('list')||[]).filter(d=>d&&d.k&&!d.off&&!d.mix&&!d.into),story=readDoc('story')||{};
  const name=k=>{if(hide.has(k))return'';const d=list.find(x=>x.k===k);if(!d)return meta[k]?meta[k].name:'';
   /* a long industry name can be cut off inside its brackets */
-  const n=(story[k]&&story[k].name)||d.name;return /\([^)]*$/.test(n)?`${n.replace(/\s*\([^)]*$/,'')} (${(d.t||[]).slice(0,2).join(', ')})`:n};
+  const n=d.nm||(story[k]&&story[k].name)||d.name;return /\([^)]*$/.test(n)?`${n.replace(/\s*\([^)]*$/,'')} (${(d.t||[]).slice(0,2).join(', ')})`:n};
  return{name,list,cur:readDoc('cur')||{},packs:readDoc('packs')||{}}}
 const scan=()=>{const snap=readJson(path.join(ROOT,'data','live','snap.json'));try{return{snap,exp:JSON.parse(snap.exp)}}catch(e){return{snap,exp:null}}};
 

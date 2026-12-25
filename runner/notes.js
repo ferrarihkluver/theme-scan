@@ -13,6 +13,7 @@
    Claude's researched notes that came with the page (scripts d-cur, d-fail, d-auto) are never replaced. */
 'use strict';
 const fs=require('fs'),path=require('path');
+const {NAMES,INDS,loadNames}=require('./names');
 
 const ROOT=path.resolve(__dirname,'..');
 const AUTO=path.join(ROOT,'data','auto');
@@ -30,8 +31,6 @@ const GMAX=+process.env.GEMINI_MAX||6;         /* Gemini calls per run, well ins
 const BUDGET=(+process.env.NOTES_BUDGET_S||300)*1e3; /* no new note is started after 5 minutes: the next price update comes first */
 const GN=(process.env.GNEWS_URL||'https://news.google.com').replace(/\/+$/,'');
 const GN_ON=process.env.NOTES_GNEWS!=='0';
-const NASDAQ=(process.env.NASDAQ_URL||'https://api.nasdaq.com').replace(/\/+$/,'');
-const CACHE=path.resolve(process.env.SCANNER_CACHE||path.join(require('os').homedir(),'.cache','theme-scanner'));
 const UA='Mozilla/5.0 (compatible; theme-scan notes)';
 const T0=Date.now();
 const SYMOK=/^[A-Z][A-Z0-9.\-]{0,9}$/,DAY=/^\d{4}-\d\d-\d\d$/;
@@ -103,25 +102,6 @@ async function bigDays(syms,from,to){const o={};if(apDown)return o;
    for(let i=1;i<b.length;i++){const d=String(b[i].t).slice(0,10);if(d<from||d>to)continue;const r=b[i].c/b[i-1].c-1;if(r>=0.05&&(!best||r>best.r))best={d,r:Math.round(r*100)}}
    if(best)o[s]=best}}catch(e){if(e.net)apDown=true;log('price check skipped: '+e.message)}
  return o}
-
-/* ---------- company names and industries: Nasdaq's stock list, which the page's radar saves each day ---------- */
-const NAMES={},INDS={};
-const LEGAL=/[\s,]+(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|p\.l\.c|s\.?a|n\.?v|se|ag|asa|oyj|s\.?p\.?a|l\.?p|llc|l\.l\.c)\.?$/i;
-const BRANDISH=/[\s,]+(holdings?|group|technologies|technology|international|enterprises|industries)\.?$/i;
-function shortName(raw){let s=String(raw||'').replace(/\((the|new)\)/ig,' ').replace(/\s+/g,' ').trim();
- s=s.replace(/\s+(-\s+)?(Class [A-C]\b|Series [A-C]\b|Common Stock|Common Shares?|Ordinary Shares?|American Depositary|Depositary Shares?|Sponsored ADR|ADRs?\b|Subordinate Voting|Voting Shares|Units?\b|Warrants?\b).*$/i,'');
- for(let i=0;i<5;i++){let t=s.replace(LEGAL,'');if(t===s){t=s.replace(BRANDISH,'');if(t.replace(/[^A-Za-z0-9]/g,'').length<5)t=s}if(t===s||!t.trim())break;s=t}
- s=s.replace(/^the\s+/i,'').replace(/[,.\s]+$/,'').replace(/[‘’]/g,"'");
- return s.split(' ').slice(0,3).join(' ').slice(0,40)}
-async function loadNames(){const dir=path.join(CACHE,'theme-scanner-prices');let n=0;
- for(const ex of ['nasdaq','nyse']){let txt=null;
-  try{const f=path.join(dir,`universe-${ex}.json`);if(NOW-fs.statSync(f).mtimeMs<30*864e5)txt=fs.readFileSync(f,'utf8')}catch(e){}
-  if(!txt)try{const r=await fetch(`${NASDAQ}/api/screener/stocks?tableonly=true&limit=10000&download=true&exchange=${ex}`,{signal:AbortSignal.timeout(60e3),
-    headers:{'user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15','accept':'application/json, text/plain, */*','origin':'https://www.nasdaq.com','referer':'https://www.nasdaq.com/'}});
-   if(r.ok)txt=await r.text()}catch(e){}
-  try{for(const x of JSON.parse(txt).data.rows){const s=String(x.symbol||'').trim().replace('/','-');if(!SYMOK.test(s))continue;
-    const nm=shortName(x.name);if(nm)NAMES[s]=nm;const ind=String(x.industry||'').split(':').pop().trim();if(ind)INDS[s]=ind.slice(0,60);n++}}catch(e){}}
- return n}
 
 /* ---------- Google News search by company name (the main news source: Alpaca's news archive only starts in May 2026) ---------- */
 let gnReq=0,gnErr=0,gnOk=0,gnOff=!GN_ON,gnLate=false;
@@ -339,9 +319,9 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
   const n=N.cur[k];if(n&&n.tr===w[1]&&!retry(n))continue;
   jobs.push({type:'cur',k,w,x,stage:p.stage,name:metaName(k),members:membersOf(k,x),earlier:earlier(k),pri:0,label:`${metaName(k)} wave from ${w[1]}`})}
  /* 2) themes the radar added */
- for(const d of alist){if(!d||d.off)continue;const p=packs[d.k];if(!p||!Array.isArray(p.ws)||!p.ws.length)continue;const x=last(p.ws),w=x.w;const s=story[d.k];
+ for(const d of alist){if(!d||d.off||d.mix||d.into)continue;const p=packs[d.k];if(!p||!Array.isArray(p.ws)||!p.ws.length)continue;const x=last(p.ws),w=x.w;const s=story[d.k];
   if(s&&s.tr===w[1]&&!retry(s))continue;
-  jobs.push({type:'auto',k:d.k,w,x,stage:p.stage,name:d.name,ind:d.ind,members:d.t,earlier:p.ws.slice(0,-1).filter(e=>e&&e.w&&e.w[1]).map(e=>({tr:e.w[1],pk:e.w[4],g:e.w[11]})),pri:0,label:`new theme ${d.name}`})}
+  jobs.push({type:'auto',k:d.k,w,x,stage:p.stage,name:d.nm||d.name,ind:d.ind,members:d.t.filter(s=>!(d.out||[]).includes(s)),earlier:p.ws.slice(0,-1).filter(e=>e&&e.w&&e.w[1]).map(e=>({tr:e.w[1],pk:e.w[4],g:e.w[11]})),pri:0,label:`new theme ${d.name}`})}
  /* 3) failed signals the page found after its last build, newest first */
  const fl=[];for(const k in cur)for(const f of (cur[k]&&cur[k].fails)||[]){const w=f&&f.w;if(!w||!DAY.test(w[2]||''))continue;const key=k+'|'+w[2];if(staticFail.has(key))continue;
   const n=N.fail[key];if(n&&!retry(n))continue;fl.push({type:'fail',k,w,x:f,key,name:metaName(k),members:membersOf(k,f),earlier:[],pri:1,label:`${metaName(k)} failed signal ${w[2]}`})}
@@ -350,7 +330,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  for(const key of Object.keys(N.done.waves).sort().reverse()){const a=N.done.waves[key];if(!a||a.auto||!Array.isArray(a.w)||(a.cx&&!retry(a)))continue;
   jobs.push({type:'arch',key,k:a.k,w:a.w,x:a,stage:'',name:metaName(a.k),members:membersOf(a.k,a),earlier:earlier(a.k).filter(e=>e.tr<a.w[1]),pri:2,label:`${metaName(a.k)} ended wave from ${a.w[1]}`})}
 
- const nn=jobs.length?await loadNames():0;if(jobs.length&&!nn)log('Nasdaq stock list not found: news is searched by ticker.');
+ const nn=jobs.length?await loadNames(NOW):0;if(jobs.length&&!nn)log('Nasdaq stock list not found: news is searched by ticker.');
  let done=0,errors=0,net=0;const wrote=[];
  for(const J of jobs){if(done>=MAXJOBS)break;if(net>=2){log('The news sources did not answer; the other notes wait for the next run.');break}
   if(Date.now()-T0>BUDGET){log('This run has used its time for notes; the rest wait for the next run.');break}done++;
@@ -411,7 +391,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  /* status for the page and the daily health check */
  const waiting=[];
  for(const k in cur){const p=cur[k],x=p&&p.ws&&last(p.ws);if(!x)continue;const w=x.w;if(p.run&&w[2]&&!w[6]&&!w[7]&&!(staticCur[k]&&staticCur[k].tr===w[1])&&!(N.cur[k]&&N.cur[k].tr===w[1]))waiting.push({name:metaName(k),since:w[2]})}
- for(const d of alist){const p=d&&!d.off&&packs[d.k];if(!p||!p.ws||!p.ws.length)continue;const s=story[d.k];if(!(s&&s.tr===last(p.ws).w[1]))waiting.push({name:d.name,since:d.born})}
+ for(const d of alist){const p=d&&!d.off&&!d.mix&&!d.into&&packs[d.k];if(!p||!p.ws||!p.ws.length)continue;const s=story[d.k];if(!(s&&s.tr===last(p.ws).w[1]))waiting.push({name:d.name,since:d.born})}
  N.status={at:NOW,by:GKEY?(gOk?'Gemini':gCalls?'headlines (Gemini failed)':'Gemini'):'headlines',model:GKEY?gModel:'',waiting,err:gErr?gErr.slice(0,200):'',
   gnDown:!GN_ON||!gnReq?gDown0:gnOk?0:(gDown0||NOW),gLite:gLite||0,gStop:gStopAt||0,
   counts:{cur:Object.keys(N.cur).length,fail:Object.keys(N.fail).length,waves:Object.keys(D.waves).length,fails:Object.keys(D.fails).length}};

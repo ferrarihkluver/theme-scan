@@ -71,11 +71,12 @@ function readJson(f){try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){r
  const snap=readJson(path.join(ROOT,'data','live','snap.json'));let exp={};try{exp=JSON.parse(snap.exp)}catch(e){}
  const th=exp.th||{};
  let auto=[];try{auto=JSON.parse(readJson(path.join(ROOT,'data','auto','list.json')).d)}catch(e){}
- const autoName={};for(const a of auto)if(a&&a.k&&!a.off)autoName[a.k]=a.name;
+ const autoName={};for(const a of auto)if(a&&a.k&&!a.off)autoName[a.k]=a.nm||a.name;
+ const skip=new Set(auto.filter(a=>a&&(a.mix||a.into)).map(a=>a.k));   /* not themes of their own (runner/tidy.js) */
  /* the names the catalyst notes gave new themes (data/auto/story.json), as the page shows them */
- try{const st=JSON.parse(readJson(path.join(ROOT,'data','auto','story.json')).d)||{};for(const k in autoName)if(st[k]&&typeof st[k].name==='string'&&st[k].name.trim())autoName[k]=st[k].name.trim().slice(0,60)}catch(e){}
+ try{const st=JSON.parse(readJson(path.join(ROOT,'data','auto','story.json')).d)||{};for(const k in autoName)if(!(auto.find(a=>a.k===k)||{}).nm&&st[k]&&typeof st[k].name==='string'&&st[k].name.trim())autoName[k]=st[k].name.trim().slice(0,60)}catch(e){}
  const themes=[];
- for(const k in th){if(hide.has(k))continue;const r=th[k];if(!Array.isArray(r))continue;
+ for(const k in th){if(hide.has(k)||skip.has(k))continue;const r=th[k];if(!Array.isArray(r))continue;
   const stage=r[0];if(stage==='thin')continue;
   const syms=(Array.isArray(r[15])?r[15]:[]).map(m=>m&&m[0]).filter(s=>typeof s==='string'&&SYMOK.test(s));
   if(syms.length<2)continue;

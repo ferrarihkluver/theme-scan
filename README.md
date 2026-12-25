@@ -64,6 +64,13 @@ The box "What's new today" at the top of the Scanner tab uses the same rules: `r
 `data/live/today.json` before the open, every 10 minutes during the session (live, against the close before) and after the
 close, and `today.js` draws it. Its market news is read again about every 2 hours, with Gemini's Lite model first.
 
+## Automatic themes
+
+The radar groups stocks by how they move. `runner/tidy.js` then lets Gemini check each new group once: it gives it a plain
+name, takes out a stock that does another business, merges it into one of the tracked themes when it is the same business,
+or moves it to "Mixed movers" when its stocks have nothing in common. Mixed movers stay off the board, the leaders and the
+emails. The decision is kept in `data/auto/list.json`; when the radar adds a stock, the group is checked again.
+
 ## Earnings dates and stop levels
 
 The leader table shows two stops per stock: the lowest price of the last 3 trading days (tight) and the 50 EMA (trend).

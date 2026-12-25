@@ -173,5 +173,5 @@ async function main(){
  fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,JSON.stringify(out));
  log(`written: ${out.subject} (${nw?`${nw.items.length} news items by ${nw.by}`:'no news'})`);
  if(TEST)console.log(out.text)}
-module.exports={compose,leaders,headlines,news,watch};   /* runner/today.js uses leaders, news and watch */
+module.exports={compose,leaders,headlines,news,watch,gemini};   /* runner/today.js uses leaders, news and watch; runner/tidy.js uses gemini */
 if(require.main===module)main().catch(e=>{console.log('::error::Email before the open: '+String(e&&e.stack||e).slice(0,600));process.exitCode=1});
