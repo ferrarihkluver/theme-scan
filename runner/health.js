@@ -92,7 +92,7 @@ function summary(md){if(process.env.GITHUB_STEP_SUMMARY)try{fs.appendFileSync(pr
   checks.mail={ok,last:null,msg:ok?`Morning email for ${dayText(day)} is ready.`:`Last morning email: ${m.day?dayText(m.day):'none'}.`}}
 
  /* 6) the email before the open (without a premarket scan, that is the problem to report) */
- if(checks.premarket.ok){const m=readJson(path.join(ROOT,'data','mail','premarket.json'))||{},n=((m.news||{}).items||[]).length,ok=m.day===day&&n>0;
+ if(checks.premarket.ok){const m=readJson(path.join(ROOT,'data','mail','premarket.json'))||{},ok=m.day===day&&!!m.news;
   checks.premail={ok,last:+m.at||null,msg:ok?`Email before the open was ready on ${dayText(day)}.`:m.day===day?`The email before the open had no news on ${dayText(day)}.`:`Last email before the open: ${m.day?dayText(m.day):'none'}.`}}
 
  const bad=Object.entries(checks).filter(([,c])=>!c.ok);

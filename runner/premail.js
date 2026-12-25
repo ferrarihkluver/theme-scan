@@ -51,7 +51,7 @@ async function alpaca(syms,since){if(!KEY||!SEC||!syms.length)return [];
   return((j&&j.news)||[]).filter(n=>/^https:\/\//.test(n.url||'')&&isFinite(Date.parse(n.created_at))).map(n=>({h:clean(ent(String(n.headline||'')),200),t:Date.parse(n.created_at),u:n.url,
    src:(()=>{try{return new URL(n.url).hostname.replace(/^www\./,'')}catch(e){return'news'}})(),sy:(n.symbols||[]).map(s=>String(s).replace('.','-')).slice(0,6)}))}
  catch(e){log('Alpaca news: '+e.message);return []}}
-const NOISE=/(stocks? to (watch|buy)|movers|unusual options|options activity|52-week|short interest|insider (buy|sell)|earnings preview|what to expect|is it time to buy|should you (buy|sell)|better buy|is it a buy|zacks|technical analysis|price (prediction|forecast)|stock forecast|if you invested|law firm|\bllp\b|investigat(es|ion) (claims|notice)|class action|shareholder (alert|rights|reminder)|investors (who|with losses)|lead plaintiff|deadline|horoscope|lottery|crossword|mortgage rates today|gold price today|best (cd|savings|credit)|how to watch|to (host|present|participate|webcast)\b|conference call|social security (payment|check)|share buy-?back transaction|transactions? in own shares|voting rights|\bopinion\b|dear (penny|abby)|motley fool|here's (how|why) (you|i)\b)/i;
+const NOISE=/(stocks? to (watch|buy)|movers|unusual options|options activity|52-week|short interest|insider (buy|sell)|earnings preview|what to expect|is it time to buy|should you (buy|sell)|better buy|is it a buy|zacks|technical analysis|price (prediction|forecast)|stock forecast|if you invested|law firm|\bllp\b|investigat(es|ion) (claims|notice)|class action|shareholder (alert|rights|reminder)|investors (who|with losses)|lead plaintiff|deadline|horoscope|lottery|crossword|mortgage rates today|gold price today|best (cd|savings|credit)|how to watch|to (host|present|participate|webcast)\b|conference call|social security (payment|check)|share buy-?back transaction|transactions? in own shares|voting rights|\bopinion\b|dear (penny|abby)|motley fool|here's (how|why) (you|i)\b|\bstocks?\b.{0,30}\b(to (buy|own|hold)|upside)|this (\w+ ){0,3}stock\b|read this before|could (surge|soar|jump|double|triple)|analysts think|better stock|millionaire|^(prediction|meet)\b|should investors|(top|best) .{0,20}stocks|dividend stock)/i;
 const BIG=/(federal reserve|\bfed\b|powell|rate (cut|hike)s?|interest rates?|inflation|\bcpi\b|\bpce\b|\bppi\b|payrolls|jobs report|jobless|unemployment|\bgdp\b|retail sales|tariffs?|trade (war|deal)|sanction|export (control|ban|curb)|shutdown|treasury yields?|bond yields?|white house|president|executive order|supreme court|war\b|strikes?\b|missile|ceasefire|\bopec\b|oil prices?|china|taiwan|\bfda\b|approv|antitrust|bankrupt|default|recession|nvidia|openai|artificial intelligence|\bai\b|chips?\b|semiconductor|acquir|merger|takeover|guidance|futures|sell-?off|plunge|soar|surge|tumble|record high)/i;
 const GOOD=/(reuters|bloomberg|cnbc|wall street journal|wsj|associated press|ap news|financial times|marketwatch|barron|axios|new york times|washington post|bbc|politico|investing\.com|yahoo finance|fortune|the information|techcrunch|fox business|cnn|npr|nikkei|business insider|investor's business daily|the hill)/i;
 const words=h=>new Set(h.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(' ').filter(w=>w.length>3));
@@ -92,13 +92,13 @@ Headlines (number, New York time, source, tickers if known):
 ${H.map((n,i)=>`${i+1}. [${at(n.t)}] ${n.src}${n.sy.length?` (${n.sy.join(',')})`:''}: ${n.h}${n.c>1?` [${n.c} papers]`:''}`).join('\n')}
 
 Reply with only a JSON object: {"news":[{"pick": the number of the headline, "what": "1 short sentence: what happened", "hits": "at most 12 words: which sectors, themes or stocks this moves, and whether it helps or hurts them"}]}
-Choose at most 5, the most important first: news that moves the whole market (the Fed, inflation, jobs, tariffs, war, big policy), then news that moves a whole sector or one of the themes, then big single-company news. Leave out opinion, previews, lists of stocks, old stories and anything minor. Never pick two headlines about the same story. If little matters, give fewer.
+Choose at most 5, the most important first: news that moves the whole market (the Fed, inflation, jobs, tariffs, war, big policy), then news that moves a whole sector or one of the themes, then big single-company news. Leave out opinion, previews, lists of stocks, old stories and anything minor. Never pick two headlines about the same story. Give 3 to 5; fewer only when fewer than 3 headlines are real news.
 Write plain English: short sentences, no hype, no markdown, no advice to buy or sell. Use only what the headlines say; never invent numbers, names or events. Leave "hits" empty if the headline does not make it clear.`);
   const used=new Set(),items=[];for(const x of Array.isArray(o&&o.news)?o.news:[]){const i=Math.round(+(x&&x.pick))-1,n=H[i],w=clean(x&&x.what,260);if(!n||used.has(i)||w.length<15)continue;used.add(i);items.push(item(n,w,clean(x.hits,140)));if(items.length===5)break}
-  if(!items.length)throw new Error('it picked no headline');
+  if(!items.length)throw new Error(`it picked no headline: ${JSON.stringify(o).slice(0,160)}`);
   return{at:NOW,by:m,items}}
  catch(e){log(`the news is picked without Gemini (${e.message}).`);
-  return{at:NOW,by:'headlines',items:H.filter(n=>BIG.test(n.h)||n.c>1).concat(H).filter((n,i,a)=>a.indexOf(n)===i).slice(0,5).map(n=>item(n))}}}
+  return{at:NOW,by:'headlines',items:H.filter(n=>GOOD.test(n.src)&&BIG.test(n.h)||n.c>2).slice(0,5).map(n=>item(n))}}}
 
 /* ---------- themes and leaders ---------- */
 const MONTH=m=>new Date(m+'-15T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'long'});
@@ -124,7 +124,7 @@ function compose(D){const {pre,R,lead,name,nw}=D,spy=pre.idx.SPY??0,by={};for(co
  const trend=[...R.sigs,...R.fresh,...R.ups.map(x=>x.t)].filter((t,i,a)=>a.indexOf(t)===i).slice(0,5).map(t=>({n:t.n,st:t.stage,x:`${why[t.k]}. ${sg(t.rs20)} vs SPY in 20 days, ${t.lead} of ${t.liq} Leading${pm[t.k]&&pm[t.k].traded?`. Premarket ${sg(pm[t.k].avg)}`:''}${t.top.length?`. Leaders: ${t.top.join(', ')}`:''}`}))
   .concat(wake.filter(t=>!why[t.k]).map(t=>({n:t.name,st:t.stage,x:`waking up: ${move(t)}`})));
  const S=[];
- S.push(['Breaking news',nw&&nw.items.length?nw.items.map(n=>({n:n.what||n.h,u:n.u,src:n.src,x:n.hits,news:1})):[],'The news could not be read this morning.']);
+ S.push(['Breaking news',nw&&nw.items.length?nw.items.map(n=>({n:n.what||n.h,u:n.u,src:n.src,x:n.hits,news:1})):[],nw?'No big market news since the last close.':'The news could not be read this morning.']);
  S.push(['New trends',trend,'Nothing new since the last close.']);
  S.push(['New leaders',lead?lead.rows.slice(0,5).map(r=>({n:r.n,st:r.k&&by[r.k]?by[r.k].stage:'',x:r.x})):[],'No new leader theme or sector.',lead?`Leading sectors this month: ${lead.now}.`:'']);
  S.push(['Strong themes moving up this morning',strong.map(t=>({n:t.name,st:t.stage,x:`${move(t)}${rankOf[t.k]?`. ${nth(rankOf[t.k])} theme this month`:''}`})),'None is moving much.']);
@@ -162,7 +162,7 @@ async function main(){
  const follow=top.map(x=>`${x.n}${x.top.length?` [${x.top.join(', ')}]`:''}`).join('; ');
  const syms=[...new Set([...pre.up.slice(0,12).map(r=>r.s),...pre.dn.slice(0,6).map(r=>r.s),...top.flatMap(x=>x.top)])];
  const d0=pre.prevDay&&!TEST?pre.prevDay:exp.asof,since=[20,21].map(h=>Date.parse(`${d0}T${h}:00:00Z`)).find(x=>ny(x).min===960);   /* 4 PM New York */
- let nw=old.day===pre.day&&old.news&&old.news.items&&old.news.items.length?old.news:null;
+ let nw=old.day===pre.day&&old.news&&Array.isArray(old.news.items)?old.news:null;
  /* read again after the 8:30 reports, and when Gemini was down the last time */
  if(!nw||TEST||(ny(nw.at).min<REPORTS&&t.min>=REPORTS)||(GKEY&&nw.by==='headlines'))nw=await news(since,follow,syms)||nw;
  const out={v:1,day:pre.day,at:NOW,...compose({pre,R,lead,name:K.name,nw}),news:nw,led:lead&&lead.led,prevLed:was};
