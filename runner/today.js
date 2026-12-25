@@ -10,7 +10,7 @@
 const fs=require('fs'),path=require('path');
 const {ny,session}=require('./market');
 const {ROOT,DAY,LIVE,readJson,readDoc,build,known,scan}=require('./daily');
-const {leaders,news,watch}=require('./premail');
+const {NEWS_V,leaders,news,watch}=require('./premail');
 const {dates}=require('./earnings');
 
 const OUT=path.join(ROOT,'data','live','today.json');
@@ -32,7 +32,7 @@ const item=t=>({k:t.k,n:t.n,st:t.stage,rs:t.rs20,ld:t.lead,lq:t.liq,top:t.top});
 /* the news to show: what is already there, or a new read when that is old. When Gemini is down, the picks it made earlier
    today stay for up to 4 hours (better than plain headlines), and it is asked again about every 25 minutes. */
 async function freshNews(have,{phase,close,since,R,pre}){
- const age=have?NOW-have.at:Infinity,wait=have&&have.tried&&NOW-have.tried<RETRY,old=!have||
+ const age=have?NOW-have.at:Infinity,wait=have&&have.tried&&NOW-have.tried<RETRY,old=!have||have.v!==NEWS_V||
   (phase==='live'?age>=AGAIN:have.at<close||(ny(NOW).day!==ny(close).day&&age>=IDLE))||(have.by==='headlines'&&!!process.env.GEMINI_API_KEY&&age>=RETRY);
  if(!old||wait)return have;
  const {follow,syms}=watch(R,pre),got=await news(since,follow,syms,{lite:true,when:phase==='live'?'read while the US stock market is open':'read after the US stock market closed'});
