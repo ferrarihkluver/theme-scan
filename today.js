@@ -18,7 +18,7 @@ const css=document.createElement('style');css.textContent=`
 .tdy{margin:14px 0 6px;border:1px solid var(--line);border-top:4px solid var(--yel);border-radius:6px;padding:12px 14px;background:var(--panel)}
 .tdy h3{font-size:15px;margin:14px 0 2px}.tdg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 26px}
 .tdr{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--line);padding:7px 0;min-height:44px}
-button.tdr{cursor:pointer}button.tdr:hover b{text-decoration:underline}.tdr a{color:inherit;font-weight:700}
+button.tdr{cursor:pointer}button.tdr:hover b{text-decoration:underline}.tdr a{display:block;color:inherit;font-weight:700}
 .tdr .s{display:inline-block;border-radius:4px;padding:0 6px;font-size:11px;font-weight:700;line-height:17px;color:#fff;background:var(--c);white-space:nowrap;vertical-align:1px}
 .tdr .s[data-s=early]{color:#101418}:root[data-theme=dark] .tdr .s{color:#101418}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .tdr .s{color:#101418}}
@@ -58,9 +58,11 @@ function render(){const h=document.getElementById('tdy');if(!h)return;if(!D||!D.
  <div class="tdg"><div>${left||`<h3>Signals</h3><p class="small" style="margin:4px 0 0">No new signals and no stage changes${D.since?` since the ${dT(D.since)} close`:''}.</p>`}${!left&&(D.early||[]).length?group('early','Early themes to watch',D.early.map(t=>row(t,info(t)+tops(t),true))):''}${left&&!(D.sigs||[]).length?'<p class="small mute" style="margin:8px 0 0">No new burst signal.</p>':''}</div>
  <div>${group('news','Market news',news)||'<h3>Market news</h3><p class="small mute" style="margin:4px 0 0">No big market news.</p>'}${news.length?`<p class="small mute" style="margin:4px 0 0">${/gemini/i.test(D.news.by||'')?'Chosen and shortened by Gemini from the linked articles':'Picked from the headlines'}, ${ago(D.news.at)}. Open the article before you trade on it.</p>`:''}${group('lead','New leaders this month',L)}${group('soon','Leaders reporting earnings within a week',S)}</div></div>${v8line()}${scoreline()}`}
 
+/* the news lines come with a Chinese copy: the language button (i18n.js) shows it */
+function zh(){const t={};for(const n of(D&&D.news&&D.news.items)||[]){if(n.wz)t[n.what]=n.wz;if(n.hz)t[n.hits]=n.hz}if(window.tsLang)tsLang.add({to:'zh',t})}
 const get=async f=>{try{const r=await fetch(`${f}?t=${Math.floor(Date.now()/30000)}`,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}};
 async function load(){const [d,v,s]=await Promise.all([get('data/live/today.json'),get('data/v8/signal.json'),get('data/auto/score.json')]);const k=JSON.stringify([d&&d.at,d&&d.day,v&&v.generated,s&&s.priced,s&&s.day]);
- if((d||v||s)&&k!==key){key=k;D=d||D;V=v||V;S0=s||S0;render()}}
+ if((d||v||s)&&k!==key){key=k;D=d||D;V=v||V;S0=s||S0;zh();render()}}
 function start(){const v=document.getElementById('v-scanner');if(!v)return;
  const h=document.createElement('section');h.className='tdy';h.id='tdy';h.hidden=true;h.setAttribute('aria-label','What\'s new today');v.insertBefore(h,v.firstChild);
  h.addEventListener('click',e=>{const m=e.target.closest('button[data-more]');if(m){open[m.dataset.more]=!open[m.dataset.more];render();return}

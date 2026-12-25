@@ -35,12 +35,13 @@ function pageThemes(){const html=fs.readFileSync(path.join(ROOT,'index.html'),'u
 function decide(d,a,T,taken){
  const fit=[...new Set((Array.isArray(a.fit)?a.fit:[]).map(s=>String(s).trim().toUpperCase()))].filter(s=>d.t.includes(s));
  if(!Array.isArray(a.fit))return null;
- const o={chk:hash(d.t),mix:false,into:'',out:[],nm:d.nm||''};
+ const o={chk:hash(d.t),mix:false,into:'',out:[],nm:d.nm||'',zh:d.zh||''};
  if(fit.length<3)return{...o,mix:true};
  o.out=d.t.filter(s=>!fit.includes(s));
  if(T[a.same_as]&&fit.filter(s=>T[a.same_as].t.includes(s)).length>=2)return{...o,into:a.same_as};
  const nm=String(a.name||'').replace(/[*_`#"]+/g,'').replace(/\s*\([^)]*\)?\s*$/,'').replace(/\s+/g,' ').trim(),bad=nm.length<4||nm.length>42||/\b(mixed|surge|rally|stocks?|movers|momentum|various|diverse|theme|growth)\b/i.test(nm)||d.t.some(s=>s.length>2&&new RegExp(`\\b${s}\\b`).test(nm))||taken.has(nm.toLowerCase());
- if(!bad){o.nm=nm[0].toUpperCase()+nm.slice(1);taken.add(nm.toLowerCase())}
+ const zh=String(a.name_zh||'').replace(/[*_`#"<>]+/g,'').replace(/\s*[（(][^）)]*[）)]?\s*$/,'').trim();
+ if(!bad){o.nm=nm[0].toUpperCase()+nm.slice(1);o.zh=/[\u4e00-\u9fff]/.test(zh)&&zh.length<=20?zh:'';taken.add(nm.toLowerCase())}
  return o}
 
 function ask(todo,T){return `You keep the themes of a swing trader's stock scanner clean. A program groups US stocks whose prices move together. Some groups are a real theme, some hold a stock that does not belong, and some are only chance.
@@ -51,10 +52,11 @@ ${Object.entries(T).map(([k,x])=>`${k}: ${x.n}: ${x.t.join(' ')}`).join('\n')}
 Groups to check (stock = company, industry):
 ${todo.map(d=>`${d.k}${d.nm?` (now named "${d.nm}")`:''}: ${d.t.map(s=>`${s} = ${NAMES[s]||'?'}, ${INDS[s]||'?'}`).join('; ')}`).join('\n')}
 
-Reply with only a JSON object: {"groups":[{"id":"the group's id","fit":["stocks"],"same_as":"","name":""}]} with one entry for every group.
+Reply with only a JSON object: {"groups":[{"id":"the group's id","fit":["stocks"],"same_as":"","name":"","name_zh":""}]} with one entry for every group.
 fit: the largest set of the group's stocks that do the same kind of business. Leave out a stock that does something else, even if it rose at the same time. If fewer than 3 stocks share a business, give an empty list.
 same_as: the id of the trader's own theme when the fit stocks do the same business as that theme and it already holds at least 2 of them; otherwise empty.
-name: 2 to 5 plain words that say what the fit stocks do, narrow enough to be useful, for example "Enterprise networking gear" or "Government IT services". No tickers, no company names, no words like stocks, growth or surge.`}
+name: 2 to 5 plain words that say what the fit stocks do, narrow enough to be useful, for example "Enterprise networking gear" or "Government IT services". No tickers, no company names, no words like stocks, growth or surge.
+name_zh: the same name in Traditional Chinese as people write it in Hong Kong, 4 to 12 characters, for example "企業網絡設備" or "政府 IT 服務".`}
 
 async function main(){
  const doc=readJson(LIST),list=readDoc('list');if(!Array.isArray(list)){log('no automatic themes.');return}
