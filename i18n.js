@@ -72,7 +72,7 @@ const DRE = SRC === 'zh'
     `\\b${WK}(\\d{1,2}):(\\d{2})(?::(\\d{2}))? ?([AaPp][Mm])\\b`,
     '\\b(January|February|March|April|June|July|August|September|October|November|December)\\b'
   ].join('|'), 'g');
-const NRE = /(?<![\w.)\]%])[+\-−]?\d+(?:[.,:/–-]\d+)*|\d+(?:[.,:/–-]\d+)*/g;   /* a sign belongs to its number: one entry covers +5% and -5% */
+const NRE = /[+\-−]?\d+(?:[.,:/–-]\d+)*/g, GLUE = /[\w.)\]%]/;   /* a sign belongs to its number (one entry covers +5% and -5%), but not in 12)-5 or 2020-21. No lookbehind: older iPhones can't read it */
 const WKZ = {Mon: '一', Tue: '二', Wed: '三', Thu: '四', Fri: '五', Sat: '六', Sun: '日'};
 const mon = s => MONS.indexOf(s.slice(0, 3)) + 1;
 const zhD = (y, m, d, w) => (y ? y + '年' : '') + m + '月' + (d ? d + '日' : '') + (w ? '（星期' + WKZ[w.slice(0, 3)] + '）' : '');
@@ -106,7 +106,7 @@ function tok(text, lvl) {
     if (!s) continue;
     if (lvl >= 3 && NRX) s = s.replace(NRX, (m, p, n, suf) => p + mk('N', NAMES.get(n) + (suf || '')));
     s = s.replace(DRE, (...m) => { const d = dateTok(m); return d ? mk(d.t, d.o) : m[0]; });
-    s = s.replace(NRE, x => mk('n', x));
+    s = s.replace(NRE, (x, at, all) => at && !/^\d/.test(x) && GLUE.test(all[at - 1]) ? x[0] + mk('n', x.slice(1)) : mk('n', x));
     if (lvl >= 4 && SRC === 'en') {
       s = s.replace(SRE, (m, p, x) => p + mk('S', x));
       s = s.replace(LRE, x => { const and = /,? and /.test(x), it = x.split(/,? and |, /).map(out); return mk('L', OTHER === 'zh' ? (and ? it.slice(0, -1).join('、') + '及' + it[it.length - 1] : it.join('、')) : it.join(', ')); });
