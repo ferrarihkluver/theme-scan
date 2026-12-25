@@ -4,6 +4,7 @@
      - Premarket scan: a scan from that morning
      - v8 daily signal: the signal for that day
      - Catalyst notes: no new wave or theme waited more than 2 days for its note
+     - Morning email: its text for that day is ready (runner/daily.js)
    It writes data/health.json, re-starts a missed price refresh or v8 signal once (GitHub step outputs rerun_refresh /
    rerun_v8), and reports each problem once per day: on the main branch it sends an alert as a GitHub issue, which
    GitHub emails to the repository owner (runner/market.js; a run that the keeper starts belongs to GitHub's bot, so
@@ -85,6 +86,10 @@ function summary(md){if(process.env.GITHUB_STEP_SUMMARY)try{fs.appendFileSync(pr
  if(notes&&notes.status){const late=(notes.status.waiting||[]).filter(w=>w&&w.since&&w.since<=addDays(day,-2));const ok=!late.length;
   checks.notes={ok,last:+notes.status.at||null,msg:ok?`Catalyst notes are up to date (${notes.status.by||'headlines'}).`:`${late.length} new ${late.length===1?'wave waits':'waves wait'} for a catalyst note: ${late.slice(0,3).map(w=>w.name).join(', ')}.`}}
 
+ /* 5) the morning email's text (when the closing prices are missing, that is the problem to report) */
+ if(checks.refresh.ok){const m=readJson(path.join(ROOT,'data','mail','daily.json'))||{},ok=m.day===day;
+  checks.mail={ok,last:null,msg:ok?`Morning email for ${dayText(day)} is ready.`:`Last morning email: ${m.day?dayText(m.day):'none'}.`}}
+
  const bad=Object.entries(checks).filter(([,c])=>!c.ok);
  H.at=NOW;H.day=day;H.checks=checks;H.days[day]=Object.fromEntries(Object.entries(checks).map(([k,c])=>[k,c.ok?1:0]));
  for(const d of Object.keys(H.days).sort().slice(0,-40))delete H.days[d];
@@ -94,7 +99,7 @@ function summary(md){if(process.env.GITHUB_STEP_SUMMARY)try{fs.appendFileSync(pr
  const rr=!checks.refresh.ok&&rerun('refresh'),rv=!checks.v8.ok&&rerun('v8');
  out('rerun_refresh',String(rr));out('rerun_v8',String(rv));
 
- const NAME={refresh:'Price refresh',premarket:'Premarket scan',v8:'v8 signal',notes:'Catalyst notes'};
+ const NAME={refresh:'Price refresh',premarket:'Premarket scan',v8:'v8 signal',notes:'Catalyst notes',mail:'Morning email'};
  const fresh=bad.filter(([k])=>!H.sent[`${day}|${k}`]);
  if(fresh.length){
   const text=[`Theme scanner check for ${dayText(day)}:`,...fresh.map(([k,c])=>`• ${NAME[k]}: ${c.msg}`),

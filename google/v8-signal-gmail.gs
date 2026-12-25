@@ -7,7 +7,9 @@
  *   2. adds the newer days from FRED (official Nasdaq-100 close, 10-year yield),
  *   3. works out the target TQQQ % for the next US trading day and emails it to you.
  * It emails once per new signal (and again only if a later run gets a different answer).
- * It also watches the Theme scanner website: if the site's prices are older than the last US trading day,
+ * It also emails the Theme scanner's morning summary (new signals, stage changes, top themes) once per US trading day.
+ * The website's cloud job writes that text after the US close (data/mail/daily.json).
+ * And it watches the Theme scanner website: if the site's prices are older than the last US trading day,
  * it emails a warning (once per day), because then GitHub's cloud job did not run.
  *
  * Setup (once, about 3 minutes):
@@ -15,7 +17,7 @@
  *   2. In the function menu at the top pick "setup" and press Run. Allow the permissions it asks for
  *      (connect to external websites, send email as you, run on a timer). You get the first email at once.
  *   3. Done. It runs every day at about 7 AM and 9 PM Hong Kong time.
- *   Run "sendNow" any time to get the latest signal by email again.
+ *   Run "sendNow" any time to get the latest signal and scanner summary by email again.
  *
  * Optional, better 撈底 (ladder) fills in a crash: Project Settings (gear) > Script Properties > add
  * ALPACA_KEY_ID and ALPACA_SECRET_KEY. Then the open and intraday low come from QQQ on Alpaca, like the backtest.
@@ -36,6 +38,7 @@ function runDaily() { v8Run_(false); }
 
 function v8Run_(force) {
   const me = Session.getActiveUser().getEmail(), props = PropertiesService.getUserProperties();
+  scanMail_(me, props, force);
   let r;
   try { r = v8Compute_(); }
   catch (e) {
@@ -50,6 +53,17 @@ function v8Run_(force) {
   const lines = r.text.split('\n');
   GmailApp.sendEmail(me, (fix ? '🔁 更正 ' : '') + lines[1] + '｜' + lines[0], (fix ? '🔁 更正（重新計的結果不同）\n' : '') + r.text);
   props.setProperty('lastKey', key); props.setProperty('lastAsof', r.asof);
+}
+
+/* the scanner's morning email: the cloud job writes it after each US close, this sends it once */
+function scanMail_(me, props, force) {
+  try {
+    const m = JSON.parse(get_(REPO + 'data/mail/daily.json?t=' + Date.now()));
+    if (!m || !/^\d{4}-\d\d-\d\d$/.test(m.day || '') || !m.subject || !m.text) return;
+    if (!force && String(props.getProperty('scanDay') || '') >= m.day) return;
+    GmailApp.sendEmail(me, m.subject, m.text, m.html ? {htmlBody: m.html} : {});
+    props.setProperty('scanDay', m.day);
+  } catch (e) {}
 }
 
 /* the website's own prices should reach the last US trading day; if not, the GitHub job did not run */

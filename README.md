@@ -50,11 +50,19 @@ if it doesn't answer either, Gemini rests for an hour. Neither a limit nor an ov
 Optional: repository variables `GEMINI_MODEL` and `GEMINI_LITE_MODEL` pick the models (defaults `gemini-flash-latest`
 and `gemini-flash-lite-latest`; if Google retires a model, the job switches to the newest Flash model by itself).
 
+## Morning email
+
+After each US close `runner/daily.js` (part of the price refresh) writes a short summary to `data/mail/daily.json`: the
+market, new signals, new themes from the radar, themes that moved up or weakened since the trading day before, the top
+5 Rising or Established themes with their leaders, and up to 3 Early themes to watch. The Google script below emails it
+at about 7 AM Hong Kong time through your own Gmail, once per US trading day (the 9 PM run catches up if the morning
+one found nothing). The wording and content can change here without touching the Google script again.
+
 ## Daily health check
 
 The Keeper starts `.github/workflows/health.yml` 2 hours 20 minutes after each US close (about 7:20 AM Hong Kong in
-winter, 6:20 AM in summer). It checks that the prices, the premarket scan, the v8 signal and the catalyst notes all
-updated for the last trading day, starts a missed price refresh or v8 signal once, and writes `data/health.json`.
+winter, 6:20 AM in summer). It checks that the prices, the premarket scan, the v8 signal, the catalyst notes and the
+morning email all updated for the last trading day, starts a missed price refresh or v8 signal once, and writes `data/health.json`.
 
 Alerts arrive as GitHub issues: when something is wrong, the check opens an issue "Website alert: ..." that mentions
 the repository owner, so GitHub emails it; later problems are added to the same issue as comments, and the issue
@@ -96,7 +104,8 @@ after the US close) and again at 12:35 UTC Tuesday to Saturday (8:35 PM Hong Kon
 - Actions > v8 daily signal > Run workflow sends the latest signal now.
 
 `google/v8-signal-gmail.gs` is a Google Apps Script that works out the same signal inside your Google account and
-emails it (no secrets, independent of the GitHub job). The v8 page has a "複製 script" box with the setup steps.
+emails it (no secrets, independent of the GitHub job). It also sends the scanner's morning email and warns when the
+website stops updating. The v8 page has a "複製 script" box with the setup steps.
 
 ## Setup (once)
 
