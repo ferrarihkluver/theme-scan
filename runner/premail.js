@@ -82,6 +82,7 @@ async function gemini(prompt,models=MODELS){let err=null,last='';
  throw err||new Error('no Gemini key')}
 const at=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'});
 /* opt (runner/today.js): lite = the Lite model first, twice when it is busy, and the bigger one only after that; when = when it is read, if not just before the open */
+const NEWS_V=2;   /* raise it when the way news is written changes: the site then reads the news again at its next update */
 async function news(since,follow,syms,opt={}){
  const H=(await headlines(since,syms)).slice(0,70);log(`${H.length} headlines since ${at(since)} New York.`);
  if(!H.length)return null;
@@ -102,9 +103,9 @@ Write plain English: short sentences, no hype, no markdown, no advice to buy or 
    const early=COMING.test(n.h)&&!/\b(to|will|may|might|could|would|set|plans?|planned|planning|expected|about)\b/i.test(w);   /* "Trump to sign bill" told as "Trump signs bill": keep the headline's own words */
    items.push(early?item(n,n.h,clean(x.hits,140)):item(n,w,clean(x.hits,140),x));if(items.length===5)break}
   if(!items.length)throw new Error(`it picked no headline: ${JSON.stringify(o).slice(0,160)}`);
-  return{at:NOW,by:m,items}}
+  return{at:NOW,v:NEWS_V,by:m,items}}
  catch(e){log(`the news is picked without Gemini (${e.message}).`);
-  return{at:NOW,by:'headlines',items:H.filter(n=>!/yahoo|fool/i.test(n.src)&&(GOOD.test(n.src)&&BIG.test(n.h)||n.c>2&&(BIG.test(n.h)||n.sy.length))).slice(0,5).map(n=>item(n))}}}
+  return{at:NOW,v:NEWS_V,by:'headlines',items:H.filter(n=>!/yahoo|fool/i.test(n.src)&&(GOOD.test(n.src)&&BIG.test(n.h)||n.c>2&&(BIG.test(n.h)||n.sy.length))).slice(0,5).map(n=>item(n))}}}
 
 /* ---------- themes and leaders ---------- */
 const MONTH=m=>new Date(m+'-15T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'long'});
@@ -177,5 +178,5 @@ async function main(){
  fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,JSON.stringify(out));
  log(`written: ${out.subject} (${nw?`${nw.items.length} news items by ${nw.by}`:'no news'})`);
  if(TEST)console.log(out.text)}
-module.exports={compose,leaders,headlines,news,watch,gemini};   /* runner/today.js uses leaders, news and watch; runner/tidy.js uses gemini */
+module.exports={NEWS_V,compose,leaders,headlines,news,watch,gemini};   /* runner/today.js uses leaders, news and watch; runner/tidy.js uses gemini */
 if(require.main===module)main().catch(e=>{console.log('::error::Email before the open: '+String(e&&e.stack||e).slice(0,600));process.exitCode=1});
