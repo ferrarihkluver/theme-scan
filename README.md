@@ -103,8 +103,9 @@ after the US close) and again at 12:35 UTC Tuesday to Saturday (8:35 PM Hong Kon
   - **Telegram** (optional): `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
 - Actions > v8 daily signal > Run workflow sends the latest signal now.
 
-`google/v8-signal-gmail.gs` is a Google Apps Script that works out the same signal inside your Google account and
-emails it (no secrets, independent of the GitHub job). It also sends the scanner's morning email and warns when the
+`google/v8-signal-gmail.gs` is a Google Apps Script that emails the signal from your Google account (no secrets). It
+sends the website's own signal (`data/v8/signal.json`), so the email and the site agree; if the GitHub job is behind, it
+works the signal out by itself, from closing prices only. It also sends the scanner's morning email and warns when the
 website stops updating. The v8 page has a "複製 script" box with the setup steps.
 
 ## Setup (once)
