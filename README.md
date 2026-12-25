@@ -44,7 +44,8 @@ notes are in `data/auto/story.json`.
 
 Gemini's free plan allows only a few Flash calls a day (20 in late 2026) but many more Flash-Lite calls: when Flash
 runs out, Flash-Lite writes the notes for the next 3 hours; when both run out, headline notes are written and Gemini
-tries again an hour later (a limit never uses up one of the 3 tries).
+tries again an hour later. The same happens when Google's servers are overloaded: Flash-Lite takes over for that run, and
+if it doesn't answer either, Gemini rests for an hour. Neither a limit nor an overload uses up one of the 3 tries.
 
 Optional: repository variables `GEMINI_MODEL` and `GEMINI_LITE_MODEL` pick the models (defaults `gemini-flash-latest`
 and `gemini-flash-lite-latest`; if Google retires a model, the job switches to the newest Flash model by itself).

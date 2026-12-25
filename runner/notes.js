@@ -23,6 +23,7 @@ const GBASE=process.env.GEMINI_URL||'https://generativelanguage.googleapis.com/v
 const GMODEL=(process.env.GEMINI_MODEL||'').trim()||'gemini-flash-latest';
 /* the free plan allows few Flash calls a day (20 in late 2026) but many more Flash-Lite calls: Lite takes over when Flash runs out */
 const GLITE=(process.env.GEMINI_LITE_MODEL||'').trim()||'gemini-flash-lite-latest';
+const GWAIT=(+process.env.GEMINI_TIMEOUT_S||60)*1e3;   /* a normal answer takes 20 to 40 s */
 const NOW=+process.env.LOOP_NOW||(process.env.FAKE_NOW?Date.parse(process.env.FAKE_NOW):Date.now());
 const MAXJOBS=+process.env.NOTES_MAX||10;      /* notes written per run (each needs 2 or 3 Alpaca requests) */
 const GMAX=+process.env.GEMINI_MAX||6;         /* Gemini calls per run, well inside the free plan */
@@ -223,9 +224,9 @@ function template(J,F,R){const ref=F.sig||F.tr,near=n=>{const a=dayDiff(n.d,ref)
  return{date,what,why,url,src,lesson:J.type==='fail'?'':lessonTpl(J,F),name:J.type==='auto'?nameTpl(J,R):'',compare:J.compare||'',by:'headlines'}}
 
 /* ---------- Gemini ---------- */
-let gCalls=0,gModel=GMODEL,gErr='',gOk=0,gStop=false,gLite=0,gLiteTried=false,gStopAt=0;
+let gCalls=0,gModel=GMODEL,gErr='',gOk=0,gStop=false,gLite=0,gLiteTried=false,gStopAt=0,gBusy=false;
 async function gemini(prompt){
- const call=async m=>{gCalls++;const r=await fetch(`${GBASE}/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',signal:AbortSignal.timeout(90e3),
+ const call=async m=>{gCalls++;const r=await fetch(`${GBASE}/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',signal:AbortSignal.timeout(GWAIT),
    headers:{'content-type':'application/json','x-goog-api-key':GKEY},
    body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.3,responseMimeType:'application/json',maxOutputTokens:8192}})});
   const tx=await r.text();if(!r.ok){const e=new Error(`Gemini ${m} answered HTTP ${r.status}: ${tx.replace(/\s+/g,' ').slice(0,200)}`);e.status=r.status;throw e}
@@ -241,7 +242,14 @@ async function gemini(prompt){
    if(quota){gStop=true;gStopAt=NOW;throw e}
    if(e.status===404||(e.status===400&&/model/i.test(e.message))){if(gModel===GLITE){gStop=true;throw e}
     const alt=await pickModel();if(alt&&alt!==gModel){log(`model ${gModel} is not available, using ${alt}`);gModel=alt;continue}throw e}
-   if(e.status===429||e.status>=500||e instanceof SyntaxError){await sleep(e.status===429?20e3:5e3);continue}
+   /* Gemini is overloaded or doesn't answer (25 Dec 2026: Flash hung or sent HTTP 503 while Flash-Lite answered in seconds):
+      Flash-Lite writes the notes for the rest of this run; when that is overloaded too, Gemini rests for an hour. This is
+      Google's trouble, not the note's, so it doesn't use up one of the note's 3 tries (e.busy) */
+   if(e.name==='TimeoutError'||e.status>=500||(!e.status&&e.cause)){
+    if(gModel!==GLITE&&!gBusy){gBusy=true;log(`Gemini ${gModel} is overloaded (${e.message.slice(0,80)}); ${GLITE} writes the notes in this run.`);gModel=GLITE;i=-1;continue}
+    if(i<2&&e.name!=='TimeoutError'){await sleep(i?15e3:5e3);continue}
+    e.busy=true;gStop=true;gStopAt=NOW;log('Gemini is overloaded; the next try is in an hour.');throw e}
+   if(e.status===429||e instanceof SyntaxError){await sleep(e.status===429?20e3:5e3);continue}
    throw e}}
  throw new Error(gErr||'Gemini failed')}
 /* when the configured model is retired: the newest "flash" text model this key can use */
@@ -300,7 +308,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
    const sfx=` (${(ns.length===2?ns:J.syms.slice(0,2)).join(', ')})`;let w=nm.split(' ');while(w.length>1&&(w.join(' ')+sfx).length>50)w.pop();while(w.length>1&&/^(and|of|the|&|for|with|in|or|to|-)$/i.test(w[w.length-1]))w.pop(); /* the page keeps 50 characters */
    note.name=nm&&nm.split(' ').length<=7&&(w.join(' ')+sfx).length<=50?w.join(' ')+sfx:T.name}
   return note}
- catch(e){log(`Gemini could not write the note for ${J.label}: ${e.message}`);gErr=e.message;if(e.status===429)J.aiTried=false;return null}}
+ catch(e){log(`Gemini could not write the note for ${J.label}: ${e.message}`);gErr=e.message;if(e.status===429||e.busy)J.aiTried=false;return null}}
 
 /* ---------- the work list ---------- */
 (async()=>{
@@ -390,7 +398,7 @@ async function aiNote(J,F,R,T){if(!GKEY||gStop||gCalls>=GMAX)return null;
  /* hindsight lessons for ended waves (Gemini when it can, otherwise from the numbers) */
  for(const key of Object.keys(D.waves)){const a=D.waves[key];if(a.hl===2||(a.hl===1&&!(GKEY&&(a.ht||0)<3&&NOW-(a.htt||0)>3*3600e3)))continue;const J={type:'done',k:a.k,w:a.w,x:a,name:a.name||metaName(a.k),members:[],earlier:a.auto?[]:earlier(a.k).filter(e=>e.tr<a.w[1]),label:`ended wave ${key}`};
   const F=facts(J);let l=null;
-  if(GKEY&&!gStop&&gCalls<GMAX&&Date.now()-T0<BUDGET+60e3){a.ht=(a.ht||0)+1;a.htt=NOW;try{const o=await gemini(hindsightPrompt(J,F,{what:a.cx?a.cx[1]:'',why:a.cx?a.cx[2]:''}));l=clean(o&&o.lesson,500)}catch(e){if(e.status===429)a.ht--;log('Gemini could not write the hindsight lesson: '+e.message)}}
+  if(GKEY&&!gStop&&gCalls<GMAX&&Date.now()-T0<BUDGET+60e3){a.ht=(a.ht||0)+1;a.htt=NOW;try{const o=await gemini(hindsightPrompt(J,F,{what:a.cx?a.cx[1]:'',why:a.cx?a.cx[2]:''}));l=clean(o&&o.lesson,500)}catch(e){if(e.status===429||e.busy)a.ht--;log('Gemini could not write the hindsight lesson: '+e.message)}}
   if(l){a.lesson=l;a.hl=2}else if(!a.hl){a.lesson=hindsight(F);a.hl=1}}
  /* failed signals: keep every one; one that recovered (gone from the page's window) leaves the record */
  const live=new Set();
