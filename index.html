@@ -17,6 +17,7 @@ if(!window.claude){window.__SITE=true;(()=>{
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Theme Scanner</title>
+<script src="i18n.js" data-src="en" data-dict="i18n/scanner.json" data-slot="#nav" data-host></script>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
 <meta name="claude:search" content="A swing-trading theme scanner for US stocks that shows which market themes are early, rising or finished, with leader rankings for each theme. It also holds a clickable quarterly heatmap and a list of about 50 past hot themes from 2015 to 2026 with catalyst, start, peak, end and lessons. Extra tabs hold a TQQQ strategy guide with backtests and a trader study playbook with a day-by-day journal. Plain white layout with a yellow market box, green and red heatmap, and dense tables, like a stock screener or sector rotation dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -357,7 +358,7 @@ function wchart(w){if(!CHD[w.i])return '';const G=chGeom(w.i),{c,ser,n,pw,ph,ly,
  const band=(a,b,cls)=>a<0||b<0||b<=a?'':`<rect x="${lx(a).toFixed(1)}" y="${padT}" width="${(lx(b)-lx(a)).toFixed(1)}" height="${ph}" class="${cls}"/>`;
  const s0=iSig>=0?iSig:iLow,brk=Math.max(iAnc,iB50);
  const bands=w.fail?band(iLow,s0,'bq')+band(s0,brk>=0?brk:iPk,'bf'):band(iLow,s0,'bq')+band(s0,iPk,'bu')+band(iPk,brk>=0?brk:iPk,'bd');
- const labs=[[iLow,'Low',w.tr],[iSig,'Signal',w.sig],[iCore,'Core',w.core],[iPk,w.fail?'Best':'Peak',w.pk],[iAnc,`${w.anc} breaks`,w.ancB],[iB50,w.fail?'Breakdown':'Basket breaks',w.b50]].filter(m=>m[0]>=0&&m[2]).sort((a,b)=>a[0]-b[0]);
+ const labs=[[iLow,'Low',w.tr],[iSig,'Signal',w.sig],[iCore,'Rising',w.core],[iPk,w.fail?'Best':'Peak',w.pk],[iAnc,`${w.anc} breaks`,w.ancB],[iB50,w.fail?'Breakdown':'Basket breaks',w.b50]].filter(m=>m[0]>=0&&m[2]).sort((a,b)=>a[0]-b[0]);
  let lastX=-999,row=0;
  const mks=labs.map(([j,t,d])=>{const x=lx(j);row=(x-lastX<(W<500?80:95))?(row+1)%3:0;lastX=x;const y=H-padB+16+row*14;const ax=Math.min(W-padR-2,Math.max(padL+2,x));const anc=x<padL+50?'start':x>W-padR-50?'end':'middle';
   return `<g class="mk" data-j="${j}" opacity="0"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${padT}" y2="${y-10}" class="ml"/>${ser[0][j]!=null?`<circle cx="${x.toFixed(1)}" cy="${ly(ser[0][j]).toFixed(1)}" r="4" class="md"/>`:''}<text x="${ax.toFixed(1)}" y="${y}" text-anchor="${anc}" class="mt"><tspan class="mtb">${esc(t)}</tspan> ${fmtM(d)}</text></g>`}).join('');
@@ -754,13 +755,13 @@ const aHash=s=>{let h=5381;for(const c of s)h=((h*33)^c.charCodeAt(0))>>>0;retur
 function autoCleanList(a){if(!Array.isArray(a))return[];const seen=new Set();
  return a.filter(d=>d&&typeof d==='object'&&AK.test(d.k)&&!seen.has(d.k)&&seen.add(d.k)).slice(0,60).map(d=>({k:d.k,name:aStr(d.name,60)||'New theme',ind:aStr(d.ind,60),
   t:(Array.isArray(d.t)?d.t:[]).filter(s=>typeof s==='string'&&SYMOK.test(s)).slice(0,20),born:ADAY.test(d.born)?d.born:null,seen:ADAY.test(d.seen)?d.seen:null,src:d.src==='manual'?'manual':'radar',off:!!d.off,
-  nm:aStr(d.nm,50),out:(Array.isArray(d.out)?d.out:[]).filter(s=>typeof s==='string'&&SYMOK.test(s)).slice(0,20),mix:!!d.mix,into:THM[d.into]&&META[d.into]&&!META[d.into].auto?d.into:'',chk:aStr(d.chk,20)}))
+  nm:aStr(d.nm,50),zh:aStr(d.zh,24),out:(Array.isArray(d.out)?d.out:[]).filter(s=>typeof s==='string'&&SYMOK.test(s)).slice(0,20),mix:!!d.mix,into:THM[d.into]&&META[d.into]&&!META[d.into].auto?d.into:'',chk:aStr(d.chk,20)}))
   .filter(d=>d.t.length>=3&&d.born)}
-/* runner/tidy.js checks every automatic theme: d.nm is a plain name, d.out are stocks that only happened to rise at the same
+/* runner/tidy.js checks every automatic theme: d.nm is a plain name (d.zh in Chinese), d.out are stocks that only happened to rise at the same
    time, d.into is the tracked theme it belongs to (its stocks join that one), d.mix means the stocks share no business */
 const aT=d=>d.out&&d.out.length?d.t.filter(s=>!d.out.includes(s)):d.t;
 const shown=k=>!HIDE.has(k)&&!(META[k]&&META[k].mixed);
-function thmSync(){for(const k in THM0)THM[k].t=THM0[k].slice();for(const d of AUTO.list)if(!d.off&&!d.mix&&d.into)for(const s of aT(d))if(!THM[d.into].t.includes(s))THM[d.into].t.push(s)}
+function thmSync(){if(window.tsLang)tsLang.add({to:'zh',n:Object.fromEntries(AUTO.list.filter(d=>d.nm&&d.zh).map(d=>[d.nm,d.zh]))});for(const k in THM0)THM[k].t=THM0[k].slice();for(const d of AUTO.list)if(!d.off&&!d.mix&&d.into)for(const s of aT(d))if(!THM[d.into].t.includes(s))THM[d.into].t.push(s)}
 function autoCleanStory(o){const out={};if(!o||typeof o!=='object')return out;
  for(const k in o){const s=o[k];if(!AK.test(k)||!s||!Array.isArray(s.cx))continue;const url=aStr(s.cx[3],400);
   const cx=c=>{const u=aStr(c[3],400);return[aStr(c[0],30),aStr(c[1],700),aStr(c[2],700),/^https:\/\//.test(u)?u:'',aStr(c[4],80)]};
@@ -1459,7 +1460,7 @@ const MON=JSON.parse(document.getElementById('d-month').textContent);
 const HX0={q:EXP.q[EXP.q.length-1],m:MON.m[MON.m.length-1]};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ST={early:{n:'Early',c:'--early',d:'A 3-day burst fired (3+ liquid names up 4%+ in 3 days, above the 21 EMA, theme beating SPY by 5%+ over 20 days), but fewer than 3 names, or under 40%, are Leading yet. Probe small with tight stops: 7 in 10 bursts fizzle.'},
- core:{n:'Core',c:'--core',d:'3+ names Leading and at least 40% of the liquid group, with the theme basket above its 50 EMA. This is the main trend: take clean setups in the leaders.'},
+ core:{n:'Rising',c:'--core',d:'3+ names Leading and at least 40% of the liquid group, with the theme basket above its 50 EMA. This is the main trend: take clean setups in the leaders.'},
  crowded:{n:'Established',c:'--est',d:'80%+ of liquid names Leading (at least 4) and the basket 15%+ above its 50 EMA. Historically this stage had the best next 60 days, so do not fade it. Watch for crowding and for the anchor stock cracking.'},
  fading:{n:'Fading',c:'--fade',d:'The Leading count fell 40%+ from its recent high, or the basket lost its 50 EMA after broad leadership. Stop new longs. Two-sided traders look for shorts in the most liquid former leaders.'},
  quiet:{n:'Quiet',c:'--quiet',d:'None of the above. Nothing to do until a burst or a Leading cluster shows up.'},

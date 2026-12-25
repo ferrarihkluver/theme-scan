@@ -28,9 +28,9 @@ pre{max-width:100%;max-height:260px;overflow:auto;font-size:11px;background:var(
 ol{padding-left:20px;margin:6px 0}a{color:var(--accent)}
 .pill{display:inline-block;padding:0 8px;border-radius:99px;font-size:12px;background:var(--accent-soft)}
 .chg{color:var(--bad);font-weight:600}
-</style></head><body>
+</style><script src="../i18n.js" data-src="zh" data-dict="i18n/v8.json" data-slot=".wrap > header" data-slot-mode="float"></script></head><body>
 <div class="wrap">
-  <header><h1>v8 每日信號</h1><p class="lede">每個美股交易日收市後自動計，計好會自動寄 Gmail 和推送到 ntfy。規則和「Strategy v8」頁的回測完全一樣。歷史回測規則，不是投資建議。</p></header>
+  <header><h1>v8 每日信號</h1><p class="lede">每個美股交易日收市後自動計，計好會自動寄電郵給你。規則和「Strategy v8」頁的回測完全一樣。歷史回測規則，不是投資建議。</p></header>
   <div id="main"><div class="card">載入中…</div></div>
 </div>
 <script>
@@ -46,7 +46,7 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--accent)}
 
   function chart(s) {
     const h = s.hist || []; if (h.length < 5) return '';
-    const W = 640, H = 200, P = 34, xs = h.map(x => x[1]), lo = Math.min(...xs, s.high * 0.82), hi = Math.max(...xs, s.high) * 1.01;
+    const W = 640, H = 200, P = 42, xs = h.map(x => x[1]), lo = Math.min(...xs, s.high * 0.82), hi = Math.max(...xs, s.high) * 1.01;
     const X = i => P + i * (W - P - 8) / (h.length - 1), Y = v => 8 + (hi - v) * (H - 30) / (hi - lo);
     const line = h.map((x, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(x[1]).toFixed(1)).join('');
     const lv = (s.ladder || []).filter(x => (x.armed || x.held) && x.level >= lo).map(x => `<line x1="${P}" x2="${W - 8}" y1="${Y(x.level)}" y2="${Y(x.level)}" stroke="var(--bad)" stroke-dasharray="3 4" stroke-width="1"/><text x="${W - 10}" y="${Y(x.level) - 3}" text-anchor="end" font-size="10" fill="var(--bad)">撈底 ${x.k}（${Math.round(x.lv * 100)}%）</text>`).join('');
