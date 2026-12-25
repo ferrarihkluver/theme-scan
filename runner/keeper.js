@@ -15,7 +15,8 @@
      KEEPER_MODE=loop    the normal mode (on a branch other than the default one it only logs, like check)
      KEEPER_MODE=check   one check: log what it would start, start nothing
      KEEPER_MODE=test    one check like "check", then really start one keeper run in "noop" mode (proves that starting works)
-     KEEPER_MODE=noop    do nothing */
+     KEEPER_MODE=noop    do nothing
+     KEEPER_MODE=start   the scheduled backup: start a keeper run only if none is waiting or running */
 'use strict';
 const {ny,hm,session,runsOf,dispatchRun,ACTIVE,REPO,runUrl,openAlerts,alert}=require('./market');
 
@@ -84,6 +85,12 @@ async function tick(){const t=now();const{n,w}=await wants(t);
 
 module.exports=(async()=>{
  if(MODE==='noop'){log('Nothing to do (a test run that only proves a run can be started).');return}
+ if(MODE==='start'){let rs;try{rs=await runsOf('keeper.yml',REF)}catch(e){log('Could not read the keeper runs: '+e.message);return}
+  if(rs.some(r=>String(r.id)!==String(process.env.GITHUB_RUN_ID||'')&&ACTIVE.has(r.status))){log('A keeper run is waiting or running: nothing to do.');return}
+  if(DRY){log('No keeper run is waiting or running: a run on the main branch would start one.');return}
+  try{await dispatchRun('keeper.yml',REF,{mode:'loop'});log('No keeper run was waiting or running, so this started one.')}
+  catch(e){console.log('::error::Could not start a keeper run: '+e.message);process.exitCode=1}
+  return}
  log(`Keeper on ${REF}${DRY?': it only logs what it would start':''}.`);
  if(MODE==='check'||MODE==='test'){const n=await tick();log(`Checked at ${hm(n.min)} New York (${n.wd} ${n.day}).`);
   if(MODE==='test'){try{await dispatchRun('keeper.yml',REF,{mode:'noop'});log("Started an empty keeper run: starting runs with this job's token works.")}

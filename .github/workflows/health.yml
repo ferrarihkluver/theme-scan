@@ -2,11 +2,10 @@ name: Daily health check
 
 on:
   schedule:
-    # after the US close, Monday to Friday (UTC): about 6:20 PM New York in winter, 7:20 PM in summer.
-    # The later two are backups in case GitHub skips one; each problem is still reported only once.
-    # A problem makes the check fail, and GitHub emails the repository owner about the failed run.
-    - cron: '20 23 * * 1-5'
-    - cron: '50 23 * * 1-5'
+    # Backups only: the Keeper (keeper.yml) starts this check 2 hours 20 minutes after the close, because GitHub's timer
+    # starts scheduled runs in this repository hours late or not at all. Each problem is reported only once, as a GitHub
+    # issue that GitHub emails to the owner (runner/health.js).
+    - cron: '30 23 * * 1-5'
     - cron: '25 1 * * 2-6'
   workflow_dispatch:
     inputs:

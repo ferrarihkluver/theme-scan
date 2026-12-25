@@ -2,9 +2,11 @@ name: Premarket scan
 
 on:
   schedule:
-    # Starters, Monday to Friday (UTC). The first one that GitHub starts scans every 10 minutes through the whole
-    # premarket window (4:10 to 9:50 AM New York, summer and winter); later starters wait in line as a backup.
-    - cron: '5,35 8-14 * * 1-5'
+    # Backups only: the Keeper (keeper.yml) starts this job on time, because GitHub's timer starts scheduled runs in this
+    # repository hours late or not at all. A run scans every 10 minutes through the premarket window (4:10 to 9:50 AM
+    # New York); a run that starts outside the window stops at once.
+    - cron: '5 9 * * 1-5'
+    - cron: '5 12 * * 1-5'
   workflow_dispatch:
     inputs:
       mode:
