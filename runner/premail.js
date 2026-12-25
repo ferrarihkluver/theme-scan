@@ -96,11 +96,12 @@ ${H.map((n,i)=>`${i+1}. [${at(n.t)}] ${n.src}${n.sy.length?` (${n.sy.join(',')})
 Reply with only a JSON object: {"news":[{"pick": the number of the headline, "what": "1 short sentence: what happened", "hits": "at most 12 words: which sectors, themes or stocks this moves, and whether it helps or hurts them"}]}
 Choose at most 5, the most important first: news that moves the whole market (the Fed, inflation, jobs, tariffs, war, big policy), then news that moves a whole sector or one of the themes, then big single-company news. Leave out opinion, previews, lists of stocks, old stories and anything minor. Never pick two headlines about the same story. Give 3 to 5; fewer only when fewer than 3 headlines are real news.
 Write plain English: short sentences, no hype, no markdown, no advice to buy or sell. Use only what the headlines say; never invent numbers, names or events. Leave "hits" empty if the headline does not make it clear.`,opt.lite?[MODELS[1],MODELS[1],MODELS[0]]:[...MODELS,MODELS[1]]);
-  const used=new Set(),items=[];for(const x of Array.isArray(o&&o.news)?o.news:[]){const i=Math.round(+(x&&x.pick))-1,n=H[i],w=clean(x&&x.what,260);if(!n||used.has(i)||w.length<15)continue;used.add(i);items.push(item(n,w,clean(x.hits,140)));if(items.length===5)break}
+  const used=new Set(),items=[];for(const x of Array.isArray(o)?o:Array.isArray(o&&o.news)?o.news:[]){   /* Lite sometimes sends the list without the object around it */
+   const i=Math.round(+(x&&x.pick))-1,n=H[i],w=clean(x&&x.what,260);if(!n||used.has(i)||w.length<15)continue;used.add(i);items.push(item(n,w,clean(x.hits,140)));if(items.length===5)break}
   if(!items.length)throw new Error(`it picked no headline: ${JSON.stringify(o).slice(0,160)}`);
   return{at:NOW,by:m,items}}
  catch(e){log(`the news is picked without Gemini (${e.message}).`);
-  return{at:NOW,by:'headlines',items:H.filter(n=>!/yahoo|fool/i.test(n.src)&&GOOD.test(n.src)&&BIG.test(n.h)||n.c>2).slice(0,5).map(n=>item(n))}}}
+  return{at:NOW,by:'headlines',items:H.filter(n=>!/yahoo|fool/i.test(n.src)&&(GOOD.test(n.src)&&BIG.test(n.h)||n.c>2&&(BIG.test(n.h)||n.sy.length))).slice(0,5).map(n=>item(n))}}}
 
 /* ---------- themes and leaders ---------- */
 const MONTH=m=>new Date(m+'-15T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'long'});
