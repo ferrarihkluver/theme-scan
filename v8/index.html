@@ -197,18 +197,20 @@ details.more[open] > summary { margin-bottom: 4px; }
 .acts { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .act { border-bottom: 1px solid var(--line); }
 .act[hidden] { display: none; }
-.acth { width: 100%; font: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; padding: 10px 6px; display: grid; grid-template-columns: 8.4em minmax(0, 1fr) auto 1em; grid-template-areas: "dt ty am ch" ". sub sub sub"; gap: 3px 12px; align-items: baseline; border-radius: 6px; }
+.acth { width: 100%; font: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; padding: 10px 6px; display: grid; grid-template-columns: 8.4em minmax(0, 1fr) auto 1em; grid-template-areas: "dt ty am ch" ". st st st" ". sub sub sub"; gap: 4px 12px; align-items: baseline; border-radius: 6px; }
 .acth:hover { background: var(--bg); }
 .acth .dt { grid-area: dt; font-variant-numeric: tabular-nums; font-size: 13.5px; color: var(--muted); white-space: nowrap; }
 .acth .ty { grid-area: ty; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; min-width: 0; }
 .acth .q { font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .acth .am { grid-area: am; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.acth .st { grid-area: st; display: flex; gap: 3px 12px; align-items: baseline; flex-wrap: wrap; min-width: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.acth .st .part { font-size: 13px; color: var(--muted); }
 .acth .sub { grid-area: sub; font-size: 13px; color: var(--muted); min-width: 0; }
 .acth .ch { grid-area: ch; color: var(--muted); transition: transform .15s; justify-self: end; }
 .acth[aria-expanded="true"] .ch { transform: rotate(90deg); }
 .act.m .acth .am { color: var(--muted); font-weight: 500; }
 @media (max-width: 560px) {
-  .acth { grid-template-columns: minmax(0, 1fr) auto 1em; grid-template-areas: "dt am ch" "ty ty ty" "sub sub sub"; }
+  .acth { grid-template-columns: minmax(0, 1fr) auto 1em; grid-template-areas: "dt am ch" "ty ty ty" "st st st" "sub sub sub"; }
 }
 .actb { padding: 6px 6px 18px; display: grid; gap: 14px; min-width: 0; }
 .actb[hidden] { display: none; }
@@ -532,7 +534,7 @@ table.calc tr.tot td { border-top: 2px solid var(--fg); }
         <p class="how">可以同時揀幾類，例如買入加賣出；再撳一次取消，撳「全部」看所有動作。</p>
         <p class="dnote" id="sellSum"></p>
         <p class="hint" id="adjNote" hidden>TQQQ 價格和股數已按之後的拆股和派息調整到 2026-10-26 的單位，所以早年的價錢看起來很低、股數很多；每筆的美元金額是真實的。</p>
-        <p class="how">撳任何一行可以打開那一次的全部資料：成交價、股數、手續費、持倉前後、賺蝕，以及觸發那次買賣的指標數值和計算。</p>
+        <p class="how">每一行都有那次之後的帳戶總值；賣出會寫這次賺或蝕幾多（對比賣出那批股票的平均成本），以及是賣出一部分還是全部賣出。撳任何一行可以打開那一次的全部資料：成交價、股數、手續費、持倉前後、賺蝕，以及觸發那次買賣的指標數值和計算。</p>
         <ol class="acts" id="acts"></ol>
         <div class="fields"><button type="button" class="btn" id="actMore" hidden></button></div>
       </section>
@@ -1343,15 +1345,19 @@ function actTitle(a) {
 }
 function actHead(a, idx) {
   const x = a.x, d = X.D[a.i], [ty, note] = actTitle(a);
-  let am = '', sub = '';
+  let am = '', sub = '', st = '';
   if (x) {
-    am = Math.abs(x.dT) >= 1 ? `<span class="${a.t === 'b' ? '' : 'bad'}">${a.t === 'b' ? '' : '−'}${money(Math.abs(x.dT))}</span>` : Math.abs(x.dB) >= 1 ? `債券 ${signed(x.dB)}` : '';
+    am = Math.abs(x.dT) >= 1 ? `<span class="${a.t === 'b' ? '' : 'bad'}">${a.t === 'b' ? '買入' : '賣出'} ${money(Math.abs(x.dT))}</span>` : Math.abs(x.dB) >= 1 ? `債券 ${signed(x.dB)}` : '';
     if (a.kind === 'mo') am = Math.abs(x.dT) >= 1 ? money(Math.abs(x.dT)) : `+${money(x.dep)}`;
     const tg = a.kind === 'mo' || a.kind === 'start' || isNaN(x.prevT) ? `目標 ${p0(x.xT)}` : `目標 ${p0(x.prevT)} → ${p0(x.xT)}`;
     const why = a.R.length ? [...new Set(a.R.map(r => shortLab(r[0])))].join('、') : a.kind === 'lad' ? `納指盤中跌到第 ${x.k + 1} 段價位` : a.kind === 'rebal' ? '月初倉位偏離目標超過 10%' : a.kind === 'start' ? '按開始日的目標買入' : a.kind === 'mo' ? (Math.abs(x.dT) >= 1 || Math.abs(x.dB) >= 1 ? '新錢按目標分配' : '留作現金') : '';
-    sub = `${tg}・${why}・帳戶 ${money(x.V)}`;
+    sub = `${tg}・${why}`;
+    // a sale: what it made against the average cost of the shares sold, and whether it was part of the position or all of it
+    if (x.pnl !== null) { const win = Math.round(x.pnl) >= 0, all = x.shA * x.pxT < 0.5;
+      st = `<span class="pnl ${win ? 'g' : 'r'}">${win ? '賺' : '蝕'} ${money(Math.abs(x.pnl))}${x.pctPos === null ? '' : `（${pct(x.pctPos)}）`}</span><span class="part">${all ? '全部賣出' : `賣出一部分（手上股數的 ${p0(-x.sh / x.shB)}）`}</span>`; }
   } else sub = note;
-  return `<button type="button" class="acth" aria-expanded="false" data-n="${idx}"><span class="dt">${d}（${wday(d)}）</span><span class="ty">${ty}</span><span class="am">${am}</span><span class="ch" aria-hidden="true">›</span><span class="sub">${sub}</span></button><div class="actb" hidden></div>`;
+  st += `<span>帳戶總值 <b>${money(x ? x.V : res.o.d8[a.i - res.s])}</b></span>`;
+  return `<button type="button" class="acth" aria-expanded="false" data-n="${idx}"><span class="dt">${d}（${wday(d)}）</span><span class="ty">${ty}</span><span class="am">${am}</span><span class="ch" aria-hidden="true">›</span><span class="st">${st}</span><span class="sub">${sub}</span></button><div class="actb" hidden></div>`;
 }
 function renderActs(append) {
   const list = res.f.size ? res.A.filter(a => [...res.f].some(k => a.cat.has(k))) : res.A, lim = Math.min(list.length, res.lim), box = $('acts');
