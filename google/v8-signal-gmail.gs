@@ -1,11 +1,13 @@
 /**
  * Strategy v8 daily signal, worked out inside Google (Apps Script) and emailed to you by Gmail.
- * Works on its own: it does not need the GitHub job.
+ * It emails the website's own signal, so the email and the site always agree. If GitHub's cloud job is behind,
+ * it does not need it: it works the signal out by itself.
  *
  * Each run it:
  *   1. reads the v8 page's own signal code and stored Nasdaq-100 history from the theme-scan repository,
  *   2. adds the newer days from FRED (official Nasdaq-100 close, 10-year yield),
- *   3. works out the target TQQQ % for the next US trading day and emails it to you.
+ *   3. works out the target TQQQ % for the next US trading day,
+ *   4. emails the website's signal (data/v8/signal.json) when it is as new as that, else its own.
  * It emails once per new signal (and again only if a later run gets a different answer).
  * It also emails the Theme scanner's morning summary (new signals, stage changes, top themes) once per US trading day.
  * The website's cloud job writes that text after the US close (data/mail/daily.json).
@@ -19,7 +21,7 @@
  *   3. Done. It runs every day at about 7 AM and 9 PM Hong Kong time.
  *   Run "sendNow" any time to get the latest signal and scanner summary by email again.
  *
- * Optional, better 撈底 (ladder) fills in a crash: Project Settings (gear) > Script Properties > add
+ * Optional, better 撈底 (ladder) fills in a crash when it has to work alone: Project Settings (gear) > Script Properties > add
  * ALPACA_KEY_ID and ALPACA_SECRET_KEY. Then the open and intraday low come from QQQ on Alpaca, like the backtest.
  * Without them the script only sees closes, so on a day when a ladder order fills only intraday it
  * cannot see that fill (it says so in the email when the ladder is active).
@@ -39,20 +41,40 @@ function runDaily() { v8Run_(false); }
 function v8Run_(force) {
   const me = Session.getActiveUser().getEmail(), props = PropertiesService.getUserProperties();
   scanMail_(me, props, force);
+  const site = siteSignal_();
   let r;
   try { r = v8Compute_(); }
   catch (e) {
-    const day = Utilities.formatDate(new Date(), 'Asia/Hong_Kong', 'yyyy-MM-dd');
-    if (force || props.getProperty('errDay') !== day) { props.setProperty('errDay', day); GmailApp.sendEmail(me, 'v8 信號：今日計唔到', String(e && e.stack || e) + '\n\n' + PAGE); }
-    return;
+    r = null;
+    /* the site's signal stands in, unless a newer US trading day is already over */
+    if (!site || site.next < Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd')) {
+      const day = Utilities.formatDate(new Date(), 'Asia/Hong_Kong', 'yyyy-MM-dd');
+      if (force || props.getProperty('errDay') !== day) { props.setProperty('errDay', day); GmailApp.sendEmail(me, 'v8 信號：今日計唔到', String(e && e.stack || e) + '\n\n' + PAGE); }
+      return;
+    }
   }
-  siteCheck_(r.asof, me, props);
+  siteCheck_(r && (!site || r.asof > site.asof) ? r.asof : site.asof, me, props);
+  /* the site's signal also has the calendar and QQQ's intraday prices, so it wins unless it is older */
+  if (site && (!r || site.asof >= r.asof)) r = site;
+  else r.text += '\n註：網站的信號未更新，這封是 Google 自己計的。';
+  if (!force && r.asof < String(props.getProperty('lastAsof') || '')) return;
   const key = r.asof + '|' + Math.round(r.target * 1000) + '|' + r.alloc;
   if (!force && props.getProperty('lastKey') === key) return;
   const fix = !force && props.getProperty('lastAsof') === r.asof;
   const lines = r.text.split('\n');
   GmailApp.sendEmail(me, (fix ? '🔁 更正 ' : '') + lines[1] + '｜' + lines[0], (fix ? '🔁 更正（重新計的結果不同）\n' : '') + r.text);
   props.setProperty('lastKey', key); props.setProperty('lastAsof', r.asof);
+}
+
+/* the signal the website shows, or null when it can't be read or is incomplete */
+function siteSignal_() {
+  try {
+    const s = JSON.parse(get_(REPO + 'data/v8/signal.json?t=' + Date.now()));
+    const day = /^\d{4}-\d\d-\d\d$/;
+    if (!s || !day.test(s.asof || '') || !day.test(s.next || '') || typeof s.target !== 'number' || !isFinite(s.target) || !s.alloc) return null;
+    if (typeof s.text !== 'string' || s.text.split('\n').length < 3) return null;
+    return {asof: s.asof, next: s.next, target: s.target, alloc: s.alloc, text: s.text};
+  } catch (e) { return null; }
 }
 
 /* the scanner's morning email: the cloud job writes it after each US close, this sends it once */
@@ -96,6 +118,22 @@ function csv_(t) { const o = []; t.trim().split(/\r?\n/).slice(1).forEach(l => {
 function day_(ms) { return new Date(ms).toISOString().slice(0, 10); }
 function addDays_(d, k) { return day_(Date.parse(d + 'T00:00:00Z') + k * 864e5); }
 
+/* full-day New York Stock Exchange holidays, by rule */
+function holiday_(d) {
+  const y = +d.slice(0, 4), wd = x => new Date(x + 'T00:00:00Z').getUTCDay();
+  const nth = (m, w, n) => { let x = y + '-' + m + '-01'; while (wd(x) !== w) x = addDays_(x, 1); return addDays_(x, 7 * (n - 1)); };
+  const near = x => wd(x) === 6 ? addDays_(x, -1) : wd(x) === 0 ? addDays_(x, 1) : x;
+  const ny = y + '-01-01', memorial = nth('05', 1, 5);
+  /* Easter Sunday (Gregorian calendar); the market closes on Good Friday, two days before */
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, k = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+  const easter = y + '-0' + Math.floor(k / 31) + '-' + ('0' + (k % 31 + 1)).slice(-2);
+  return [wd(ny) === 0 ? addDays_(ny, 1) : ny, nth('01', 1, 3), nth('02', 1, 3), addDays_(easter, -2),
+    memorial.slice(5, 7) === '05' ? memorial : addDays_(memorial, -7), near(y + '-06-19'), near(y + '-07-04'),
+    nth('09', 1, 1), nth('11', 4, 4), near(y + '-12-25')].indexOf(d) >= 0;
+}
+function nextSession_(d) { do d = addDays_(d, 1); while ([0, 6].indexOf(new Date(d + 'T00:00:00Z').getUTCDay()) >= 0 || holiday_(d)); return d; }
+
 function loadSigCore_() {
   const h = get_(REPO + 'v8/index.html');
   const parts = h.split('<script>').map(s => s.split('</script>')[0]);
@@ -135,7 +173,7 @@ function v8Compute_() {
     S.O.push(q && isFinite(k) ? q.o * k / prev : 1); S.L.push(q && isFinite(k) ? q.l * k / prev : Math.min(1, x[1] / prev));
   });
   const last = S.D.length - 1, asof = S.D[last];
-  let next = addDays_(asof, 1); while ([0, 6].indexOf(new Date(next + 'T00:00:00Z').getUTCDay()) >= 0) next = addDays_(next, 1);
+  const next = nextSession_(asof);
   S.D.push(next); S.C.push(S.C[last]); S.O.push(1); S.L.push(1);
 
   const G = SC.build(S), i = S.D.length - 1, j = i - 1, tgt = G.tgt[i], prevT = G.tgt[j];
