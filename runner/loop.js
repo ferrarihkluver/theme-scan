@@ -1,5 +1,5 @@
 /* Keeps a cloud job going through its market window, so one late or skipped GitHub schedule can't stop the day.
-     node runner/loop.js refresh     prices, stages, radar, new themes, leaders, catalyst notes:
+     node runner/loop.js refresh     prices, stages, radar, new themes, leaders, catalyst notes, the morning email:
                                      every 10 minutes from 9:25 AM to 4:35 PM New York
      node runner/loop.js premarket   premarket scan: every 10 minutes from 4:10 to 9:50 AM New York
    LOOP_MODE=once runs one update now (even when the market is closed) and stops.
@@ -16,7 +16,7 @@ const {ny:nyAt,hm,session:calendar,runsOf,dispatchRun,ACTIVE}=require('./market'
 const ROOT=path.resolve(__dirname,'..');
 const JOB=process.argv[2]||'refresh';
 const JOBS={
- refresh:{scripts:['runner/run.js','runner/notes.js'],from:-5,to:35,add:['data','state'],msg:'Prices',offset:4},
+ refresh:{scripts:['runner/run.js','runner/notes.js','runner/daily.js'],from:-5,to:35,add:['data','state'],msg:'Prices',offset:4},
  premarket:{scripts:['runner/premarket.js'],pre:true,add:['data/live/pre.json'],msg:'Premarket',offset:7},
 };
 const CFG=JOBS[JOB];if(!CFG){console.log(`::error::unknown job "${JOB}"`);process.exit(1)}
