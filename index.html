@@ -188,6 +188,11 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
 .rhow{margin-top:12px}.rhow p{max-width:80ch}.rhow summary{cursor:pointer;font-weight:600}
 .lgd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:10px 0 4px}.lgd span{display:inline-flex;align-items:center;gap:6px}.lgd i{width:18px;height:8px;border-radius:2px;display:inline-block;flex:none}
 .live{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px;font-size:14px;min-height:36px}.live .t,.live select{min-height:36px;font-size:14px;padding:5px 10px}.live label{display:inline-flex;align-items:center;gap:6px}
+/* shorter page on a phone: long lists show their first rows, the running wave's card opens on a tap */
+.mo,.back{display:none}
+@media(max-width:900px){.col .chip.mb:not(.sel),.rgrid .rc.mb{display:none}.col.all .chip.mb,.rgrid.all .rc.mb{display:block}.mo{display:block;width:100%;min-height:40px;font-size:14px}.back{display:inline-block;min-height:36px;font-size:14px;padding:5px 10px}}
+@media(max-width:700px){.dsk{display:none}}
+.curw>summary{cursor:pointer}.curw>summary h2{display:inline}
 .live .lvr{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-left:auto}
 .lvt{flex-basis:100%;display:grid;grid-template-columns:max-content 1fr;gap:2px 14px;margin:2px 0 0;font-variant-numeric:tabular-nums}.lvt dt{color:var(--mute)}.lvt dd{margin:0}
 .lvlog{flex-basis:100%;min-width:0;overflow-x:auto}
@@ -231,7 +236,7 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
  <div class="top">
   <div>
    <h1>Theme scanner</h1>
-   <p class="mute small" style="margin-top:8px" id="sub">US stocks on NYSE and Nasdaq. A stock counts only when it trades $50M or more a day (20-day average).</p>
+   <p class="mute small dsk" style="margin-top:8px" id="sub">US stocks on NYSE and Nasdaq. A stock counts only when it trades $50M or more a day (20-day average).</p>
    <div class="live" id="live"></div><div id="apbox"></div>
   </div>
   <div class="mkt" id="mkt"></div>
@@ -243,8 +248,10 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
 <section class="view" id="v-scanner">
  <section class="lbnow" id="lbnow" aria-label="Market leaders this month"></section>
  <section class="lbnow bearnow off" id="bearnow" aria-label="Bear market relative strength scan"></section>
- <p class="small mute" style="margin-top:12px">Click a theme to see why it sits in that stage and which stocks lead it. The colour strip under each theme shows its stage over the last 60 trading days: oldest on the left, today on the right, one block per 3 days. <span id="nq"></span></p>
+ <details class="rhow small" id="bkey"><summary>How to read the board: stages and colours</summary>
+ <p class="small mute" style="margin-top:8px">Click a theme to see why it sits in that stage and which stocks lead it. The colour strip under each theme shows its stage over the last 60 trading days: oldest on the left, today on the right, one block per 3 days. <span id="nq"></span></p>
  <div class="lgd small" aria-label="Colour key"><b>Colour key</b><span><i style="background:var(--early)"></i>Early: a burst fired, few stocks Leading yet</span><span><i style="background:var(--core)"></i>Rising: 3+ stocks and 40%+ Leading</span><span><i style="background:var(--est)"></i>Established: 80%+ Leading, stretched</span><span><i style="background:var(--fade)"></i>Fading: Leading count down 40%+ or basket below 50 EMA</span><span><i style="background:var(--quiet)"></i>Quiet: no move</span><span><i style="background:var(--thin)"></i>Too few liquid stocks</span></div>
+ </details>
  <div class="board" id="board"></div>
  <section class="radar" id="radar"></section>
  <div class="detail" id="detail"></div>
@@ -1016,6 +1023,8 @@ function autoStoryHTML(w){const m=META[w.k];if(!m||!m.auto)return '';const p=AUT
  const nl=p.news.slice(0,6).map(n=>`<li><a href="${esc(n[3])}" target="_blank" rel="noopener">${esc(n[0])}</a> <span class="mute">${esc(n[1])}, ${esc(fmtD(n[2]))}</span></li>`).join('');
  return `${nl?`<h3>Latest headlines on its leaders</h3><ul class="small anews">${nl}</ul>`:''}${s?'':window.__SITE?'<p class="small mute">The catalyst note is written in the cloud after the next price update.</p>':`<p class="small"><button type="button" class="t" data-aw="${esc(w.k)}">Write the catalyst note with Claude</button> <span class="mute" data-awo="${esc(w.k)}"></span></p>`}`}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-aw]');if(b){autoWrite(b.dataset.aw,b,b.parentElement.querySelector('[data-awo]'));return}
+ if(e.target.closest('button[data-rall]')){radAll=!radAll;radarUI();return}
+ if(e.target.closest('button[data-back]')){document.getElementById('board').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
  const a=e.target.closest('button[data-aadd]');if(a){a.disabled=true;autoAdd(+a.dataset.aadd);return}
  const o=e.target.closest('button[data-aoff]');if(o){autoOff(o.dataset.aoff)}});
 
@@ -1279,11 +1288,12 @@ async function radarRefresh(e){
  const R=radarScan([RAW,RU],UNIV,autoTHM(),NAMES());R.at=Date.now();EXP.radar=R;radarAt=R.at;LV.rerr=null;radarUI()}
 
 /* ---------- new theme radar view ---------- */
+let radAll=false;
 function radarUI(){const el=document.getElementById('radar');if(!el)return;const R=EXP.radar;
  if(!R||!Array.isArray(R.groups)){el.innerHTML='';return}
- const card=(g,gi)=>{const trk=AUTO.list.find(d=>!d.off&&d.t.filter(s=>g.m.some(x=>x[0]===s)).length>=Math.max(2,Math.ceil(Math.min(d.t.length,g.m.length)*0.4)));const nm=g.ishare>=2&&g.name?g.name:'Mixed industries';const tr=g.m.filter(x=>x[7]);
+ const more=R.groups.length>2,all=radAll;const card=(g,gi)=>{const trk=AUTO.list.find(d=>!d.off&&d.t.filter(s=>g.m.some(x=>x[0]===s)).length>=Math.max(2,Math.ceil(Math.min(d.t.length,g.m.length)*0.4)));const nm=g.ishare>=2&&g.name?g.name:'Mixed industries';const tr=g.m.filter(x=>x[7]);
   const tip=x=>`${x[0]}: ${x[1]>0?'+':''}${x[1]}% vs SPY over 20 days, ${x[2]==null?'n/a':(x[2]>0?'+':'')+x[2]+'%'} in 5 days, ${x[3]?'Leading':'not Leading yet'}, last burst ${x[4]?fmtD(x[4]):'none'}, $${x[5]}M a day, ${x[6]}% from its 1-year high${x[7]&&META[x[7]]?`, in your ${META[x[7]].name} theme`:''}`;
-  return `<div class="rc" style="--c:var(${g.conf?'--core':'--early'})"><div class="rt"><b>${esc(nm)}</b><span class="rtag" style="--c:var(${g.conf?'--core':'--early'})">${g.conf?'Confirmed':'Forming'}</span></div>
+  return `<div class="rc${gi>=2?' mb':''}" style="--c:var(${g.conf?'--core':'--early'})"><div class="rt"><b>${esc(nm)}</b><span class="rtag" style="--c:var(${g.conf?'--core':'--early'})">${g.conf?'Confirmed':'Forming'}</span></div>
   <p class="small mute">${g.seen<=1?'New today':`Seen on ${esc(g.seen)} of the last 11 days`} · ${pc(g.rs)} vs SPY 20d · ${esc(g.lead)}/${g.m.length} Leading · ${esc(g.cob)} burst this week</p>
   <div class="rm">${g.m.slice(0,12).map(x=>`<span class="rk${x[3]?' ld':''}" title="${esc(tip(x))}">${esc(x[0])} <i class="${x[1]>=0?'pos':'neg'}">${x[1]>0?'+':''}${esc(x[1])}%</i></span>`).join('')}${g.m.length>12?`<span class="mute small">+${g.m.length-12} more</span>`:''}</div>
   ${tr.length?`<p class="small mute">Already in your themes: ${tr.map(x=>`${esc(x[0])} (${esc(META[x[7]]?META[x[7]].name:x[7])})`).join(', ')}</p>`:''}
@@ -1291,8 +1301,8 @@ function radarUI(){const el=document.getElementById('radar');if(!el)return;const
   ${trk?`<p class="small"><span class="nt">Tracked</span> as ${esc(META[trk.k]?META[trk.k].name:trk.name)}</p>`:DB?`<p class="small"><button type="button" class="t" data-aadd="${gi}">Track as a theme</button></p>`:''}</div>`};
  const when=(R.at?`updated ${esc(fullT(R.at))}`:R.asof?`as of ${esc(fmtD(R.asof))}`:'')+(LV.rload?` · loading the wider market on this Mac: ${esc(LV.rload[0])} of ${esc(LV.rload[1])} stocks (it fills in over the next runs)`:'');
  el.innerHTML=`<div class="rh"><h2>New theme radar</h2><span class="mute small">${when}${LV.rerr?' · last update failed: '+esc(LV.rerr):''}</span></div>
- <p class="small">Groups of liquid NYSE and Nasdaq stocks, mostly outside your ${themes.length} themes, that are breaking out together. <b>Confirmed</b> groups showed up on at least 3 of the previous 5 days. <b>Forming</b> groups are newer and more often noise. A Confirmed group seen on 4 or more of the last 11 days, mostly from one industry, is added as a theme by itself: it then shows up in the columns above and in Theme history like any other theme. You can also add a group with Track as a theme. Hover a stock for its numbers.</p>
- ${R.groups.length?`<div class="rgrid">${R.groups.map(card).join('')}</div>`:'<p class="mute small">No new group is breaking out together right now.</p>'}
+ <p class="small">Groups of liquid NYSE and Nasdaq stocks, mostly outside your ${themes.length} themes, that are breaking out together. <span class="dsk"><b>Confirmed</b> groups showed up on at least 3 of the previous 5 days. <b>Forming</b> groups are newer and more often noise. A Confirmed group seen on 4 or more of the last 11 days, mostly from one industry, is added as a theme by itself: it then shows up in the columns above and in Theme history like any other theme. You can also add a group with Track as a theme. Hover a stock for its numbers.</span></p>
+ ${R.groups.length?`<div class="rgrid${all?' all':''}">${R.groups.map(card).join('')}</div>${more?`<button type="button" class="t mo" data-rall="1" style="margin-top:10px">${all?'Show 2 groups':`Show all ${R.groups.length} groups`}</button>`:''}`:'<p class="mute small">No new group is breaking out together right now.</p>'}
  <details class="rhow small"><summary>How the radar works and how well it tested</summary><p>About 2,000 NYSE and Nasdaq stocks that trade $50M+ a day are checked. First the moves the whole market shares are taken out (the 3 biggest market-wide patterns in daily returns over the last 60 days), so what is left is what a group does on its own. Stocks above their 50 EMA that beat SPY by 10%+ over 20 days and had a 3-day burst (+4%) in the last 2 weeks are grouped when those leftover daily moves line up. A group shows here when it has 3+ stocks, beats SPY by 15%+ on average, 2+ of them burst in the last 5 days, and no more than half are already in one of your themes.</p><p>Test: run on every trading day from June 2024 to December 2026 with no theme list at all, it found 14 of 15 hot theme waves, including quantum, optics, memory, neoclouds, uranium, rare earths, space and cybersecurity. Forming groups usually appeared within a few days of the scanner's own first burst signal, and Confirmed groups about a week later. It missed space in September 2024. It also flags groups that go nowhere, so treat it as a list of charts to check, not a buy list. ${window.__SITE?'Here it updates in the cloud about every 10 minutes while the market is open':'In the Mac app it updates every 10 minutes while the market is open'}, and strong groups are added as themes by themselves.</p></details>`}
 
 /* status line: exact day, time and second of the last and next update */
@@ -1467,11 +1477,13 @@ document.getElementById('foot').textContent=window.__SITE?`Data: daily prices th
 }
 hdr();
 
-/* board */
+document.getElementById('bkey').open=!matchMedia('(max-width:700px)').matches;
+/* board: on a phone each column shows its top 5 themes until its button is pressed */
+const colAll=new Set();
 function board(){
  const COLS=[{n:'Early',c:'--early',s:['early'],e:'No theme is in its early stage right now.'},{n:'Rising in the wave',c:'--core',s:['core','crowded'],e:'No theme is rising right now.'},{n:'Finished or breaking down',c:'--fade',s:['fading'],e:'No theme has just finished.'}];
- const cols=COLS.map(col=>{const list=themes.filter(t=>col.s.includes(t.stage)).sort((a,b)=>b.rs20-a.rs20);
-  return `<div class="col" style="--c:var(${col.c})"><div class="colh"><b>${col.n}</b><span>${list.length}</span></div>${list.map(t=>`<button class="chip${sel===t.k?' sel':''}" data-k="${esc(t.k)}" style="--c:var(${ST[t.stage].c})"><span class="n">${META[t.k].auto?'<span class="nt">New</span> ':''}${esc(t.name)}${t.stage==='crowded'?' <small class="mute">· Established</small>':''}</span><span class="m"><span>vs SPY 20d ${pc(t.rs20)}</span><span>${t.lead}/${t.liq} Lead</span></span><span class="strip">${strip(t.k)}</span></button>`).join('')||`<p class="small mute">${col.e}</p>`}</div>`}).join('');
+ const cols=COLS.map((col,ci)=>{const list=themes.filter(t=>col.s.includes(t.stage)).sort((a,b)=>b.rs20-a.rs20);
+  return `<div class="col${colAll.has(ci)?' all':''}" style="--c:var(${col.c})"><div class="colh"><b>${col.n}</b><span>${list.length}</span></div>${list.map((t,i)=>`<button class="chip${sel===t.k?' sel':''}${i>=5&&list.length>6?' mb':''}" data-k="${esc(t.k)}" style="--c:var(${ST[t.stage].c})"><span class="n">${META[t.k].auto?'<span class="nt">New</span> ':''}${esc(t.name)}${t.stage==='crowded'?' <small class="mute">· Established</small>':''}</span><span class="m"><span>vs SPY 20d ${pc(t.rs20)}</span><span>${t.lead}/${t.liq} Lead</span></span><span class="strip">${strip(t.k)}</span></button>`).join('')||`<p class="small mute">${col.e}</p>`}${list.length>6?`<button type="button" class="t mo" data-all="${ci}">${colAll.has(ci)?'Show the top 5':`Show all ${list.length} themes`}</button>`:''}</div>`}).join('');
  const nq=themes.filter(t=>t.stage==='quiet'||t.stage==='na').length;
   document.getElementById('board').innerHTML=cols;
  document.getElementById('nq').textContent=`${nq} other themes have no active move and are hidden.`;
@@ -1484,6 +1496,7 @@ function score(mem){const liq=mem.filter(m=>m.dv>=50);if(!liq.length)return[];
  sc=liq.map((m,i)=>style==='martin'?dv[i]+r20[i]+r60[i]:style==='qulla'?tg[i]+nr[i]+.5*r60[i]:style==='tobi'?tb[i]:r20[i]+r60[i]+tg[i]+.5*nr[i]+.5*tb[i]);
  return liq.map((m,i)=>({...m,sc:sc[i]})).sort((x,y)=>y.sc-x.sc)}
 function curWave(k){const c=WV.filter(w=>w.k===k&&!w.fail&&!w.ancB&&!w.b50&&(w.cur||(META[k]&&META[k].auto))).sort((a,b)=>dnum(a.tr)-dnum(b.tr));return c.length?c[c.length-1]:null}
+let waveOpen=false;   /* on a phone the running wave's card stays closed until it is tapped */
 function detail(){
  const el=document.getElementById('detail');
  if(!sel){el.innerHTML='<p class="mute">Pick a theme above to see its leaders and signals.</p>';return}
@@ -1499,7 +1512,7 @@ function detail(){
  const past=WV.filter(w=>w.k===t.k&&isH(w)&&(w.ancB||w.b50)),nfail=WV.filter(w=>w.k===t.k&&w.fail).length;
  const cw=curWave(t.k);const ranked=score(t.mem);const rk=new Set(ranked.map(m=>m.s));
  const rows=ranked.concat(t.mem.filter(m=>!rk.has(m.s)).sort((a,b)=>b.dv-a.dv));
- el.innerHTML=`<div class="dh"><h2 style="margin:0">${esc(t.name)}</h2><span class="tag" style="--c:var(${s.c})">${s.n}</span>${t.etf?`<span class="mute small">ETF ${esc(t.etf)} 20 days ${pc(t.etfR20)}</span>`:''}</div>
+ el.innerHTML=`<div class="dh"><button type="button" class="t back" data-back="1">↑ All themes</button><h2 style="margin:0">${esc(t.name)}</h2><span class="tag" style="--c:var(${s.c})">${s.n}</span>${t.etf?`<span class="mute small">ETF ${esc(t.etf)} 20 days ${pc(t.etfR20)}</span>`:''}</div>
  <p style="margin-top:6px">${esc(s.d)}</p>${META[t.k].auto?`<p class="small"><span class="nt">New</span> ${META[t.k].src==='manual'?'Added by you from the new theme radar':'Found automatically by the new theme radar'} on ${esc(fmtD(META[t.k].born))}. Its wave, leaders and headlines are below and in Theme history. <button type="button" class="t" data-aoff="${esc(t.k)}">Stop tracking</button></p>`:''}
  <div class="grid2"><div>
   <div class="figs"><div class="fig1"><b>${t.lead} of ${t.liq}</b><span>liquid names Leading</span></div><div class="fig1"><b>${pc(t.rs20)}</b><span>vs SPY, 20 days</span></div><div class="fig1"><b>${pc(t.offHi)}</b><span>basket from 1-year high</span></div></div>
@@ -1511,13 +1524,13 @@ function detail(){
   <div class="scroll"><table><thead><tr><th>#</th><th>Stock</th><th>Price</th><th>$M/day</th><th>5d</th><th>20d</th><th>60d</th><th>ADR</th><th>ATR× low</th><th>5d range</th><th>vs 10SMA</th><th>From high</th><th>List</th></tr></thead><tbody>${rows.map((m,i)=>`<tr${m.dv<50?' class="mute"':''}><td>${m.sc!=null?i+1:''}</td><td><b>${esc(m.s)}</b>${m.fl&1?' <span title="4%+ in 3 days above 21 EMA" class="pos">▲</span>':''}${m.fl&2?' <span title="15%+ in 10 days" class="pos">★</span>':''}</td><td>${esc(m.p)}</td><td>${esc(m.dv.toLocaleString())}</td><td>${pc(m.r5)}</td><td>${pc(m.r20)}</td><td>${pc(m.r60)}</td><td>${esc(m.adr)}%</td><td>${esc(m.tobi)}</td><td>${esc(m.t5)}%</td><td>${pc(m.d10)}</td><td>${pc(m.off)}</td><td>${BK[m.bk]}</td></tr>`).join('')}</tbody></table></div>
   <p class="note">Grey rows trade under $50M a day and are left out of the ranking. ▲ fired the 3-day burst, ★ is up 15%+ in 10 days. ATR× low is how many average true ranges the price sits above its 3-month low. 5d range is the 5-day high-low range as % of price: smaller means tighter.</p>
  </div></div>`;
- if(cw){const host=document.createElement('div');host.className='curw';host.innerHTML=`<h2>${cw.cur||(META[cw.k]&&META[cw.k].auto)?'The wave is still running':'The latest wave'}</h2><p class="small mute">${cw.hid?'The full card for the wave this theme is in now: the chart, why the scanner flagged it, the catalyst, the leaders and when each stock was Leading. It joins Theme history if it grows into a big wave (+100% within 4 months, or +140% at a pace of 100%+ a year).':'The same card as in Theme history, kept here so you can see the whole wave next to today\'s scan: the chart, why the scanner flagged it, the catalyst, the leaders and when each stock was Leading.'}</p><div class="wpane">${wpane(cw)}</div>`;el.appendChild(host);requestAnimationFrame(()=>animW(host.querySelector('.wc')))}
+ if(cw){const small=matchMedia('(max-width:700px)').matches,host=document.createElement('details');host.className='curw';host.open=!small||waveOpen;host.innerHTML=`<summary><h2>${cw.cur||(META[cw.k]&&META[cw.k].auto)?'The wave is still running':'The latest wave'}</h2> <span class="small mute">${small?'chart, reason, catalyst and leaders':''}</span></summary><p class="small mute">${cw.hid?'The full card for the wave this theme is in now: the chart, why the scanner flagged it, the catalyst, the leaders and when each stock was Leading. It joins Theme history if it grows into a big wave (+100% within 4 months, or +140% at a pace of 100%+ a year).':'The same card as in Theme history, kept here so you can see the whole wave next to today\'s scan: the chart, why the scanner flagged it, the catalyst, the leaders and when each stock was Leading.'}</p><div class="wpane">${wpane(cw)}</div>`;el.appendChild(host);const play=()=>requestAnimationFrame(()=>animW(host.querySelector('.wc')));if(host.open){host.dataset.p='1';play()}host.addEventListener('toggle',()=>{if(small)waveOpen=host.open;if(host.open&&!host.dataset.p){host.dataset.p='1';play()}})}
  const sy=document.getElementById('sty');sy.value=style;sy.addEventListener('change',()=>{style=sy.value;try{localStorage.setItem('ts_style',style)}catch(e){}detail()});
 }
 const BK={U:'<span class="b bL" title="Leading: above 50 EMA, 50 above 150">Lead</span>',M:'<span class="b bM" title="Mediocre">Med</span>',G:'<span class="b bG" title="Lagging: below 50 EMA, 50 below 150">Lag</span>',n:'<span class="b bM" title="Under 150 days of history">New</span>'};
 function spark(a){const W=300,H=60,mn=Math.min(...a),mx=Math.max(...a),r=mx-mn||1;const pts=a.map((v,i)=>`${(i/(a.length-1)*W).toFixed(1)},${(H-4-(v-mn)/r*(H-8)).toFixed(1)}`).join(' ');const up=a.at(-1)>=a[0];
  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:60px;display:block" role="img" aria-label="Basket ${up?'up':'down'} ${Math.round(a.at(-1)/a[0]*100-100)}% over 60 days"><polyline points="${pts}" fill="none" stroke="var(${up?'--up':'--dn'})" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><p class="small mute" style="margin:2px 0 0">${pc(Math.round(a.at(-1)/a[0]*100-100))} over 60 trading days</p>`}
-document.getElementById('board').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;sel=b.dataset.k;try{localStorage.setItem('ts_sel',sel)}catch(e){}board();detail();document.getElementById('detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
+document.getElementById('board').addEventListener('click',e=>{const a=e.target.closest('button[data-all]');if(a){const c=+a.dataset.all;colAll.has(c)?colAll.delete(c):colAll.add(c);board();return}const b=e.target.closest('.chip');if(!b)return;sel=b.dataset.k;try{localStorage.setItem('ts_sel',sel)}catch(e){}board();detail();document.getElementById('detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
 document.getElementById('detail').addEventListener('click',e=>{const a=e.target.closest('a[data-w]');if(!a)return;wfocus=+a.dataset.w;wkey=WV[wfocus].k;});
 
 /* history */
@@ -1652,7 +1665,7 @@ const lbMon=(x,i)=>{const top=x.top.filter(r=>lbOk(r[0])).slice(0,3);const s=x.s
 function lbNow(){const el=document.getElementById('lbnow');if(!el||!LB||!LB.mo.length)return;const i=LB.mo.length-1,x=LB.mo[i],pv=LB.mo[i-1];
  const top=x.top.filter(r=>lbOk(r[0])).slice(0,3);const ptop=pv?pv.top.filter(r=>lbOk(r[0])).slice(0,3):[];
  el.innerHTML=`<div class="lbnh"><h2>Market leaders, ${esc(fmtM(x.m))}${x.p?' so far':''}</h2><a href="#history" data-lb="1" class="small">Leaders by quarter since 2015</a></div>
- <p class="small mute" style="margin:2px 0 8px">The themes rising most this month, with the most of their stocks joining in and the strongest 3-month gain against SPY. Prices through ${esc(fmtD(x.a))}.</p>
+ <p class="small mute dsk" style="margin:2px 0 8px">The themes rising most this month, with the most of their stocks joining in and the strongest 3-month gain against SPY. Prices through ${esc(fmtD(x.a))}.</p>
  <div class="lbcards">${top.map((r,n)=>{const [k,sc,ret,rs3,up,L,liq,fl]=r;const st=lbStreakTxt(k,i);const tk=themes.some(t=>t.k===k);
   return `<button type="button" class="lbc" data-k="${esc(k)}"${tk?'':' disabled'}><span class="lbn">${n+1}</span><span class="lbt"><b>${esc(lbName(k))}</b>${st?`<span class="lbst${/^#1/.test(st)?' one':''}">${esc(st)}</span>`:''}<span class="lbm"><span>Month ${pc(ret)}</span><span>3 mo vs SPY ${pc(rs3)}</span><span>${esc(up)}% up</span><span>${esc(L)}/${esc(liq)} Leading</span><span>Flow ${esc(lbX(fl))}</span></span></span></button>`}).join('')||'<p class="small mute">No theme has 3+ liquid stocks this month.</p>'}</div>
  <p class="small" style="margin:8px 0 0">${ptop.length?`<b>Last month (${esc(fmtM(pv.m))}):</b> ${ptop.map((r,n)=>`${n+1}. ${esc(lbName(r[0]))} ${pc(r[2])}`).join(', ')}. `:''}${x.sec.length?`<b>Strongest sectors:</b> ${x.sec.slice(0,3).map(s=>`${esc(SECT[s[0]])} ${pc(s[1])} (3 mo vs SPY ${pc(s[2])})`).join(', ')}.`:''}</p>`}
@@ -1724,7 +1737,7 @@ function bearNowUI(){const el=document.getElementById('bearnow');if(!el)return;c
  const lastTxt=last?`Last bear market: ${esc(bearName(last))} (SPY ${pc(last.dd)}). Held up best: ${last.th.slice(0,3).map(r=>esc(lbName(r[0]))).join(', ')}.`:'';
  const link='<a href="#history" data-bear="1" class="small">Bear markets since 2015</a>';
  if(!w){el.innerHTML='';el.hidden=true;return}el.hidden=false;
- if(w.mode==='ok'||!w.th||!w.th.length){el.className='bearnow off';el.innerHTML=`<div class="lbnh"><h2>Bear market scan: off</h2>${link}</div><p class="small" style="margin:4px 0 0">SPY is ${pc(w.dd)} from its high of ${esc(fmtD(w.hi))}. The scan turns on when SPY closes 15% or more below its high (it did in 2018, 2020, 2022 and 2025). From 10% down it shows a preview. ${lastTxt}</p>`;return}
+ if(w.mode==='ok'||!w.th||!w.th.length){el.className='bearnow off';el.innerHTML=`<div class="lbnh"><h2>Bear market scan: off</h2>${link}</div><p class="small" style="margin:4px 0 0">SPY is ${pc(w.dd)} from its high of ${esc(fmtD(w.hi))}. The scan turns on when SPY closes 15% or more below its high.<span class="dsk"> It did in 2018, 2020, 2022 and 2025. From 10% down it shows a preview. ${lastTxt}</span></p>`;return}
  const bear=w.mode==='bear';el.className='bearnow'+(bear?' on':'');
  el.innerHTML=`<div class="lbnh"><h2>${bear?'Bear market: strongest relative strength':'Correction watch: who is holding up'}</h2>${link}</div>
  <p class="small mute" style="margin:2px 0 8px">SPY is ${pc(w.dd)} from its high of ${esc(fmtD(w.hi))} (${pc(w.spy)} since then). ${bear?'That is a bear market (15%+ down).':'Not a bear market yet: that needs 15% down. This is a preview.'} Themes are ranked on their gain against SPY since the high (35%), the smallest drop (25%), closeness to their 52-week high (20%), the share of stocks above the 50 EMA (10%) and the share up (10%). Liquid stocks only ($50M a day). Prices through ${esc(fmtD(w.asof))}.</p>
@@ -1750,6 +1763,7 @@ let bearJump=false;
 board();detail();lbNow();bearNowUI();wstats();route();liveInit();
 }
 </script>
+<script src="today.js" defer></script>
 <script src="pre.js" defer></script>
 </body>
 </html>

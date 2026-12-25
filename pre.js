@@ -43,8 +43,9 @@ const ago=ms=>{const m=Math.round((Date.now()-ms)/60e3);return m<1?'just now':m<
 let D=null,lastKey='',showAll=false,side='up',userOpen=null;const openT=new Set();
 try{userOpen=JSON.parse(sessionStorage.getItem('pm_open')||'null')}catch(e){}
 
+/* the panel sits under "What's new today" (today.js) */
 function host(){let h=document.getElementById('pm');if(h)return h;const v=document.getElementById('v-scanner');if(!v)return null;
- h=document.createElement('details');h.id='pm';h.className='pm';v.insertBefore(h,v.firstChild);
+ h=document.createElement('details');h.id='pm';h.className='pm';const t=document.getElementById('tdy');v.insertBefore(h,t?t.nextSibling:v.firstChild);
  h.addEventListener('toggle',()=>{if(userOpen==null&&String(h.open)===h.dataset.auto)return;userOpen=h.open;try{sessionStorage.setItem('pm_open',JSON.stringify(h.open))}catch(e){}});
  h.addEventListener('click',e=>{const b=e.target.closest('[data-t],[data-side],[data-all]');if(!b)return;
   if(b.dataset.t){openT.has(b.dataset.t)?openT.delete(b.dataset.t):openT.add(b.dataset.t)}

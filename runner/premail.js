@@ -70,8 +70,8 @@ async function headlines(since,syms){
  return out.map(n=>({...n,sc:n.sc+Math.min(4,n.c-1)})).sort((a,b)=>b.sc-a.sc)}
 
 /* ---------- Gemini ---------- */
-async function gemini(prompt){let err=null;
- if(GKEY)for(const m of MODELS){
+async function gemini(prompt,models=MODELS){let err=null;
+ if(GKEY)for(const m of models){
   try{const r=await fetch(`${GBASE}/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',signal:AbortSignal.timeout((+process.env.GEMINI_TIMEOUT_S||60)*1e3),headers:{'content-type':'application/json','x-goog-api-key':GKEY},
     body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:'application/json',maxOutputTokens:8192}})});
    const tx=await r.text();if(!r.ok)throw new Error(`HTTP ${r.status}: ${tx.replace(/\s+/g,' ').slice(0,120)}`);
@@ -80,12 +80,13 @@ async function gemini(prompt){let err=null;
   catch(e){err=e;log(`Gemini ${m}: ${e.message}`)}}
  throw err||new Error('no Gemini key')}
 const at=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'});
-async function news(since,follow,syms){
+/* opt (runner/today.js): lite = only the Lite model; when = when it is read, if not just before the open */
+async function news(since,follow,syms,opt={}){
  const H=(await headlines(since,syms)).slice(0,70);log(`${H.length} headlines since ${at(since)} New York.`);
  if(!H.length)return null;
  const item=(n,what,hits)=>({h:n.h,u:n.u,src:n.src,t:n.t,what:what||'',hits:hits||''});
  try{
-  const {o,m}=await gemini(`You choose the breaking news for a swing trader's short email, sent just before the US stock market opens. The headlines below came out since the last close.
+  const {o,m}=await gemini(`You choose the breaking news for a swing trader's short ${opt.when?`summary, ${opt.when}. The headlines below came out since the close of the trading day before.`:'email, sent just before the US stock market opens. The headlines below came out since the last close.'}
 The trader follows these themes (baskets of US stocks): ${follow}.
 
 Headlines (number, New York time, source, tickers if known):
@@ -93,7 +94,7 @@ ${H.map((n,i)=>`${i+1}. [${at(n.t)}] ${n.src}${n.sy.length?` (${n.sy.join(',')})
 
 Reply with only a JSON object: {"news":[{"pick": the number of the headline, "what": "1 short sentence: what happened", "hits": "at most 12 words: which sectors, themes or stocks this moves, and whether it helps or hurts them"}]}
 Choose at most 5, the most important first: news that moves the whole market (the Fed, inflation, jobs, tariffs, war, big policy), then news that moves a whole sector or one of the themes, then big single-company news. Leave out opinion, previews, lists of stocks, old stories and anything minor. Never pick two headlines about the same story. Give 3 to 5; fewer only when fewer than 3 headlines are real news.
-Write plain English: short sentences, no hype, no markdown, no advice to buy or sell. Use only what the headlines say; never invent numbers, names or events. Leave "hits" empty if the headline does not make it clear.`);
+Write plain English: short sentences, no hype, no markdown, no advice to buy or sell. Use only what the headlines say; never invent numbers, names or events. Leave "hits" empty if the headline does not make it clear.`,opt.lite?MODELS.slice(1):MODELS);
   const used=new Set(),items=[];for(const x of Array.isArray(o&&o.news)?o.news:[]){const i=Math.round(+(x&&x.pick))-1,n=H[i],w=clean(x&&x.what,260);if(!n||used.has(i)||w.length<15)continue;used.add(i);items.push(item(n,w,clean(x.hits,140)));if(items.length===5)break}
   if(!items.length)throw new Error(`it picked no headline: ${JSON.stringify(o).slice(0,160)}`);
   return{at:NOW,by:m,items}}
@@ -106,8 +107,8 @@ function leaders(L,prev,name){const x=L&&Array.isArray(L.mo)&&L.mo[L.mo.length-1
  const last=L.mo[L.mo.length-2],top=x.top.map(r=>r[0]),sec=x.sec.slice(0,3).map(r=>r[0]);
  const was=prev&&prev.top?prev:last?{top:last.top.map(r=>r[0]),sec:last.sec.slice(0,3).map(r=>r[0]),month:last.m}:null,when=was?(was.month?`since ${MONTH(was.month)}`:`since ${dText(was.day)}`):'';
  const rows=[];
- if(was){x.top.forEach((r,i)=>{if(!was.top.includes(r[0])&&name(r[0]))rows.push({n:name(r[0]),k:r[0],x:`new in ${MONTH(x.m)}'s top 5 themes ${when}, now ${nth(i+1)}. ${sg(r[2])} this month, ${r[5]} of ${r[6]} Leading`})});
-  x.sec.slice(0,3).forEach((r,i)=>{if(!was.sec.includes(r[0]))rows.push({n:`${SECT[r[0]]||r[0]} sector (${r[0]})`,x:`new in the top 3 sectors ${when}, now ${nth(i+1)}. ${sg(r[1])} this month, ${sg(r[2])} vs SPY in 3 months`})})}
+ if(was){x.top.forEach((r,i)=>{if(!was.top.includes(r[0])&&name(r[0]))rows.push({n:name(r[0]),k:r[0],d:{k:r[0],n:name(r[0]),m:x.m,rk:i+1,ret:r[2],ld:r[5],lq:r[6]},x:`new in ${MONTH(x.m)}'s top 5 themes ${when}, now ${nth(i+1)}. ${sg(r[2])} this month, ${r[5]} of ${r[6]} Leading`})});
+  x.sec.slice(0,3).forEach((r,i)=>{if(!was.sec.includes(r[0]))rows.push({n:`${SECT[r[0]]||r[0]} sector (${r[0]})`,d:{sec:r[0],n:SECT[r[0]]||r[0],m:x.m,rk:i+1,ret:r[1],rs3:r[2]},x:`new in the top 3 sectors ${when}, now ${nth(i+1)}. ${sg(r[1])} this month, ${sg(r[2])} vs SPY in 3 months`})})}
  return{rows,now:x.sec.slice(0,3).map((r,i)=>`${i+1}. ${SECT[r[0]]||r[0]}`).join(', '),top:x.top.map((r,i)=>[r[0],i+1]),led:{day:L.asof,top,sec}}}
 
 function compose(D){const {pre,R,lead,name,nw}=D,spy=pre.idx.SPY??0,by={};for(const t of R.T)by[t.k]=t;
@@ -149,6 +150,10 @@ function compose(D){const {pre,R,lead,name,nw}=D,spy=pre.idx.SPY??0,by={};for(co
   `<p style="margin:20px 0 0"><a href="${SITE}">Open the scanner</a></p><p style="font-size:12px;color:#777;margin:8px 0 0">${nw&&/gemini/i.test(nw.by)?'News chosen and shortened by Gemini from the linked headlines. ':''}Not financial advice.</p></div>`;
  return{subject,text,html}}
 
+/* the themes and stocks whose news matters most: the running themes and this morning's biggest movers */
+function watch(R,pre){const top=R.T.filter(x=>LIVE.has(x.stage)).sort((a,b)=>(b.rs20??-99)-(a.rs20??-99)).slice(0,14),mv=(a,n)=>(a||[]).slice(0,n).map(r=>r.s);
+ return{follow:top.map(x=>`${x.n}${x.top.length?` [${x.top.join(', ')}]`:''}`).join('; '),syms:[...new Set([...mv(pre&&pre.up,12),...mv(pre&&pre.dn,6),...top.flatMap(x=>x.top)])]}}
+
 async function main(){
  const t=ny(NOW),pre=readJson(path.join(ROOT,'data','live','pre.json')),{exp}=scan();
  if(!TEST&&(t.min<FROM||t.min>=OPEN)){log('it is written from 8:00 AM until the open.');return}
@@ -158,9 +163,7 @@ async function main(){
  /* what changed at the last close, as the morning email has it */
  const R=build(exp,mail.day===exp.asof?mail.prev:null,K);
  const L=readDoc('lead'),was=old.led&&L&&old.led.day<L.asof?old.led:old.prevLed||null,lead=leaders(L,was,K.name);
- const top=R.T.filter(x=>LIVE.has(x.stage)).sort((a,b)=>(b.rs20??-99)-(a.rs20??-99)).slice(0,14);
- const follow=top.map(x=>`${x.n}${x.top.length?` [${x.top.join(', ')}]`:''}`).join('; ');
- const syms=[...new Set([...pre.up.slice(0,12).map(r=>r.s),...pre.dn.slice(0,6).map(r=>r.s),...top.flatMap(x=>x.top)])];
+ const {follow,syms}=watch(R,pre);
  const d0=pre.prevDay&&!TEST?pre.prevDay:exp.asof,since=[20,21].map(h=>Date.parse(`${d0}T${h}:00:00Z`)).find(x=>ny(x).min===960);   /* 4 PM New York */
  let nw=old.day===pre.day&&old.news&&Array.isArray(old.news.items)?old.news:null;
  /* read again after the 8:30 reports, and when Gemini was down the last time */
@@ -169,5 +172,5 @@ async function main(){
  fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,JSON.stringify(out));
  log(`written: ${out.subject} (${nw?`${nw.items.length} news items by ${nw.by}`:'no news'})`);
  if(TEST)console.log(out.text)}
-module.exports={compose,leaders,headlines,news};
+module.exports={compose,leaders,headlines,news,watch};   /* runner/today.js uses leaders, news and watch */
 if(require.main===module)main().catch(e=>{console.log('::error::Email before the open: '+String(e&&e.stack||e).slice(0,600));process.exitCode=1});
