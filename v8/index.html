@@ -528,7 +528,8 @@ table.calc tr.tot td { border-top: 2px solid var(--fg); }
 
       <section class="panel" id="actPanel">
         <div class="bar"><h2 id="actTitle">每一個買賣動作</h2></div>
-        <div class="presets" id="actFilter" role="group" aria-label="只看某類動作"></div>
+        <div class="presets" id="actFilter" role="group" aria-label="只看某幾類動作，可以同時揀幾類"></div>
+        <p class="how">可以同時揀幾類，例如買入加賣出；再撳一次取消，撳「全部」看所有動作。</p>
         <p class="dnote" id="sellSum"></p>
         <p class="hint" id="adjNote" hidden>TQQQ 價格和股數已按之後的拆股和派息調整到 2026-10-26 的單位，所以早年的價錢看起來很低、股數很多；每筆的美元金額是真實的。</p>
         <p class="how">撳任何一行可以打開那一次的全部資料：成交價、股數、手續費、持倉前後、賺蝕，以及觸發那次買賣的指標數值和計算。</p>
@@ -1169,7 +1170,7 @@ function replayFull(s, e, A, M) {
 }
 function show(s, e, A, M, ctx) {
   const o = replayFull(s, e, A, M);
-  res = {s, e, a0: A, m0: M, o, ctx, f: 'all', lim: PAGE};
+  res = {s, e, a0: A, m0: M, o, ctx, f: new Set(), lim: PAGE};
   $('exLink').href = location.hash;
   $('btEmpty').hidden = true; $('btOut').hidden = false;
   buildActs(); renderHead(); renderStats(); renderChart(); renderRecon(); renderEps(); renderActs();
@@ -1318,13 +1319,15 @@ function buildActs() {
   res.A = A;
   const n = k => A.filter(a => a.cat.has(k)).length;
   const F = [['all', '全部', A.length], ['buy', '買入 TQQQ', n('buy')], ['sell', '賣出 TQQQ', n('sell')], ['lad', '撈底和止蝕', n('lad')], ['mo', '每月入金', n('mo')], ['idle', '只調債券／現金', n('idle')]];
-  $('actFilter').innerHTML = F.filter(f => f[2] || f[0] === 'all').map(([k, l, m]) => `<button type="button" class="chip sm" data-f="${k}" aria-pressed="${k === res.f}">${l}<small>${m} 個</small></button>`).join('');
+  $('actFilter').innerHTML = F.filter(f => f[2] || f[0] === 'all').map(([k, l, m]) => `<button type="button" class="chip sm" data-f="${k}" aria-pressed="${k === 'all' ? !res.f.size : res.f.has(k)}">${l}<small>${m} 個</small></button>`).join('');
   const R = o.r, cf = R.contrib;
   $('adjNote').hidden = !(X.B.px[s] < 5);
   $('sellSum').innerHTML = `共 ${R.nW + R.nL} 次賣出 TQQQ：賺錢 ${R.nW} 次，合共 <span class="good">${signed(R.gain)}</span>（本金的 ${pct(R.gain / cf)}）；蝕錢 ${R.nL} 次，合共 <span class="bad">${signed(R.loss)}</span>（本金的 ${pct(R.loss / cf)}）；已實現淨賺蝕 ${signed(R.real)}。`;
 }
-$('actFilter').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !res) return; res.f = b.dataset.f; res.lim = PAGE;
-  document.querySelectorAll('#actFilter .chip').forEach(z => z.setAttribute('aria-pressed', String(z.dataset.f === res.f))); renderActs(); });
+$('actFilter').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !res) return; const k = b.dataset.f; res.lim = PAGE;
+  // several types can be on together; 全部 (or switching the last one off) shows everything
+  if (k === 'all') res.f.clear(); else if (!res.f.delete(k)) res.f.add(k);
+  document.querySelectorAll('#actFilter .chip').forEach(z => z.setAttribute('aria-pressed', String(z.dataset.f === 'all' ? !res.f.size : res.f.has(z.dataset.f)))); renderActs(); });
 $('actMore').addEventListener('click', () => { if (!res) return; res.lim += PAGE; renderActs(true); });
 function actTitle(a) {
   const x = a.x;
@@ -1351,7 +1354,7 @@ function actHead(a, idx) {
   return `<button type="button" class="acth" aria-expanded="false" data-n="${idx}"><span class="dt">${d}（${wday(d)}）</span><span class="ty">${ty}</span><span class="am">${am}</span><span class="ch" aria-hidden="true">›</span><span class="sub">${sub}</span></button><div class="actb" hidden></div>`;
 }
 function renderActs(append) {
-  const list = res.A.filter(a => a.cat.has(res.f)), lim = Math.min(list.length, res.lim), box = $('acts');
+  const list = res.f.size ? res.A.filter(a => [...res.f].some(k => a.cat.has(k))) : res.A, lim = Math.min(list.length, res.lim), box = $('acts');
   res.list = list;
   const from = append ? box.children.length : 0;
   const html = []; for (let k = from; k < lim; k++) html.push(`<li class="act${list[k].kind === 'mo' ? ' m' : ''}">${actHead(list[k], k)}</li>`);
