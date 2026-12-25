@@ -62,7 +62,25 @@ one found nothing). The wording and content can change here without touching the
 
 The box "What's new today" at the top of the Scanner tab uses the same rules: `runner/today.js` writes
 `data/live/today.json` before the open, every 10 minutes during the session (live, against the close before) and after the
-close, and `today.js` draws it. Its market news is read again about every 2 hours, with Gemini's Lite model.
+close, and `today.js` draws it. Its market news is read again about every 2 hours, with Gemini's Lite model first.
+
+## Automatic themes
+
+The radar groups stocks by how they move. `runner/tidy.js` then lets Gemini check each new group once: it gives it a plain
+name, takes out a stock that does another business, merges it into one of the tracked themes when it is the same business,
+or moves it to "Mixed movers" when its stocks have nothing in common. Mixed movers stay off the board, the leaders and the
+emails. The decision is kept in `data/auto/list.json`; when the radar adds a stock, the group is checked again.
+
+## Earnings dates and stop levels
+
+The leader table shows two stops per stock: the lowest price of the last 3 trading days (tight) and the 50 EMA (trend).
+`runner/earnings.js` reads Nasdaq's public earnings calendar once a day, 60 days ahead, into `data/live/earn.json`.
+
+## Live score
+
+After each close `runner/score.js` adds the day's signals to `data/auto/score.json` and never removes one. It then fills in
+what happened: the theme's liquid stocks bought at the next open and held to the close of trading day 5, 20 and 60, next
+to SPY over the same days. `score.js` shows it at the top of "How it works and test results".
 
 ## Email before the US open
 

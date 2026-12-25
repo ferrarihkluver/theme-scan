@@ -192,6 +192,7 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
 .mo,.back{display:none}
 @media(max-width:900px){.col .chip.mb:not(.sel),.rgrid .rc.mb{display:none}.col.all .chip.mb,.rgrid.all .rc.mb{display:block}.mo{display:block;width:100%;min-height:40px;font-size:14px}.back{display:inline-block;min-height:36px;font-size:14px;padding:5px 10px}}
 @media(max-width:700px){.dsk{display:none}}
+.esoon{background:var(--yel);color:var(--yelink);border-radius:4px;padding:1px 5px;font-weight:700}
 .curw>summary{cursor:pointer}.curw>summary h2{display:inline}
 .live .lvr{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-left:auto}
 .lvt{flex-basis:100%;display:grid;grid-template-columns:max-content 1fr;gap:2px 14px;margin:2px 0 0;font-variant-numeric:tabular-nums}.lvt dt{color:var(--mute)}.lvt dd{margin:0}
@@ -254,6 +255,7 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
  </details>
  <div class="board" id="board"></div>
  <section class="radar" id="radar"></section>
+ <section class="radar" id="mixed"></section>
  <div class="detail" id="detail"></div>
 </section>
 
@@ -493,7 +495,7 @@ function scanEngine(raw,THM){
   const mem=m.map(s=>{const x=I[s];const c=x.c[i];if(c==null)return null;let h5=0,l5=1e18;for(let j=i-4;j<=i;j++){h5=Math.max(h5,x.h[j]);l5=Math.min(l5,x.l[j])}
    const bk=x.e150[i]==null?'n':(c>x.e50[i]&&x.e50[i]>x.e150[i])?'U':(c<x.e50[i]&&x.e50[i]<x.e150[i])?'G':'M';
    const r3=R(x.c,i,3),r10=R(x.c,i,10);const fl=((r3!=null&&r3>=0.04&&x.e21[i]!=null&&c>x.e21[i])?1:0)|((r10!=null&&r10>=0.15)?2:0);
-   return [s,r2(c),r0((x.dv20[i]||0)/1e6),r0(R(x.c,i,1)*100),r0(R(x.c,i,5)*100),r0(R(x.c,i,20)*100),r0(R(x.c,i,60)*100),r1((x.adr[i]||0)*100),r0(x.tobi[i]),r1((h5-l5)/c*100),r0((c/x.s10[i]-1)*100),(x.e9[i]!=null&&c>x.e9[i]?1:0)|(x.e21[i]!=null&&c>x.e21[i]?2:0),bk,r0((c/hiN(x.h,i,252)-1)*100),fl]}).filter(Boolean);
+   return [s,r2(c),r0((x.dv20[i]||0)/1e6),r0(R(x.c,i,1)*100),r0(R(x.c,i,5)*100),r0(R(x.c,i,20)*100),r0(R(x.c,i,60)*100),r1((x.adr[i]||0)*100),r0(x.tobi[i]),r1((h5-l5)/c*100),r0((c/x.s10[i]-1)*100),(x.e9[i]!=null&&c>x.e9[i]?1:0)|(x.e21[i]!=null&&c>x.e21[i]?2:0),bk,r0((c/hiN(x.h,i,252)-1)*100),fl,r2(loN(x.l,i,3)),x.e50[i]!=null?r2(x.e50[i]):null]}).filter(Boolean);
   th[k]=[stageOf(S,i),S.lead[i],S.lag[i],S.liq[i],S.burst[i],S.bonde[i],lb,r0(rs(S,i,20)*100),r0(rs(S,i,60)*100),r0((S.basket[i]/S.be50[i]-1)*100),r0((S.basket[i]/hiN(S.basket,i,252)-1)*100),S.lead[i-20],et?r0(R(et.c,i,20)*100):null,hs,bh,mem];hx[k]=hxOf(S.basket)}
  const q=I.QQQ;
  return {asof:cal[i],spy:{r20:r1(R(spy.c,i,20)*100),above50:spy.c[i]>spy.e50[i],above21:spy.c[i]>spy.e21[i],qqqAbove21:q?q.c[i]>q.e21[i]:false,qqq10over21:q?q.e10[i]>q.e21[i]:false},th,hx};
@@ -751,8 +753,14 @@ const aHash=s=>{let h=5381;for(const c of s)h=((h*33)^c.charCodeAt(0))>>>0;retur
 /* sanitizers for what comes back from the shared db */
 function autoCleanList(a){if(!Array.isArray(a))return[];const seen=new Set();
  return a.filter(d=>d&&typeof d==='object'&&AK.test(d.k)&&!seen.has(d.k)&&seen.add(d.k)).slice(0,60).map(d=>({k:d.k,name:aStr(d.name,60)||'New theme',ind:aStr(d.ind,60),
-  t:(Array.isArray(d.t)?d.t:[]).filter(s=>typeof s==='string'&&SYMOK.test(s)).slice(0,20),born:ADAY.test(d.born)?d.born:null,seen:ADAY.test(d.seen)?d.seen:null,src:d.src==='manual'?'manual':'radar',off:!!d.off}))
+  t:(Array.isArray(d.t)?d.t:[]).filter(s=>typeof s==='string'&&SYMOK.test(s)).slice(0,20),born:ADAY.test(d.born)?d.born:null,seen:ADAY.test(d.seen)?d.seen:null,src:d.src==='manual'?'manual':'radar',off:!!d.off,
+  nm:aStr(d.nm,50),out:(Array.isArray(d.out)?d.out:[]).filter(s=>typeof s==='string'&&SYMOK.test(s)).slice(0,20),mix:!!d.mix,into:THM[d.into]&&META[d.into]&&!META[d.into].auto?d.into:'',chk:aStr(d.chk,20)}))
   .filter(d=>d.t.length>=3&&d.born)}
+/* runner/tidy.js checks every automatic theme: d.nm is a plain name, d.out are stocks that only happened to rise at the same
+   time, d.into is the tracked theme it belongs to (its stocks join that one), d.mix means the stocks share no business */
+const aT=d=>d.out&&d.out.length?d.t.filter(s=>!d.out.includes(s)):d.t;
+const shown=k=>!HIDE.has(k)&&!(META[k]&&META[k].mixed);
+function thmSync(){for(const k in THM0)THM[k].t=THM0[k].slice();for(const d of AUTO.list)if(!d.off&&!d.mix&&d.into)for(const s of aT(d))if(!THM[d.into].t.includes(s))THM[d.into].t.push(s)}
 function autoCleanStory(o){const out={};if(!o||typeof o!=='object')return out;
  for(const k in o){const s=o[k];if(!AK.test(k)||!s||!Array.isArray(s.cx))continue;const url=aStr(s.cx[3],400);
   const cx=c=>{const u=aStr(c[3],400);return[aStr(c[0],30),aStr(c[1],700),aStr(c[2],700),/^https:\/\//.test(u)?u:'',aStr(c[4],80)]};
@@ -888,20 +896,22 @@ function autoPack(def,raw,opt){
 function autoPromote(R,day){if(!R||!Array.isArray(R.groups))return false;let ch=false;const L=AUTO.list;
  const ov=(a,b)=>a.filter(s=>b.includes(s)).length;
  for(const g of R.groups){const syms=g.m.map(x=>x[0]);const liq=g.m.filter(x=>(x[5]||0)>=50).map(x=>x[0]);
-  let hit=L.find(d=>ov(d.t,syms)>=Math.max(2,Math.ceil(Math.min(d.t.length,syms.length)*0.4)));
+  /* a mixed group must match almost whole: a real new theme that shares two of its stocks is still new */
+  const hit=L.find(d=>!d.mix&&ov(aT(d),syms)>=Math.max(2,Math.ceil(Math.min(aT(d).length,syms.length)*0.4)))||L.find(d=>d.mix&&ov(d.t,syms)>=Math.ceil(Math.max(d.t.length,syms.length)*0.6));
   const named=g.ishare>=2&&g.name;
-  if(hit){if(hit.off)continue;const add=liq.filter(s=>!hit.t.includes(s));if(add.length&&hit.t.length<20){hit.t=[...hit.t,...add].slice(0,20);ch=true}
+  if(hit){if(hit.off){if(!hit.mix)continue;hit.off=false;ch=true}const add=liq.filter(s=>!hit.t.includes(s));if(add.length&&hit.t.length<20){hit.t=[...hit.t,...add].slice(0,20);ch=true}
    if(hit.seen!==day){hit.seen=day;ch=true}continue}
   if(!(g.conf&&g.seen>=4&&g.m.length>=4&&named))continue;
   L.push({k:'n_'+aHash(syms.slice().sort().join(',')),name:`${g.name} (${syms.slice(0,2).join(', ')})`,ind:g.name,t:(liq.length>=3?liq:syms).slice(0,16),born:day,seen:day,src:'radar',off:false});ch=true}
- while(L.filter(d=>!d.off).length>30){const o=L.filter(d=>!d.off).sort((a,b)=>(a.seen||a.born).localeCompare(b.seen||b.born))[0];o.off=true;ch=true}
+ for(const d of L)if(d.mix&&!d.off&&dnum(day)-dnum(d.seen||d.born)>14*864e5){d.off=true;ch=true}   /* no longer moving together */
+ const on=d=>!d.off&&!d.into;while(L.filter(on).length>30){const o=L.filter(on).sort((a,b)=>(a.seen||a.born).localeCompare(b.seen||b.born))[0];o.off=true;ch=true}
  return ch}
 function autoAdd(gi){const R=EXP.radar;const g=R&&R.groups[gi];if(!g)return;const syms=g.m.map(x=>x[0]);const k='n_'+aHash(syms.slice().sort().join(','));
  const ex=AUTO.list.find(d=>d.k===k);if(ex){ex.off=false}else{const day=(R.asof&&ADAY.test(R.asof))?R.asof:EXP.asof;
   AUTO.list.push({k,name:g.ishare>=2&&g.name?`${g.name} (${syms.slice(0,2).join(', ')})`:'Mixed group: '+syms.slice(0,3).join(', '),ind:g.name||'',t:syms.slice(0,16),born:day,seen:day,src:'manual',off:false})}
  autoSave('list');autoApply();if(LV.mode==='desktop'&&LV.on&&!LV.busy){hold=0;refresh('now')}}
 function autoOff(k){const d=AUTO.list.find(x=>x.k===k);if(!d)return;d.off=true;if(sel===k)sel=null;autoSave('list');autoApply()}
-const autoTHM=()=>{const o={...THM};for(const d of AUTO.list)if(!d.off)o[d.k]={t:d.t,etf:null};return o};
+const autoTHM=()=>{thmSync();const o={...THM};for(const d of AUTO.list)if(!d.off&&!d.into)o[d.k]={t:aT(d),etf:null};return o};
 const rawX=()=>{const o=Object.assign({},RAW);for(const d of AUTO.list)if(!d.off)for(const s of d.t)if(!o[s]&&RU[s])o[s]=RU[s];return o};
 const autoSyms=()=>{for(const d of AUTO.list)if(!d.off)for(const s of d.t)if(!SYMS.includes(s)&&SYMOK.test(s))SYMS.push(s)};
 
@@ -919,14 +929,14 @@ async function autoNews(p,day){if(!DK||!DK.childProcess||NEWSDAY[p.k]===day||yLe
   out.sort((a,b)=>b[2].localeCompare(a[2]));p.news=out.slice(0,12)}catch(_){}}
 
 /* Mac app: after each refresh, rebuild every new theme's history and share it */
-async function autoRun(raw,day){const act=AUTO.list.filter(d=>!d.off);const packs={};
+async function autoRun(raw,day){const act=AUTO.list.filter(d=>!d.off&&!d.mix&&!d.into).map(d=>({...d,t:aT(d)}));const packs={};
  for(const d of act){const src={SPY:raw.SPY};for(const s of d.t){const x=RAW[s]||RU[s];if(x)src[s]=x}
   const p=autoPack(d,src);if(!p)continue;const old=AUTO.packs[d.k];p.news=old&&old.news||[];
   if(NEWSDAY[d.k]!==day)await autoNews(p,day);packs[d.k]=p}
  AUTO.packs=packs;CURP=curRun(raw);autoApply();LEADP=leadLive();if(LEADP)lbSet(LEADP);await autoSave('packs');await autoSave('cur');await autoSave('lead')}
 /* monthly leader board from live prices (Mac app), shared with every viewer */
 let LEADP=null;
-function leadLive(){try{const th={};for(const k of Object.keys(THM)){if(HIDE.has(k)||!META[k]||META[k].auto)continue;th[k]={t:THM[k].t}}for(const d of AUTO.list)if(!d.off&&META[d.k])th[d.k]={t:d.t};const R0=rawX(),r=leadRun(R0,th);if(!r||!r.mo.length)return null;const L=leadClean(r);if(L){const q=leadRun(R0,th,null,3);L.q=q&&q.mo.length?leadClean(q):null;try{L.bear={now:bearNow(R0,th),h:bearHist(R0,th,252)}}catch(_){}}return L}catch(_){return null}}
+function leadLive(){try{const th={};for(const k of Object.keys(THM)){if(HIDE.has(k)||!META[k]||META[k].auto)continue;th[k]={t:THM[k].t}}for(const d of AUTO.list)if(!d.off&&!d.mix&&!d.into&&META[d.k])th[d.k]={t:aT(d)};const R0=rawX(),r=leadRun(R0,th);if(!r||!r.mo.length)return null;const L=leadClean(r);if(L){const q=leadRun(R0,th,null,3);L.q=q&&q.mo.length?leadClean(q):null;try{L.bear={now:bearNow(R0,th),h:bearHist(R0,th,252)}}catch(_){}}return L}catch(_){return null}}
 /* the ongoing wave of each tracked theme in the scanner, for the full card under the scanner */
 function curRun(raw){const cp={};for(const k of Object.keys(THM)){if(HIDE.has(k)||!META[k]||META[k].auto)continue;const src={SPY:raw.SPY};for(const s of THM[k].t){const x=RAW[s];if(x)src[s]=x}
  /* known waves of this theme (from 10 trading days before the low to the break) are skipped by the failure scan */
@@ -960,8 +970,9 @@ const endTxt=(p,x)=>{const w=x.w;const live=x===LW(p);if(w[6]||w[7])return `${w[
 function autoApply(){
  if(!ABASE)ABASE={wv:WV.length,ch:CHD.length,rw:RWD.length};
  for(const k in META)if(META[k].auto)delete META[k];
- const act=AUTO.list.filter(d=>!d.off);
- for(const d of act){const s=AUTO.story[d.k];META[d.k]={name:(s&&s.name)||d.name,etf:null,auto:1,born:d.born,src:d.src}}
+ thmSync();
+ for(const d of AUTO.list)if(!d.off&&!d.into){const s=AUTO.story[d.k];META[d.k]={name:d.nm||(s&&s.name)||d.name,etf:null,auto:1,born:d.born,src:d.src};if(d.mix)META[d.k].mixed=1}
+ const act=AUTO.list.filter(d=>!d.off&&!d.mix&&!d.into);
  NAMES_=null;
  WV.length=ABASE.wv;CHD.length=ABASE.ch;RWD.length=ABASE.rw;
  for(const k of Object.keys(EXP.hm))if(/^n_/.test(k)&&!META[k])delete EXP.hm[k];for(const k of Object.keys(MON.hm))if(/^n_/.test(k)&&!META[k])delete MON.hm[k];
@@ -973,7 +984,7 @@ function autoApply(){
    const s=s0&&(s0.tr?s0.tr===x.w[1]:live)?s0:null;
    const pv=!s&&s0&&s0.prev&&(s0.prev.tr?s0.prev.tr===x.w[1]:!live&&p.ws.length>1&&x===p.ws[p.ws.length-2])?s0.prev:null;
    const ew=before?'An earlier wave of the same stocks, before the radar found them.':'An earlier wave of the same stocks.';
-   r[20]=pv?pv.cx[1]:s?s.cx[1]:live?`Found by the new theme radar on ${fmtD(d.born)}: ${d.t.length} ${d.ind||'related'} stocks started moving together.${p.news.length?' Recent headlines on its leaders are listed below.':''}`:before?`An earlier wave of the same stocks, from the price history before the radar found them. It ended when ${x.w[5]} broke its 50 EMA.`:`An earlier wave of the same stocks. It ended when ${x.w[5]} broke its 50 EMA.`;
+   r[20]=pv?pv.cx[1]:s?s.cx[1]:live?`Found by the new theme radar on ${fmtD(d.born)}: ${aT(d).length} ${d.nm?'related':d.ind||'related'} stocks started moving together.${p.news.length?' Recent headlines on its leaders are listed below.':''}`:before?`An earlier wave of the same stocks, from the price history before the radar found them. It ended when ${x.w[5]} broke its 50 EMA.`:`An earlier wave of the same stocks. It ended when ${x.w[5]} broke its 50 EMA.`;
    r[21]=pv&&pv.end?pv.end:endTxt(p,x);r[22]=pv&&pv.lesson?pv.lesson:s&&s.lesson?s.lesson:live?'Too early for a lesson: this theme was found automatically and is still being tracked. Trade it from its stage, not from the story.':'Use this earlier wave to compare: how far it ran, how long it lasted, and which leader cracked first.';
    r[24]=pv?[pv.cx[0],pv.cx[1],pv.cx[2],pv.cx[3],ew,pv.cx[4]||'']:s?[s.cx[0],s.cx[1],s.cx[2],s.cx[3],live?`Found automatically by the new theme radar on ${fmtD(d.born)}.`:ew,s.cx[4]||'']:null;
    WV.push(wvObj(r,WV.length));CHD.push(x.ch);RWD.push(x.rw)}
@@ -987,7 +998,7 @@ function autoApply(){
    r[24]=a.cx;r[25]=0;r[28]=0;r[29]=0;WV.push(wvObj(r,WV.length));CHD.push(x.ch);RWD.push(x.rw);have.add(a.k+'|'+w[1]);
    const p=!a.auto&&CURP[a.k];if(p&&!EXP.hm[a.k]&&Object.keys(p.hq).length)EXP.hm[a.k]=EXP.q.map(q=>p.hq[q]??null);if(p&&!MON.hm[a.k]&&Object.keys(p.hm).length)MON.hm[a.k]=MON.m.map(q=>p.hm[q]??null)}}
  wsel={};wfocus=null;if(wkey&&!META[wkey])wkey=null;
- const o=ALAST&&cleanEXP(ALAST.raw);if(o)applyEXP(o,ALAST.info);else{TH=EXP.th;keys=Object.keys(TH).filter(k=>META[k]);themes=keys.filter(k=>!HIDE.has(k)).map(T);hdr();board();detail();radarUI()}
+ const o=ALAST&&cleanEXP(ALAST.raw);if(o)applyEXP(o,ALAST.info);else{TH=EXP.th;keys=Object.keys(TH).filter(k=>META[k]);themes=keys.filter(shown).map(T);hdr();board();detail();radarUI()}
  if(document.getElementById('v-history').classList.contains('on')){lbHist();gantt();heat();heatM();waves()}wstats();lbNow()}
 
 /* Claude writes the catalyst note from the collected headlines (on a click) */
@@ -1030,6 +1041,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button[data-aw]'
 
 /* ---------- live refresh: Mac app downloads prices, everyone else reads the newest snapshot ---------- */
 const THM=JSON.parse(document.getElementById('d-thm').textContent);
+const THM0=Object.fromEntries(Object.keys(THM).map(k=>[k,THM[k].t.slice()]));
 const SYMS=[...new Set(['SPY','QQQ',...Object.keys(SECT),...Object.values(THM).flatMap(x=>x.etf?[...x.t,x.etf]:x.t)])].filter(s=>SYMOK.test(s));
 const LV={mode:'static',on:false,perm:null,busy:false,phase:'',err:null,at:null,live:false,tried:0,iv:10,inst:null,miss:0};
 try{const v=+localStorage.getItem('ts_iv');if([2,5,10].includes(v))LV.iv=v}catch(e){}
@@ -1058,7 +1070,7 @@ function cleanEXP(o){
  if(!o||typeof o!=='object'||typeof o.asof!=='string'||!/^\d{4}-\d\d-\d\d$/.test(o.asof)||!o.th||typeof o.th!=='object'||!o.spy)return null;
  const num=v=>typeof v==='number'&&isFinite(v)?v:null;const STG=new Set(['early','core','crowded','fading','quiet','na']);const th={};
  for(const k in META){const a=o.th[k];if(!Array.isArray(a)||a.length<16||!STG.has(a[0]))continue;
-  const mem=Array.isArray(a[15])?a[15].filter(m=>Array.isArray(m)&&typeof m[0]==='string'&&SYMOK.test(m[0])).map(m=>[m[0],...m.slice(1,12).map(num),['U','G','M','n'].includes(m[12])?m[12]:'M',num(m[13]),num(m[14])|0]):[];
+  const mem=Array.isArray(a[15])?a[15].filter(m=>Array.isArray(m)&&typeof m[0]==='string'&&SYMOK.test(m[0])).map(m=>[m[0],...m.slice(1,12).map(num),['U','G','M','n'].includes(m[12])?m[12]:'M',num(m[13]),num(m[14])|0,num(m[15]),num(m[16])]):[];
   th[k]=[a[0],...a.slice(1,6).map(v=>num(v)??0),typeof a[6]==='string'&&/^\d{4}-\d\d-\d\d$/.test(a[6])?a[6]:null,...a.slice(7,13).map(num),typeof a[13]==='string'?a[13].replace(/[^a-z0-9]/g,''):'',Array.isArray(a[14])?a[14].map(num):[],mem]}
  if(Object.keys(th).length<10)return null;const s=o.spy;
  const hx={};if(o.hx&&typeof o.hx==='object')for(const k in o.hx){if(k!=='SPY'&&!META[k])continue;const a=o.hx[k];if(Array.isArray(a))hx[k]=a.filter(p=>Array.isArray(p)&&/^\d{4}(Q[1-4]|-\d\d)$/.test(p[0])).slice(0,40).map(p=>[p[0],num(p[1])])}
@@ -1076,7 +1088,7 @@ function cleanRadar(r){if(!r||typeof r!=='object'||!Array.isArray(r.groups))retu
 function applyEXP(n,info){
  EXP.asof=n.asof;EXP.spy=n.spy;EXP.th=n.th;if(n.radar)EXP.radar=n.radar;mergeHX(n.hx);if(n.hx)EXP.hx=n.hx;TH=n.th;keys=Object.keys(TH).filter(k=>META[k]);
  for(const k of keys){const hs=TH[k][13];if(typeof hs==='string'){const h=(hs.match(/[a-z]/g)||[]).join('');if(h)HIST[k]=h}}
- themes=keys.filter(k=>!HIDE.has(k)).map(T);
+ themes=keys.filter(shown).map(T);
  Object.assign(LV,info);
  if(sel&&!themes.some(t=>t.k===sel))sel=null;
  hdr();board();detail();radarUI();liveBar();
@@ -1291,19 +1303,23 @@ async function radarRefresh(e){
 let radAll=false;
 function radarUI(){const el=document.getElementById('radar');if(!el)return;const R=EXP.radar;
  if(!R||!Array.isArray(R.groups)){el.innerHTML='';return}
- const more=R.groups.length>2,all=radAll;const card=(g,gi)=>{const trk=AUTO.list.find(d=>!d.off&&d.t.filter(s=>g.m.some(x=>x[0]===s)).length>=Math.max(2,Math.ceil(Math.min(d.t.length,g.m.length)*0.4)));const nm=g.ishare>=2&&g.name?g.name:'Mixed industries';const tr=g.m.filter(x=>x[7]);
+ const more=R.groups.length>2,all=radAll;const card=(g,gi)=>{const trk=AUTO.list.find(d=>!d.off&&aT(d).filter(s=>g.m.some(x=>x[0]===s)).length>=Math.max(2,Math.ceil(Math.min(aT(d).length,g.m.length)*0.4)));const nm=g.ishare>=2&&g.name?g.name:'Mixed industries';const tr=g.m.filter(x=>x[7]);
   const tip=x=>`${x[0]}: ${x[1]>0?'+':''}${x[1]}% vs SPY over 20 days, ${x[2]==null?'n/a':(x[2]>0?'+':'')+x[2]+'%'} in 5 days, ${x[3]?'Leading':'not Leading yet'}, last burst ${x[4]?fmtD(x[4]):'none'}, $${x[5]}M a day, ${x[6]}% from its 1-year high${x[7]&&META[x[7]]?`, in your ${META[x[7]].name} theme`:''}`;
   return `<div class="rc${gi>=2?' mb':''}" style="--c:var(${g.conf?'--core':'--early'})"><div class="rt"><b>${esc(nm)}</b><span class="rtag" style="--c:var(${g.conf?'--core':'--early'})">${g.conf?'Confirmed':'Forming'}</span></div>
   <p class="small mute">${g.seen<=1?'New today':`Seen on ${esc(g.seen)} of the last 11 days`} · ${pc(g.rs)} vs SPY 20d · ${esc(g.lead)}/${g.m.length} Leading · ${esc(g.cob)} burst this week</p>
   <div class="rm">${g.m.slice(0,12).map(x=>`<span class="rk${x[3]?' ld':''}" title="${esc(tip(x))}">${esc(x[0])} <i class="${x[1]>=0?'pos':'neg'}">${x[1]>0?'+':''}${esc(x[1])}%</i></span>`).join('')}${g.m.length>12?`<span class="mute small">+${g.m.length-12} more</span>`:''}</div>
   ${tr.length?`<p class="small mute">Already in your themes: ${tr.map(x=>`${esc(x[0])} (${esc(META[x[7]]?META[x[7]].name:x[7])})`).join(', ')}</p>`:''}
   ${g.peers&&g.peers.length?`<p class="small mute">Also moving with it: ${g.peers.map(esc).join(', ')}</p>`:''}
-  ${trk?`<p class="small"><span class="nt">Tracked</span> as ${esc(META[trk.k]?META[trk.k].name:trk.name)}</p>`:DB?`<p class="small"><button type="button" class="t" data-aadd="${gi}">Track as a theme</button></p>`:''}</div>`};
+  ${trk?`<p class="small"><span class="nt">Tracked</span> ${trk.mix?'in Mixed movers below':`as ${esc((META[trk.into||trk.k]||trk).name)}`}</p>`:DB&&!window.__SITE?`<p class="small"><button type="button" class="t" data-aadd="${gi}">Track as a theme</button></p>`:''}</div>`};
  const when=(R.at?`updated ${esc(fullT(R.at))}`:R.asof?`as of ${esc(fmtD(R.asof))}`:'')+(LV.rload?` · loading the wider market on this Mac: ${esc(LV.rload[0])} of ${esc(LV.rload[1])} stocks (it fills in over the next runs)`:'');
  el.innerHTML=`<div class="rh"><h2>New theme radar</h2><span class="mute small">${when}${LV.rerr?' · last update failed: '+esc(LV.rerr):''}</span></div>
- <p class="small">Groups of liquid NYSE and Nasdaq stocks, mostly outside your ${themes.length} themes, that are breaking out together. <span class="dsk"><b>Confirmed</b> groups showed up on at least 3 of the previous 5 days. <b>Forming</b> groups are newer and more often noise. A Confirmed group seen on 4 or more of the last 11 days, mostly from one industry, is added as a theme by itself: it then shows up in the columns above and in Theme history like any other theme. You can also add a group with Track as a theme. Hover a stock for its numbers.</span></p>
+ <p class="small">Groups of liquid NYSE and Nasdaq stocks, mostly outside your ${themes.length} themes, that are breaking out together. <span class="dsk"><b>Confirmed</b> groups showed up on at least 3 of the previous 5 days. <b>Forming</b> groups are newer and more often noise. A Confirmed group seen on 4 or more of the last 11 days, mostly from one industry, is added as a theme by itself: it then shows up in the columns above and in Theme history like any other theme.${window.__SITE?'':' You can also add a group with Track as a theme.'} Hover a stock for its numbers.</span></p>
  ${R.groups.length?`<div class="rgrid${all?' all':''}">${R.groups.map(card).join('')}</div>${more?`<button type="button" class="t mo" data-rall="1" style="margin-top:10px">${all?'Show 2 groups':`Show all ${R.groups.length} groups`}</button>`:''}`:'<p class="mute small">No new group is breaking out together right now.</p>'}
- <details class="rhow small"><summary>How the radar works and how well it tested</summary><p>About 2,000 NYSE and Nasdaq stocks that trade $50M+ a day are checked. First the moves the whole market shares are taken out (the 3 biggest market-wide patterns in daily returns over the last 60 days), so what is left is what a group does on its own. Stocks above their 50 EMA that beat SPY by 10%+ over 20 days and had a 3-day burst (+4%) in the last 2 weeks are grouped when those leftover daily moves line up. A group shows here when it has 3+ stocks, beats SPY by 15%+ on average, 2+ of them burst in the last 5 days, and no more than half are already in one of your themes.</p><p>Test: run on every trading day from June 2024 to December 2026 with no theme list at all, it found 14 of 15 hot theme waves, including quantum, optics, memory, neoclouds, uranium, rare earths, space and cybersecurity. Forming groups usually appeared within a few days of the scanner's own first burst signal, and Confirmed groups about a week later. It missed space in September 2024. It also flags groups that go nowhere, so treat it as a list of charts to check, not a buy list. ${window.__SITE?'Here it updates in the cloud about every 10 minutes while the market is open':'In the Mac app it updates every 10 minutes while the market is open'}, and strong groups are added as themes by themselves.</p></details>`}
+ <details class="rhow small"><summary>How the radar works and how well it tested</summary><p>About 2,000 NYSE and Nasdaq stocks that trade $50M+ a day are checked. First the moves the whole market shares are taken out (the 3 biggest market-wide patterns in daily returns over the last 60 days), so what is left is what a group does on its own. Stocks above their 50 EMA that beat SPY by 10%+ over 20 days and had a 3-day burst (+4%) in the last 2 weeks are grouped when those leftover daily moves line up. A group shows here when it has 3+ stocks, beats SPY by 15%+ on average, 2+ of them burst in the last 5 days, and no more than half are already in one of your themes.</p><p>Test: run on every trading day from June 2024 to December 2026 with no theme list at all, it found 14 of 15 hot theme waves, including quantum, optics, memory, neoclouds, uranium, rare earths, space and cybersecurity. Forming groups usually appeared within a few days of the scanner's own first burst signal, and Confirmed groups about a week later. It missed space in September 2024. It also flags groups that go nowhere, so treat it as a list of charts to check, not a buy list. ${window.__SITE?'Here it updates in the cloud about every 10 minutes while the market is open':'In the Mac app it updates every 10 minutes while the market is open'}, and strong groups are added as themes by themselves.</p></details>`;mixUI()}
+/* groups whose stocks share no business: not a theme, so they stay off the board, the leaders and the emails */
+function mixUI(){const el=document.getElementById('mixed');if(!el)return;const G=AUTO.list.filter(d=>!d.off&&d.mix&&TH[d.k]);
+ el.innerHTML=!G.length?'':`<div class="rh"><h2>Mixed movers</h2></div><p class="small">Stocks that rise on the same days but share no business. They are not a theme, so they are not on the board, in the leaders or in your emails. Look at each chart by itself.</p>
+ <div class="rgrid all">${G.map(d=>{const a=TH[d.k],m=(a[15]||[]).slice().sort((x,y)=>(y[5]??-99)-(x[5]??-99));return `<div class="rc" style="--c:var(--quiet)"><div class="rt"><b>${esc(m.slice(0,3).map(x=>x[0]).join(', '))}${m.length>3?` +${m.length-3}`:''}</b><span class="small mute">${pc(a[7])} vs SPY 20d</span></div><p class="small mute">Moving together since ${esc(fmtD(d.born))} · 20-day change of each stock</p><div class="rm">${m.map(x=>`<span class="rk${x[12]==='U'?' ld':''}">${esc(x[0])} <i class="${x[5]>=0?'pos':'neg'}">${x[5]>0?'+':''}${esc(x[5])}%</i></span>`).join('')}</div></div>`}).join('')}</div>`}
 
 /* status line: exact day, time and second of the last and next update */
 function liveBar(){const el=document.getElementById('live');if(!el)return;let h='';
@@ -1458,9 +1474,9 @@ const months=(a,b)=>(!a||!b)?null:Math.max(0,(dnum(b)-dnum(a))/864e5/30.44);
 const mo=v=>v==null?'n/a':(v<1?Math.round(v*30.44/7)+' wk':v.toFixed(v<10?1:0)+' mo');
 let TH=EXP.th,keys=Object.keys(TH);
 const T=k=>{const a=TH[k];return{k,name:META[k].name,etf:META[k].etf,stage:a[0],lead:a[1],lag:a[2],liq:a[3],burst:a[4],bonde:a[5],lastBurst:a[6],rs20:a[7],rs60:a[8],ext:a[9],offHi:a[10],lead20:a[11],etfR20:a[12],bh:a[14],
- mem:a[15].map(m=>({s:m[0],p:m[1],dv:m[2],r1:m[3],r5:m[4],r20:m[5],r60:m[6],adr:m[7],tobi:m[8],t5:m[9],d10:m[10],ema:m[11],bk:m[12],off:m[13],fl:m[14]}))}};
+ mem:a[15].map(m=>({s:m[0],p:m[1],dv:m[2],r1:m[3],r5:m[4],r20:m[5],r60:m[6],adr:m[7],tobi:m[8],t5:m[9],d10:m[10],ema:m[11],bk:m[12],off:m[13],fl:m[14],lo3:m[15]??null,e50:m[16]??null}))}};
 const HIDE=new Set(['ai_chips','ai_software','cloud','covid','reopening','semis_old']);
-let themes=keys.filter(k=>!HIDE.has(k)).map(T);
+let themes=keys.filter(shown).map(T);
 const strip=k=>HIST[k].split('').map(ch=>`<i style="background:var(${ST[HL[ch]].c})"></i>`).join('');
 let sel=null,style='bal';
 try{sel=localStorage.getItem('ts_sel');style=localStorage.getItem('ts_style')||'bal'}catch(e){}
@@ -1513,7 +1529,7 @@ function detail(){
  const cw=curWave(t.k);const ranked=score(t.mem);const rk=new Set(ranked.map(m=>m.s));
  const rows=ranked.concat(t.mem.filter(m=>!rk.has(m.s)).sort((a,b)=>b.dv-a.dv));
  el.innerHTML=`<div class="dh"><button type="button" class="t back" data-back="1">↑ All themes</button><h2 style="margin:0">${esc(t.name)}</h2><span class="tag" style="--c:var(${s.c})">${s.n}</span>${t.etf?`<span class="mute small">ETF ${esc(t.etf)} 20 days ${pc(t.etfR20)}</span>`:''}</div>
- <p style="margin-top:6px">${esc(s.d)}</p>${META[t.k].auto?`<p class="small"><span class="nt">New</span> ${META[t.k].src==='manual'?'Added by you from the new theme radar':'Found automatically by the new theme radar'} on ${esc(fmtD(META[t.k].born))}. Its wave, leaders and headlines are below and in Theme history. <button type="button" class="t" data-aoff="${esc(t.k)}">Stop tracking</button></p>`:''}
+ <p style="margin-top:6px">${esc(s.d)}</p>${META[t.k].auto?`<p class="small"><span class="nt">New</span> ${META[t.k].src==='manual'?'Added by you from the new theme radar':'Found automatically by the new theme radar'} on ${esc(fmtD(META[t.k].born))}. Its wave, leaders and headlines are below and in Theme history.${window.__SITE?'':` <button type="button" class="t" data-aoff="${esc(t.k)}">Stop tracking</button>`}</p>`:''}
  <div class="grid2"><div>
   <div class="figs"><div class="fig1"><b>${t.lead} of ${t.liq}</b><span>liquid names Leading</span></div><div class="fig1"><b>${pc(t.rs20)}</b><span>vs SPY, 20 days</span></div><div class="fig1"><b>${pc(t.offHi)}</b><span>basket from 1-year high</span></div></div>
   <h3>Signal checklist</h3><ul class="checks">${ck.map(([ok,txt])=>`<li><span class="${ok?'y':'x'}">${ok?'✓':'·'}</span><span>${esc(txt)}</span></li>`).join('')}</ul>${lbRank(t.k)}
@@ -1521,12 +1537,24 @@ function detail(){
   ${(()=>{const lw=past.length?past[past.length-1]:nfail?WV.filter(w=>w.k===t.k&&w.fail).pop():null;return lw?`<p class="small" style="margin-top:14px">${cw?'Only the ongoing wave is described here. ':''}Earlier waves${nfail?` and <span class="fail">${nfail} failed signal${nfail>1?'s':''}</span>`:''} of this theme are in <a href="#history" data-w="${lw.i}">Theme history</a>.</p>`:''})()}
  </div><div>
   <div class="ctrl"><label for="sty" class="small"><b>Rank leaders by</b></label><select id="sty"><option value="bal">Balanced (strength, tightness, ATR above low)</option><option value="martin">Martin: liquidity + 20 and 60-day strength</option><option value="qulla">Qullamaggie: tight 5-day range near 10 SMA</option><option value="tobi">Tobi: ATR multiples above 3-month low</option><option value="short">Short watch: liquid names no longer Leading</option></select></div>
-  <div class="scroll"><table><thead><tr><th>#</th><th>Stock</th><th>Price</th><th>$M/day</th><th>5d</th><th>20d</th><th>60d</th><th>ADR</th><th>ATR× low</th><th>5d range</th><th>vs 10SMA</th><th>From high</th><th>List</th></tr></thead><tbody>${rows.map((m,i)=>`<tr${m.dv<50?' class="mute"':''}><td>${m.sc!=null?i+1:''}</td><td><b>${esc(m.s)}</b>${m.fl&1?' <span title="4%+ in 3 days above 21 EMA" class="pos">▲</span>':''}${m.fl&2?' <span title="15%+ in 10 days" class="pos">★</span>':''}</td><td>${esc(m.p)}</td><td>${esc(m.dv.toLocaleString())}</td><td>${pc(m.r5)}</td><td>${pc(m.r20)}</td><td>${pc(m.r60)}</td><td>${esc(m.adr)}%</td><td>${esc(m.tobi)}</td><td>${esc(m.t5)}%</td><td>${pc(m.d10)}</td><td>${pc(m.off)}</td><td>${BK[m.bk]}</td></tr>`).join('')}</tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>#</th><th>Stock</th><th>Price</th><th>Tight stop</th><th>50 EMA stop</th><th>Earnings</th><th>$M/day</th><th>5d</th><th>20d</th><th>60d</th><th>ADR</th><th>ATR× low</th><th>5d range</th><th>vs 10SMA</th><th>From high</th><th>List</th></tr></thead><tbody>${rows.map((m,i)=>`<tr${m.dv<50?' class="mute"':''}><td>${m.sc!=null?i+1:''}</td><td><b>${esc(m.s)}</b>${m.fl&1?' <span title="4%+ in 3 days above 21 EMA" class="pos">▲</span>':''}${m.fl&2?' <span title="15%+ in 10 days" class="pos">★</span>':''}</td><td>${esc(m.p)}</td><td>${stopT(m.p,m.lo3)}</td><td>${stopT(m.p,m.e50)}</td><td>${earnT(m.s)}</td><td>${esc(m.dv.toLocaleString())}</td><td>${pc(m.r5)}</td><td>${pc(m.r20)}</td><td>${pc(m.r60)}</td><td>${esc(m.adr)}%</td><td>${esc(m.tobi)}</td><td>${esc(m.t5)}%</td><td>${pc(m.d10)}</td><td>${pc(m.off)}</td><td>${BK[m.bk]}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note"><b>Tight stop</b> is the lowest price of the last 3 trading days, today included. <b>50 EMA stop</b> is the trend stop: the scanner's own exit is a close below the 50 EMA. The % is how far each stop sits below the price now, so it is your loss if you buy here and get stopped there (a gap can make it bigger). <b>Earnings</b> come from Nasdaq's calendar, 60 days ahead; am = before the open, pm = after the close, ~ = no time given yet, so the date can still move.</p>
   <p class="note">Grey rows trade under $50M a day and are left out of the ranking. ▲ fired the 3-day burst, ★ is up 15%+ in 10 days. ATR× low is how many average true ranges the price sits above its 3-month low. 5d range is the 5-day high-low range as % of price: smaller means tighter.</p>
  </div></div>`;
  if(cw){const small=matchMedia('(max-width:700px)').matches,host=document.createElement('details');host.className='curw';host.open=!small||waveOpen;host.innerHTML=`<summary><h2>${cw.cur||(META[cw.k]&&META[cw.k].auto)?'The wave is still running':'The latest wave'}</h2> <span class="small mute">${small?'chart, reason, catalyst and leaders':''}</span></summary><p class="small mute">${cw.hid?'The full card for the wave this theme is in now: the chart, why the scanner flagged it, the catalyst, the leaders and when each stock was Leading. It joins Theme history if it grows into a big wave (+100% within 4 months, or +140% at a pace of 100%+ a year).':'The same card as in Theme history, kept here so you can see the whole wave next to today\'s scan: the chart, why the scanner flagged it, the catalyst, the leaders and when each stock was Leading.'}</p><div class="wpane">${wpane(cw)}</div>`;el.appendChild(host);const play=()=>requestAnimationFrame(()=>animW(host.querySelector('.wc')));if(host.open){host.dataset.p='1';play()}host.addEventListener('toggle',()=>{if(small)waveOpen=host.open;if(host.open&&!host.dataset.p){host.dataset.p='1';play()}})}
  const sy=document.getElementById('sty');sy.value=style;sy.addEventListener('change',()=>{style=sy.value;try{localStorage.setItem('ts_style',style)}catch(e){}detail()});
 }
+/* stop levels and earnings dates in the leader table (data/live/earn.json, runner/earnings.js) */
+const stopT=(p,v)=>v==null||!(p>0)?'<span class="mute">–</span>':v>p?`<span class="neg" title="The price is already below it">below ${esc(v.toFixed(2))}</span>`:`${esc(v.toFixed(2))} <span class="mute">${v===p?'0':'-'+((1-v/p)*100).toFixed(1)}%</span>`;
+let EARN=null;const EARNT={a:'after the close',p:'before the open',n:'no time given yet, the date can still move'};
+const nyToday=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/New_York'}),dayMD=d=>fmtD(d).replace(/,? \d{4}$/,'');
+function earnT(s){if(!EARN)return'<span class="mute">–</span>';const e=EARN[s],t=nyToday();if(!e)return'<span class="mute">–</span>';
+ const n=Math.round((Date.parse(e.d)-Date.parse(t))/864e5);if(n<0)return`<span class="mute">reported ${esc(dayMD(e.d))}</span>`;
+ const w=n===0?'today':n===1?'tomorrow':`in ${n} days`;return`<span title="${esc(EARNT[e.t]||'')}"${n<=7?' class="esoon"':''}>${e.t==='n'?'~':''}${esc(dayMD(e.d))}${e.t==='a'?' pm':e.t==='p'?' am':''}</span>${n<=14?` <span class="mute">${w}</span>`:''}`}
+async function earnLoad(){try{const r=await fetch('data/live/earn.json?t='+Math.floor(Date.now()/18e5),{cache:'no-store'});if(!r.ok)return;const j=await r.json(),t=nyToday(),o={};
+ for(const d of Object.keys(j.days||{}).sort())if(/^\d{4}-\d\d-\d\d$/.test(d))for(const x of String(j.days[d]).split(',')){const i=x.lastIndexOf('.'),s=x.slice(0,i);if(i>0&&(!o[s]||o[s].d<t))o[s]={d,t:x.slice(i+1)}}
+ EARN=o;detail()}catch(e){}}
+if(window.__SITE){earnLoad();setInterval(earnLoad,18e5)}
 const BK={U:'<span class="b bL" title="Leading: above 50 EMA, 50 above 150">Lead</span>',M:'<span class="b bM" title="Mediocre">Med</span>',G:'<span class="b bG" title="Lagging: below 50 EMA, 50 below 150">Lag</span>',n:'<span class="b bM" title="Under 150 days of history">New</span>'};
 function spark(a){const W=300,H=60,mn=Math.min(...a),mx=Math.max(...a),r=mx-mn||1;const pts=a.map((v,i)=>`${(i/(a.length-1)*W).toFixed(1)},${(H-4-(v-mn)/r*(H-8)).toFixed(1)}`).join(' ');const up=a.at(-1)>=a[0];
  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:60px;display:block" role="img" aria-label="Basket ${up?'up':'down'} ${Math.round(a.at(-1)/a[0]*100-100)}% over 60 days"><polyline points="${pts}" fill="none" stroke="var(${up?'--up':'--dn'})" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><p class="small mute" style="margin:2px 0 0">${pc(Math.round(a.at(-1)/a[0]*100-100))} over 60 trading days</p>`}
@@ -1651,7 +1679,7 @@ const LBS=leadClean(JSON.parse(document.getElementById('d-lead').textContent));
 let LB=LBS,LBL=null,lbYear=null;
 const LBQS=leadClean(JSON.parse(document.getElementById('d-leadq').textContent));let LBQ=LBQS,LBQM=false;const lbF=m=>LBQM?'Q'+(+m.slice(5,7)/3)+' '+m.slice(0,4):fmtM(m);
 const lbR=(k,i)=>{const s=LB.rk[k];if(!s||i<0||i>=s.length)return 0;return parseInt(s[i],36)||0};
-const lbOk=k=>!!META[k]&&!HIDE.has(k);
+const lbOk=k=>!!META[k]&&shown(k);
 function lbSet(lv){if(lv&&lv.bear)try{bearSet(lv.bear)}catch(_){}LBL=lv;LB=leadMerge(LBS,lv)||LBS;LBQ=leadMerge(LBQS,lv&&lv.q)||LBQS;lbNow();if(document.getElementById('v-history').classList.contains('on'))lbHist();detail()}
 function lbStreak(k,i){const r=lbR(k,i);if(!r||r>3)return null;let n1=0,n3=0;for(let j=i;j>=0;j--){const x=lbR(k,j);if(x>=1&&x<=3)n3++;else break}if(r===1)for(let j=i;j>=0;j--){if(lbR(k,j)===1)n1++;else break}
  let back=0;for(let j=i-1;j>=0&&j>=i-6;j--){const x=lbR(k,j);if(x>=1&&x<=3)back++}return{r,n1,n3,isNew:n3===1&&back===0}}
@@ -1765,5 +1793,6 @@ board();detail();lbNow();bearNowUI();wstats();route();liveInit();
 </script>
 <script src="today.js" defer></script>
 <script src="pre.js" defer></script>
+<script src="score.js" defer></script>
 </body>
 </html>
