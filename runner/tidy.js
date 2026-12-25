@@ -13,6 +13,7 @@
 const fs=require('fs'),path=require('path');
 const {ROOT,readJson,readDoc}=require('./daily');
 const {gemini}=require('./premail');
+const {hk}=require('./market');
 const {NAMES,INDS,loadNames}=require('./names');
 
 const LIST=path.join(ROOT,'data','auto','list.json'),STATE=path.join(ROOT,'data','auto','tidy.json');
@@ -40,7 +41,7 @@ function decide(d,a,T,taken){
  o.out=d.t.filter(s=>!fit.includes(s));
  if(T[a.same_as]&&fit.filter(s=>T[a.same_as].t.includes(s)).length>=2)return{...o,into:a.same_as};
  const nm=String(a.name||'').replace(/[*_`#"]+/g,'').replace(/\s*\([^)]*\)?\s*$/,'').replace(/\s+/g,' ').trim(),bad=nm.length<4||nm.length>42||/\b(mixed|surge|rally|stocks?|movers|momentum|various|diverse|theme|growth)\b/i.test(nm)||d.t.some(s=>s.length>2&&new RegExp(`\\b${s}\\b`).test(nm))||taken.has(nm.toLowerCase());
- const zh=String(a.name_zh||'').replace(/[*_`#"<>]+/g,'').replace(/\s*[（(][^）)]*[）)]?\s*$/,'').trim();
+ const zh=hk(String(a.name_zh||'')).replace(/[*_`#"<>]+/g,'').replace(/\s*[（(][^）)]*[）)]?\s*$/,'').trim();
  if(!bad){o.nm=nm[0].toUpperCase()+nm.slice(1);o.zh=/[\u4e00-\u9fff]/.test(zh)&&zh.length<=20?zh:'';taken.add(nm.toLowerCase())}
  return o}
 
