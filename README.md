@@ -58,6 +58,12 @@ market, new signals, new themes from the radar, themes that moved up or weakened
 at about 7 AM Hong Kong time through your own Gmail, once per US trading day (the 9 PM run catches up if the morning
 one found nothing). The wording and content can change here without touching the Google script again.
 
+## What's new today
+
+The box "What's new today" at the top of the Scanner tab uses the same rules: `runner/today.js` writes
+`data/live/today.json` before the open, every 10 minutes during the session (live, against the close before) and after the
+close, and `today.js` draws it. Its market news is read again about every 2 hours, with Gemini's Lite model.
+
 ## Email before the US open
 
 From 8:00 AM New York until the open, `runner/premail.js` (part of the premarket job) writes `data/mail/premarket.json`

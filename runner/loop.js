@@ -1,5 +1,5 @@
 /* Keeps a cloud job going through its market window, so one late or skipped GitHub schedule can't stop the day.
-     node runner/loop.js refresh     prices, stages, radar, new themes, leaders, catalyst notes, the morning email:
+     node runner/loop.js refresh     prices, stages, radar, new themes, leaders, catalyst notes, the morning email, What's new:
                                      every 10 minutes from 9:25 AM to 4:35 PM New York
      node runner/loop.js premarket   premarket scan and the email before the open: every 10 minutes from 4:10 to 9:50 AM
                                      New York
@@ -17,8 +17,8 @@ const {ny:nyAt,hm,session:calendar,runsOf,dispatchRun,ACTIVE}=require('./market'
 const ROOT=path.resolve(__dirname,'..');
 const JOB=process.argv[2]||'refresh';
 const JOBS={
- refresh:{scripts:['runner/run.js','runner/notes.js','runner/daily.js'],from:-5,to:35,add:['data','state'],msg:'Prices',offset:4},
- premarket:{scripts:['runner/premarket.js','runner/premail.js'],pre:true,add:['data/live/pre.json','data/mail'],msg:'Premarket',offset:7},
+ refresh:{scripts:['runner/run.js','runner/notes.js','runner/daily.js','runner/today.js'],from:-5,to:35,add:['data','state'],msg:'Prices',offset:4},
+ premarket:{scripts:['runner/premarket.js','runner/premail.js','runner/today.js'],pre:true,add:['data/live/pre.json','data/live/today.json','data/mail'],msg:'Premarket',offset:7},
 };
 const CFG=JOBS[JOB];if(!CFG){console.log(`::error::unknown job "${JOB}"`);process.exit(1)}
 const KEY=process.env.ALPACA_KEY_ID||'',SEC=process.env.ALPACA_SECRET_KEY||'';
@@ -66,7 +66,7 @@ async function keeperAlive(){if(!PUBLISH||FAKE)return;
 /* commit and push the new data; on a clash with someone else's push, drop this commit (the next update redoes it) */
 function publish(){
  if(!PUBLISH){log('Test run on a branch: the data is not pushed.');return true}
- git(['add',...CFG.add]);
+ git(['add',...CFG.add.filter(f=>fs.existsSync(path.join(ROOT,f)))]);
  const staged=!git(['diff','--cached','--quiet'],true);
  if(staged&&!git(['commit','-q','-m',`${CFG.msg} ${new Date().toISOString().slice(0,16).replace('T',' ')} UTC`]))return false;
  for(let i=1;i<=4;i++){
@@ -82,7 +82,7 @@ function update(force){let ok=true;
  const scripts=process.env.LOOP_SCRIPTS?process.env.LOOP_SCRIPTS.split(','):CFG.scripts;
  for(const [i,s] of scripts.entries()){
   if(!fs.existsSync(path.join(ROOT,s)))continue;
-  const t=Date.now();const r=spawnSync(process.execPath,[s],{cwd:ROOT,stdio:'inherit',env:{...process.env,FORCE_RUN:force?'true':'false',LOOP_NOW:String(now())},timeout:20*60e3});
+  const t=Date.now();const r=spawnSync(process.execPath,[s],{cwd:ROOT,stdio:'inherit',env:{...process.env,FORCE_RUN:force?'true':'false',LOOP_NOW:String(now()),LOOP_JOB:JOB},timeout:20*60e3});
   if(FAKE)SHIFT+=(+process.env.FAKE_RUN_SECONDS||70)*1e3;
   const good=r.status===0;log(`${s} ${good?'finished':'failed'} in ${Math.round((Date.now()-t)/1e3)} s`);
   if(!good&&i===0){ok=false;break}}

@@ -54,9 +54,9 @@ function build(exp,prev,D){
   const F=((P&&P.fails)||[]).map(f=>f&&f.w).filter(f=>f&&DAY.test(f[7]||'')),fail=F.find(f=>since(f[7]));
   const seen=lb&&days(lb,exp.asof)<=14&&!F.some(f=>f[7]>lb);   /* the same burst is still going */
   if(since(t.burst)&&((!LIVE.has(was)&&!seen)||(w&&P.run&&since(w[2])))&&!fail&&t.stage!=='na')sigs.push(t);
-  else if(fail)downs.push({t,why:`the ${dText(fail[2])} signal failed`});
-  else if(LEVEL[t.stage]>LEVEL[was])ups.push({t,why:`${NAME[was]} to ${NAME[t.stage]}`});
-  else if(LIVE.has(was)&&!LIVE.has(t.stage))downs.push({t,why:`${NAME[was]} to ${NAME[t.stage]}`})}
+  else if(fail)downs.push({t,was,fail:fail[2],why:`the ${dText(fail[2])} signal failed`});
+  else if(LEVEL[t.stage]>LEVEL[was])ups.push({t,was,why:`${NAME[was]} to ${NAME[t.stage]}`});
+  else if(LIVE.has(was)&&!LIVE.has(t.stage))downs.push({t,was,why:`${NAME[was]} to ${NAME[t.stage]}`})}
  const by=(f)=>(a,b)=>(f(b).rs20??-99)-(f(a).rs20??-99);
  sigs.sort(by(t=>t));fresh.sort(by(t=>t));ups.sort((a,b)=>LEVEL[b.t.stage]-LEVEL[a.t.stage]||by(x=>x.t)(a,b));downs.sort(by(x=>x.t));
  const top=T.filter(t=>t.stage==='core'||t.stage==='crowded').sort(by(t=>t)).slice(0,5);
@@ -112,5 +112,5 @@ async function main(){
  if(JSON.stringify(out)===JSON.stringify(old)){console.log('Morning email: no change.');return}
  fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,JSON.stringify(out));
  console.log(`Morning email written: ${out.subject}`)}
-module.exports={ROOT,SITE,DAY,NAME,COLOR,LIVE,readJson,readDoc,dText,dLong,sg,esc,build,known,scan};   /* runner/premail.js uses these */
+module.exports={ROOT,SITE,DAY,NAME,COLOR,LIVE,readJson,readDoc,dText,dLong,sg,esc,build,known,scan};   /* runner/premail.js and runner/today.js use these */
 if(require.main===module)main().catch(e=>{console.log('::error::Morning email: '+String(e&&e.stack||e).slice(0,600));process.exitCode=1});
