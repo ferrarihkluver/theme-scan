@@ -61,5 +61,5 @@ async function clearAlerts(text){const open=await openAlerts();
 
 /* Gemini often writes Chinese with Taiwan or mainland words: Matthew reads Hong Kong's */
 const HK=[['輝達','英偉達'],['人工智慧','人工智能'],['智慧型手機','智能手機'],['通貨膨脹','通脹'],['通膨','通脹'],['計畫','計劃'],['升息','加息'],['降息','減息'],['網路','網絡'],['軟體','軟件'],['硬體','硬件'],['芯片','晶片'],['服務器','伺服器'],['資料中心','數據中心'],['川普','特朗普'],['聯準會','聯儲局'],['美聯儲','聯儲局'],['殖利率','孳息率'],['類股','板塊'],['超微半導體','AMD'],['博通公司','博通'],['比特幣礦工','比特幣礦企']];
-const hk=s=>HK.reduce((a,[x,y])=>a.split(x).join(y),s);
+const hk=s=>HK.reduce((a,[x,y])=>a.split(x).join(y),s).replace(/\d+(?:,\d+)+/g,x=>/^\d{1,3}(,\d{3})+$/.test(x)?x:(+x.replace(/,/g,'')).toLocaleString('en-US'));   /* and 47,9600 is 479,600 */
 module.exports={hk,ny,hm,session,gh,runsOf,dispatchRun,ACTIVE,REPO,runUrl,openAlerts,alert,clearAlerts};
