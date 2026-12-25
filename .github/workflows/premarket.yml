@@ -2,9 +2,11 @@ name: Premarket scan
 
 on:
   schedule:
-    # Starters, Monday to Friday (UTC). The first one that GitHub starts scans every 10 minutes through the whole
-    # premarket window (4:10 to 9:50 AM New York, summer and winter); later starters wait in line as a backup.
-    - cron: '5,35 8-14 * * 1-5'
+    # Backups only: the Keeper (keeper.yml) starts this job on time, because GitHub's timer starts scheduled runs in this
+    # repository hours late or not at all. A run scans every 10 minutes through the premarket window (4:10 to 9:50 AM
+    # New York); a run that starts outside the window stops at once.
+    - cron: '5 9 * * 1-5'
+    - cron: '5 12 * * 1-5'
   workflow_dispatch:
     inputs:
       mode:
@@ -15,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # a run starts the next one itself (runner/loop.js)
 
 concurrency:
   group: premarket-scan
@@ -25,15 +28,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 358
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
 
       - name: Scan premarket moves every 10 minutes
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          GH_TOKEN: ${{ github.token }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           LOOP_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'loop' }}
           PUBLISH: ${{ github.ref_name == github.event.repository.default_branch }}

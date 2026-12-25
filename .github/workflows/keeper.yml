@@ -1,0 +1,48 @@
+name: Keeper
+
+# Runs around the clock and starts the other jobs on time (runner/keeper.js): GitHub's own schedules have started
+# almost none of the scheduled runs in this repository. Each keeper run starts the next one before GitHub's 6-hour
+# limit. If it ever stops, start it again here: Actions, Keeper, Run workflow (mode "loop").
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'loop = keep watching (normal); check = show once what it would start; test = check and start one empty keeper run; noop = nothing'
+        type: choice
+        options: [loop, check, test, noop]
+        default: loop
+  schedule:
+    # backup in case the chain of keeper runs ever stops: it only looks whether a keeper is waiting or running, and starts
+    # one if not
+    - cron: '17 */4 * * *'
+
+permissions:
+  contents: read
+  actions: write   # to start the other jobs and the next keeper run
+  issues: write    # alerts go out as a GitHub issue, which GitHub emails to the owner
+
+concurrency:
+  # keeper runs wait in line for each other; the scheduled backup has a line of its own, so it never waits behind a
+  # keeper run (or cancels a waiting one)
+  group: ${{ github.event_name == 'schedule' && format('keeper-backup-{0}', github.run_id) || 'keeper' }}
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Start the site's jobs on time
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          KEEPER_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || github.event_name == 'schedule' && 'start' || 'loop' }}
+        run: node runner/keeper.js
