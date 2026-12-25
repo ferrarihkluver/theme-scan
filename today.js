@@ -1,5 +1,6 @@
 /* "What's new today" at the top of the Scanner tab: new signals, themes that moved up or got weaker, new leaders and the
-   market news. Reads data/live/today.json (written by runner/today.js in the cloud) and the strategy's data/v8/signal.json.
+   market news. Reads data/live/today.json (written by runner/today.js in the cloud), the strategy's data/v8/signal.json and
+   the live score's data/auto/score.json.
    A theme's name opens it below, the same as a click on the board. */
 (()=>{
 'use strict';
@@ -11,7 +12,7 @@ const nyDay=ms=>new Date(ms).toLocaleDateString('en-CA',{timeZone:'America/New_Y
 const dT=(d,o)=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',...o});
 const mT=m=>new Date(m+'-15T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'long'});
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<1?'just now':m<60?`${m} min ago`:m<36*60?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} days ago`};
-const SMALL=matchMedia('(max-width:900px)'),open={};let D=null,V=null,key='';
+const SMALL=matchMedia('(max-width:900px)'),open={};let D=null,V=null,S0=null,key='';
 
 const css=document.createElement('style');css.textContent=`
 .tdy{margin:14px 0 6px;border:1px solid var(--line);border-top:4px solid var(--yel);border-radius:6px;padding:12px 14px;background:var(--panel)}
@@ -37,6 +38,10 @@ const group=(id,h,rows)=>{if(!rows.length)return'';const SHOW=SMALL.matches?3:5,
 function v8line(){if(!V||typeof V.target!=='number'||!/^\d{4}-\d\d-\d\d$/.test(V.next||''))return'';const p=v=>`${Math.round(v*100)}%`,ch=Math.abs(V.target-V.prev)>.001;
  return`<p class="small tdv"><b>Strategy v8:</b> ${ch?`target TQQQ <b>${p(V.target)}</b>, was ${p(V.prev)}. Trade before the close on ${dT(V.next,{weekday:'short'})}.`:`no change, target TQQQ stays ${p(V.target)}.`} <a href="#v8sig">Open v8 Signal</a></p>`}
 
+/* the live score in one line (score.js shows it all) */
+function scoreline(){const a=S0&&S0.sum&&S0.sum.all;if(!a||!a.n||!S0.from)return'';const h=[60,20,5].find(x=>a[x]&&a[x].n>=10)||[5,20,60].find(x=>a[x]&&a[x].n);
+ return`<p class="small" style="margin:4px 0 0"><b>Live score:</b> ${a.n} signals since ${dT(S0.from)}${h?`. After ${h} days, ${a[h].win} of ${a[h].n} beat SPY`:', no results yet'}. <a href="#method">See every signal</a></p>`}
+
 function render(){const h=document.getElementById('tdy');if(!h)return;if(!D||!D.day){h.hidden=true;return}h.hidden=false;
  const today=D.day===nyDay(Date.now()),since=D.since?` · changes since the ${dT(D.since)} close`:'';
  const status=D.phase==='pre'?`Before the open · changes at the ${dT(D.asof)} close`:D.phase==='live'&&today?`Live, a stage can change until the close${since}`:`${dT(D.asof,{weekday:'short'})} close${since}`;
@@ -51,11 +56,11 @@ function render(){const h=document.getElementById('tdy');if(!h)return;if(!D||!D.
  const news=N.map(n=>`<div class="tdr">${safe(n.u)?`<a href="${esc(n.u)}" target="_blank" rel="noopener">${esc(n.what||n.h)}</a>`:`<b>${esc(n.what||n.h)}</b>`}<small class="mute">${n.hits?`${esc(n.hits)} · `:''}${esc(n.src)}, ${ago(n.t)}</small></div>`);
  h.innerHTML=`<div class="lbnh"><h2>${today?'What\'s new today':'What\'s new'}</h2><span class="small mute">${status}</span></div>
  <div class="tdg"><div>${left||`<h3>Signals</h3><p class="small" style="margin:4px 0 0">No new signals and no stage changes${D.since?` since the ${dT(D.since)} close`:''}.</p>`}${!left&&(D.early||[]).length?group('early','Early themes to watch',D.early.map(t=>row(t,info(t)+tops(t),true))):''}${left&&!(D.sigs||[]).length?'<p class="small mute" style="margin:8px 0 0">No new burst signal.</p>':''}</div>
- <div>${group('news','Market news',news)||'<h3>Market news</h3><p class="small mute" style="margin:4px 0 0">No big market news.</p>'}${news.length?`<p class="small mute" style="margin:4px 0 0">${/gemini/i.test(D.news.by||'')?'Chosen and shortened by Gemini from the linked articles':'Picked from the headlines'}, ${ago(D.news.at)}. Open the article before you trade on it.</p>`:''}${group('lead','New leaders this month',L)}${group('soon','Leaders reporting earnings within a week',S)}</div></div>${v8line()}`}
+ <div>${group('news','Market news',news)||'<h3>Market news</h3><p class="small mute" style="margin:4px 0 0">No big market news.</p>'}${news.length?`<p class="small mute" style="margin:4px 0 0">${/gemini/i.test(D.news.by||'')?'Chosen and shortened by Gemini from the linked articles':'Picked from the headlines'}, ${ago(D.news.at)}. Open the article before you trade on it.</p>`:''}${group('lead','New leaders this month',L)}${group('soon','Leaders reporting earnings within a week',S)}</div></div>${v8line()}${scoreline()}`}
 
 const get=async f=>{try{const r=await fetch(`${f}?t=${Math.floor(Date.now()/30000)}`,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}};
-async function load(){const [d,v]=await Promise.all([get('data/live/today.json'),get('data/v8/signal.json')]);const k=JSON.stringify([d&&d.at,d&&d.day,v&&v.generated]);
- if((d||v)&&k!==key){key=k;D=d||D;V=v||V;render()}}
+async function load(){const [d,v,s]=await Promise.all([get('data/live/today.json'),get('data/v8/signal.json'),get('data/auto/score.json')]);const k=JSON.stringify([d&&d.at,d&&d.day,v&&v.generated,s&&s.priced,s&&s.day]);
+ if((d||v||s)&&k!==key){key=k;D=d||D;V=v||V;S0=s||S0;render()}}
 function start(){const v=document.getElementById('v-scanner');if(!v)return;
  const h=document.createElement('section');h.className='tdy';h.id='tdy';h.hidden=true;h.setAttribute('aria-label','What\'s new today');v.insertBefore(h,v.firstChild);
  h.addEventListener('click',e=>{const m=e.target.closest('button[data-more]');if(m){open[m.dataset.more]=!open[m.dataset.more];render();return}

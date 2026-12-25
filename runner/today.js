@@ -4,7 +4,7 @@
      premarket job   8:00 AM New York until the open: what changed at the last close, and this morning's news
      refresh job     from the open: what changed since the last close, live; after the close: what the day changed
    The news of the email before the open is carried on, and read again about every 2 hours during the session and once
-   after the close. Those extra reads use only Gemini's Lite model: the bigger one has about 20 free requests a day,
+   after the close. Those extra reads ask Gemini's Lite model first: the bigger one has about 20 free requests a day,
    and the catalyst notes and the email need them. */
 'use strict';
 const fs=require('fs'),path=require('path');
