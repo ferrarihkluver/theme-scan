@@ -32,7 +32,7 @@ ${s.newMonth ? `<div>${esc(s.next)} 是新一個月：每月入金 $400，按目
   function gasBlock() {
     return `<details class="v8gas"><summary>用 Google 每日電郵收信號和主題掃描摘要（複製 script）</summary>
 <ol><li>開 <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> &gt; 新專案，刪走原本的程式碼。</li>
-<li>按下面「複製 script」，貼上，按儲存。</li><li>上面選 <b>setup</b>，按「執行」，允許權限。之後每日香港早上 7 點和晚上 9 點自動計，有新信號就寄電郵給你；每個美股交易日收市後，早上 7 點另寄一封主題掃描摘要（英文）。已有舊 script 的話，用新的取代全部內容，再執行一次 setup。</li></ol>
+<li>按下面「複製 script」，貼上，按儲存。</li><li>上面選 <b>setup</b>，按「執行」，允許權限。之後每日香港早上 7 點和晚上 9 點自動計，有新信號就寄電郵給你；每個美股交易日收市後，早上 7 點另寄一封主題掃描摘要（英文）；美股開市前約半小時再寄一封開市前重點：突發新聞、新趨勢、新領先板塊（英文）。已有舊 script 的話，用新的取代全部內容，再執行一次 setup。</li></ol>
 <button type="button" class="v8copy">複製 script</button> <span class="muted v8msg"></span>
 <pre style="max-width:100%;box-sizing:border-box;max-height:240px;overflow:auto;font-size:11px;background:var(--bg);padding:8px;border-radius:8px;white-space:pre"></pre></details>`;
   }
