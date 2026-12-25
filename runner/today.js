@@ -9,8 +9,9 @@
 'use strict';
 const fs=require('fs'),path=require('path');
 const {ny,session}=require('./market');
-const {ROOT,DAY,readJson,readDoc,build,known,scan}=require('./daily');
+const {ROOT,DAY,LIVE,readJson,readDoc,build,known,scan}=require('./daily');
 const {leaders,news,watch}=require('./premail');
+const {dates}=require('./earnings');
 
 const OUT=path.join(ROOT,'data','live','today.json');
 const KEY=process.env.ALPACA_KEY_ID||'',SEC=process.env.ALPACA_SECRET_KEY||'';
@@ -22,6 +23,10 @@ const log=m=>console.log('What\'s new today: '+m);
 /* epoch ms of a New York clock time on a day */
 const nyAt=(day,min)=>{for(const off of [4,5]){const ms=Date.parse(day+'T00:00:00Z')+(min+off*60)*60e3,t=ny(ms);if(t.day===day&&t.min===min)return ms}return NaN};
 const closeOf=async day=>{const s=await session(day,KEY,SEC);return nyAt(day,s?s.close:960)};
+/* leaders of the running themes that report within a week */
+function soon(R,day){const E=dates(day),end=new Date(Date.parse(day+'T12:00:00Z')+7*864e5).toISOString().slice(0,10),out=new Map();
+ for(const t of R.T.filter(x=>LIVE.has(x.stage)).sort((a,b)=>(b.rs20??-99)-(a.rs20??-99)))for(const s of t.top){const e=E[s];if(e&&e.d<=end&&!out.has(s))out.set(s,{s,d:e.d,t:e.t,k:t.k,n:t.n})}
+ return[...out.values()].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0).slice(0,12)}
 const item=t=>({k:t.k,n:t.n,st:t.stage,rs:t.rs20,ld:t.lead,lq:t.liq,top:t.top});
 
 /* the news to show: what is already there, or a new read when that is old. When Gemini is down, the picks it made earlier
@@ -56,7 +61,7 @@ async function main(){
  const out={v:1,day:before?t.day:exp.asof,asof:exp.asof,since:prev?prev.day:'',phase,at:NOW,
   sigs:R.sigs.map(x=>({...item(x),up:x.up})),fresh:R.fresh.map(item),
   ups:R.ups.map(x=>({...item(x.t),was:x.was})),downs:R.downs.map(x=>({...item(x.t),was:x.was,fail:x.fail})),
-  early:R.early.map(item),lead:lead?lead.rows.slice(0,5).map(r=>r.d):[],
+  early:R.early.map(item),soon:soon(R,t.day),lead:lead?lead.rows.slice(0,5).map(r=>r.d):[],
   news:nw,led:lead&&lead.led,prevLed:was};
  const same=o=>JSON.stringify({...o,at:0});
  if(phase!=='live'&&same(out)===same(old)){log('no change.');return}
