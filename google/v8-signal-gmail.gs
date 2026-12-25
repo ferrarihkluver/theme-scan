@@ -11,6 +11,8 @@
  * It emails once per new signal (and again only if a later run gets a different answer).
  * It also emails the Theme scanner's morning summary (new signals, stage changes, top themes) once per US trading day.
  * The website's cloud job writes that text after the US close (data/mail/daily.json).
+ * About half an hour before each US open it emails the premarket summary: breaking news, new trends, new leaders
+ * (data/mail/premarket.json).
  * And it watches the Theme scanner website: if the site's prices are older than the last US trading day,
  * it emails a warning (once per day), because then GitHub's cloud job did not run.
  *
@@ -18,8 +20,12 @@
  *   1. Open https://script.google.com > New project. Delete the sample code, paste this whole file, press Save.
  *   2. In the function menu at the top pick "setup" and press Run. Allow the permissions it asks for
  *      (connect to external websites, send email as you, run on a timer). You get the first email at once.
- *   3. Done. It runs every day at about 7 AM and 9 PM Hong Kong time.
+ *   3. Done. It runs every day at about 7 AM and 9 PM Hong Kong time, and at about 8:55 AM New York time.
  *   Run "sendNow" any time to get the latest signal and scanner summary by email again.
+ *
+ * Missed a 撈底 (ladder) order? Reply to any v8 email with only "miss 3" (tranche 3): the emails then count your own
+ * account instead of the full strategy, until that tranche is over or you are back at the full target. "miss 0" clears
+ * it. This stays in this Google project (script property MISSED); the public website never shows it.
  *
  * Optional, better 撈底 (ladder) fills in a crash when it has to work alone: Project Settings (gear) > Script Properties > add
  * ALPACA_KEY_ID and ALPACA_SECRET_KEY. Then the open and intraday low come from QQQ on Alpaca, like the backtest.
@@ -33,14 +39,30 @@ function setup() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('runDaily').timeBased().atHour(7).nearMinute(0).everyDays(1).inTimezone('Asia/Hong_Kong').create();
   ScriptApp.newTrigger('runDaily').timeBased().atHour(21).nearMinute(0).everyDays(1).inTimezone('Asia/Hong_Kong').create();
+  /* before the US open, by New York time so summer time needs no change; the second one only if the first found nothing */
+  ScriptApp.newTrigger('runPreopen').timeBased().atHour(8).nearMinute(55).everyDays(1).inTimezone('America/New_York').create();
+  ScriptApp.newTrigger('runPreopen').timeBased().atHour(9).nearMinute(15).everyDays(1).inTimezone('America/New_York').create();
   sendNow();
 }
 function sendNow() { v8Run_(true); }
+/* the email before the open: only today's, once, and not after the open */
+function runPreopen() {
+  const me = Session.getActiveUser().getEmail(), props = PropertiesService.getUserProperties();
+  const now = Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd HH:mm').split(' ');
+  if (now[1] >= '09:30' || props.getProperty('preDay') === now[0]) return;
+  try {
+    const m = JSON.parse(get_(REPO + 'data/mail/premarket.json?t=' + Date.now()));
+    if (!m || m.day !== now[0] || !m.subject || !m.text) return;
+    GmailApp.sendEmail(me, m.subject, m.text, m.html ? {htmlBody: m.html} : {});
+    props.setProperty('preDay', m.day);
+  } catch (e) {}
+}
 function runDaily() { v8Run_(false); }
 
 function v8Run_(force) {
   const me = Session.getActiveUser().getEmail(), props = PropertiesService.getUserProperties();
   scanMail_(me, props, force);
+  if (replies_(props)) force = true;   /* answer a "miss" reply with the new numbers */
   const site = siteSignal_();
   let r;
   try { r = v8Compute_(); }
@@ -58,6 +80,7 @@ function v8Run_(force) {
   if (site && (!r || site.asof >= r.asof)) r = site;
   else r.text += '\n註：網站的信號未更新，這封是 Google 自己計的。';
   if (!force && r.asof < String(props.getProperty('lastAsof') || '')) return;
+  r = mine_(r, r === site);
   const key = r.asof + '|' + Math.round(r.target * 1000) + '|' + r.alloc;
   if (!force && props.getProperty('lastKey') === key) return;
   const fix = !force && props.getProperty('lastAsof') === r.asof;
@@ -73,8 +96,60 @@ function siteSignal_() {
     const day = /^\d{4}-\d\d-\d\d$/;
     if (!s || !day.test(s.asof || '') || !day.test(s.next || '') || typeof s.target !== 'number' || !isFinite(s.target) || !s.alloc) return null;
     if (typeof s.text !== 'string' || s.text.split('\n').length < 3) return null;
-    return {asof: s.asof, next: s.next, target: s.target, alloc: s.alloc, text: s.text};
+    return {asof: s.asof, next: s.next, target: s.target, alloc: s.alloc, text: s.text,
+      core: s.core, corePrev: s.corePrev, allocChange: !!s.allocChange, ladder: s.ladder};
   } catch (e) { return null; }
+}
+
+/* ---------- your own account: ladder tranches you missed ---------- */
+const missed_ = () => [...new Set((PropertiesService.getScriptProperties().getProperty('MISSED') || '').match(/[1-7]/g) || [])].map(Number).sort();
+function setMissed_(a) { const sp = PropertiesService.getScriptProperties(); if (a.length) sp.setProperty('MISSED', a.join(',')); else sp.deleteProperty('MISSED'); sp.deleteProperty('MISSED_END'); }
+
+/* "miss 3" or "miss 0" as the first line of your own reply to a v8 email; true when something changed */
+function replies_(props) {
+  try {
+    const since = Number(props.getProperty('replyAt') || 0), got = [];
+    GmailApp.search('from:me subject:v8 newer_than:4d', 0, 20).forEach(th => th.getMessages().forEach(m => {
+      const at = m.getDate().getTime();
+      if (at <= since || m.getSubject().indexOf('v8 信號') < 0) return;
+      const x = /^\s*miss(?:ed)?\s*([0-7](?:[\s,]+[0-7])*)\s*(?:\r?\n|$)/i.exec(m.getPlainBody());
+      if (x) got.push([at, x[1].match(/[0-7]/g).map(Number)]);
+    }));
+    if (!got.length) return false;
+    got.sort((a, b) => a[0] - b[0]);
+    let list = missed_();
+    got.forEach(g => { list = g[1].indexOf(0) >= 0 ? [] : [...new Set(list.concat(g[1]))].sort(); });
+    setMissed_(list); props.setProperty('replyAt', String(got[got.length - 1][0]));
+    return true;
+  } catch (e) { return false; }
+}
+
+/* the signal counted for your account: each tranche is 1/7 of the account, and the target is the larger of the core
+   and the tranches held, as in the strategy */
+function mine_(r, site) {
+  const L = Array.isArray(r.ladder) ? r.ladder : [];
+  const tip = L.some(x => x.held || x.armed) ? '\n漏咗撈底單？直接回覆這封電郵，第一行只寫 miss 3（第 3 段）；寫 miss 0 就全部取消。' : '';
+  const plain = Object.assign({}, r, {text: r.text + tip}), sp = PropertiesService.getScriptProperties();
+  let miss = missed_();
+  if (!miss.length || !L.length || typeof r.core !== 'number' || typeof r.corePrev !== 'number') return plain;
+  /* you were told to go to the full target since then, so the missed tranche no longer matters */
+  const end = sp.getProperty('MISSED_END');
+  if (end && r.asof >= end) { setMissed_([]); return plain; }
+  if (site) { const live = miss.filter(k => L.some(x => x.k === k && (x.held || x.was || x.armed))); if (live.length < miss.length) { setMissed_(live); miss = live; if (!miss.length) return plain; } }
+  const part = f => Math.min(1, L.filter(x => x[f] && miss.indexOf(x.k) < 0).length / 7);
+  const tgt = Math.max(r.core, part('held')), prev = Math.max(r.corePrev, part('was')), pc = x => Math.round(x * 100) + '%';
+  if (tgt >= r.target - 0.005 && r.core > part('held')) sp.setProperty('MISSED_END', r.next); else sp.deleteProperty('MISSED_END');
+  const held = miss.filter(k => L.some(x => x.k === k && (x.held || x.was)));
+  if (site) { const on = miss.filter(k => !L.some(x => x.k === k && x.was && !x.held)); if (on.length < miss.length) setMissed_(on); }   /* sold today: over after this email */
+  const T = r.text.split('\n');
+  if (!held.length || !/^目標 TQQQ：/.test(T[2] || '')) return plain;
+  const change = Math.abs(tgt - prev) > 0.005, wd = '日一二三四五六'[new Date(r.next + 'T00:00:00Z').getUTCDay()];
+  T[1] = change || r.allocChange ? '⚠️ 需要調整：在 ' + r.next + '（' + wd + '）美股收市前做' : '✅ 不用調整';
+  const model = T[2].replace('目標 TQQQ：', '');
+  T[2] = '你的目標 TQQQ：' + pc(tgt) + (change ? '（你現時 ' + pc(prev) + '）' : '');
+  T.splice(3, 0, '（按你的帳戶計：你未買到第 ' + held.join('、') + ' 段撈底。策略本身：' + model + '）');
+  const text = T.join('\n').replace(/第 (\d) 段持有/g, (m, k) => held.indexOf(+k) >= 0 ? '第 ' + k + ' 段（你未買到）' : m).replace('按目標 ' + pc(r.target) + ' 分配', '按目標 ' + pc(tgt) + ' 分配');
+  return Object.assign({}, r, {target: tgt, text: text + tip});
 }
 
 /* the scanner's morning email: the cloud job writes it after each US close, this sends it once */
@@ -206,5 +281,6 @@ function v8Compute_() {
   notes.forEach(n => M.push('註：' + n));
   M.push('\n' + PAGE);
   M.push('（Google Apps Script 計；歷史回測規則，不是投資建議）');
-  return {asof, next, target: tgt, alloc: alloc(i), text: M.join('\n')};
+  return {asof, next, target: tgt, alloc: alloc(i), text: M.join('\n'), core: G.core[i], corePrev: G.core[j], allocChange,
+    ladder: SC.LV.map((v, k) => ({k: k + 1, held: !!((G.actA[i] >> k) & 1), was: !!((G.actA[j] >> k) & 1), armed: !!((G.armA[i] >> k) & 1) && fast && !((G.actA[i] >> k) & 1)}))};
 }

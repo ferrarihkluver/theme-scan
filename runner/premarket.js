@@ -11,6 +11,8 @@ const KEY=process.env.ALPACA_KEY_ID||'',SEC=process.env.ALPACA_SECRET_KEY||'';
 const FORCE=process.env.FORCE_RUN==='true';
 const BASE=process.env.ALPACA_DATA_URL||'https://data.alpaca.markets';
 const NOW=process.env.FAKE_NOW?Date.parse(process.env.FAKE_NOW):Date.now();
+/* the 11 S&P 500 sectors, by their ETFs */
+const SECTORS=['XLK','XLC','XLY','XLP','XLV','XLF','XLI','XLE','XLB','XLU','XLRE'];
 const SYMOK=/^[A-Z][A-Z0-9.\-]{0,9}$/;
 
 function out(k,v){if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,`${k}=${v}\n`)}
@@ -79,7 +81,7 @@ function readJson(f){try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){r
   if(syms.length<2)continue;
   const name=(meta[k]&&meta[k].name)||autoName[k]||(auto.find(a=>a.k===k)||{}).name;if(!name)continue;
   themes.push({k,name,stage,auto:!meta[k],etf:meta[k]&&meta[k].etf||null,syms})}
- const all=[...new Set([...Object.keys(ind),...themes.flatMap(x=>x.syms),...themes.map(x=>x.etf).filter(Boolean),'SPY','QQQ','IWM'])].filter(s=>SYMOK.test(s)).sort();
+ const all=[...new Set([...Object.keys(ind),...themes.flatMap(x=>x.syms),...themes.map(x=>x.etf).filter(Boolean),'SPY','QQQ','IWM',...SECTORS])].filter(s=>SYMOK.test(s)).sort();
  console.log(`${themes.length} themes, ${all.length} stocks to check.`);
 
  /* previous close and 20-day average volume */
@@ -112,7 +114,7 @@ function readJson(f){try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){r
 
  /* biggest movers among all liquid stocks: at least $1M traded before the open */
  const themeOf={};for(const x of themes)for(const s of x.syms)(themeOf[s]=themeOf[s]||[]).push(x.k);
- const liquid=Object.keys(st).filter(s=>st[s].dv>=1e6&&!['SPY','QQQ','IWM'].includes(s));
+ const liquid=Object.keys(st).filter(s=>st[s].dv>=1e6&&!['SPY','QQQ','IWM',...SECTORS].includes(s));
  const row=s=>({s,g:st[s].g,px:st[s].px,dv:st[s].dv,rv:st[s].rv,hi:st[s].hi,lo:st[s].lo,ind:ind[s]||'',th:themeOf[s]||[]});
  const up=liquid.filter(s=>st[s].g>=2).sort((a,b)=>st[b].g-st[a].g).slice(0,30).map(row);
  const dn=liquid.filter(s=>st[s].g<=-2).sort((a,b)=>st[a].g-st[b].g).slice(0,20).map(row);
@@ -127,7 +129,8 @@ function readJson(f){try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){r
    for(const r of [...up,...dn])if(seen[r.s])r.news=seen[r.s]}catch(e){console.log('News skipped: '+e.message)}}
 
  const idx={};for(const s of ['SPY','QQQ','IWM'])if(st[s])idx[s]=st[s].g;
- const doc={v:1,at:NOW,day:t.day,prevDay:prev.SPY?prev.SPY.d:null,upto:upto||null,src:'alpaca',idx,themes:tout,up,dn,checked:Object.keys(st).length,requests};
+ const sec={};for(const s of SECTORS)if(st[s])sec[s]=st[s].g;
+ const doc={v:1,at:NOW,day:t.day,prevDay:prev.SPY?prev.SPY.d:null,upto:upto||null,src:'alpaca',idx,sec,themes:tout,up,dn,checked:Object.keys(st).length,requests};
  fs.mkdirSync(path.dirname(OUT),{recursive:true});
  /* keep the morning's last premarket picture once the open has passed */
  const old=readJson(OUT);

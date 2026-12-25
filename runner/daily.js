@@ -91,21 +91,26 @@ function write(exp,prev,R){
   `<p style="margin:20px 0 0"><a href="${SITE}">Open the scanner</a></p><p style="font-size:12px;color:#777;margin:8px 0 0">Not financial advice.</p></div>`;
  return{subject,text,html}}
 
+/* names and saved records of every theme, as the page shows them */
+function known(){const {meta,hide}=pageInfo(),list=(readDoc('list')||[]).filter(d=>d&&d.k&&!d.off),story=readDoc('story')||{};
+ const name=k=>{if(hide.has(k))return'';const d=list.find(x=>x.k===k);if(!d)return meta[k]?meta[k].name:'';
+  /* a long industry name can be cut off inside its brackets */
+  const n=(story[k]&&story[k].name)||d.name;return /\([^)]*$/.test(n)?`${n.replace(/\s*\([^)]*$/,'')} (${(d.t||[]).slice(0,2).join(', ')})`:n};
+ return{name,list,cur:readDoc('cur')||{},packs:readDoc('packs')||{}}}
+const scan=()=>{const snap=readJson(path.join(ROOT,'data','live','snap.json'));try{return{snap,exp:JSON.parse(snap.exp)}}catch(e){return{snap,exp:null}}};
+
 async function main(){
- const snap=readJson(path.join(ROOT,'data','live','snap.json'));let exp=null;try{exp=JSON.parse(snap.exp)}catch(e){}
+ const {snap,exp}=scan();
  if(!exp||!DAY.test(exp.asof||'')||!exp.th||!exp.spy){console.log('Morning email: no scan to report.');return}
  const at=ny(+snap.at),s=await session(exp.asof,process.env.ALPACA_KEY_ID||'',process.env.ALPACA_SECRET_KEY||'');
  if(at.day===exp.asof&&at.min<(s?s.close:960)){console.log('Morning email: waits for the close.');return}
  const old=readJson(OUT)||{};
  if(DAY.test(old.day||'')&&old.day>exp.asof){console.log('Morning email: a later day is already written.');return}
  const prev=old.day===exp.asof?old.prev||null:DAY.test(old.day||'')&&old.st?{day:old.day,st:old.st}:null;
- const {meta,hide}=pageInfo(),list=(readDoc('list')||[]).filter(d=>d&&d.k&&!d.off),story=readDoc('story')||{};
- const name=k=>{if(hide.has(k))return'';const d=list.find(x=>x.k===k);if(!d)return meta[k]?meta[k].name:'';
-  /* a long industry name can be cut off inside its brackets */
-  const n=(story[k]&&story[k].name)||d.name;return /\([^)]*$/.test(n)?`${n.replace(/\s*\([^)]*$/,'')} (${(d.t||[]).slice(0,2).join(', ')})`:n};
- const R=build(exp,prev,{name,list,cur:readDoc('cur')||{},packs:readDoc('packs')||{}});
+ const R=build(exp,prev,known());
  const out={v:1,day:exp.asof,...write(exp,prev,R),st:Object.fromEntries(R.T.map(t=>[t.k,[t.stage,t.burst||'']])),prev};
  if(JSON.stringify(out)===JSON.stringify(old)){console.log('Morning email: no change.');return}
  fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,JSON.stringify(out));
  console.log(`Morning email written: ${out.subject}`)}
-main().catch(e=>{console.log('::error::Morning email: '+String(e&&e.stack||e).slice(0,600));process.exitCode=1});
+module.exports={ROOT,SITE,DAY,NAME,COLOR,LIVE,readJson,readDoc,dText,dLong,sg,esc,build,known,scan};   /* runner/premail.js uses these */
+if(require.main===module)main().catch(e=>{console.log('::error::Morning email: '+String(e&&e.stack||e).slice(0,600));process.exitCode=1});

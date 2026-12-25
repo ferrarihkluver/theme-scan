@@ -168,7 +168,7 @@ const wdOf = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
   for (let k = 0; k < SC.LV.length; k++) {
     const held = (G.actA[i] >> k) & 1, armed = (G.armA[i] >> k) & 1, P = G.HI[j] * (1 + SC.LV[k]), gap = P / G.C[j] - 1;
     const L = G.LAD.get(i);
-    ladder.push({k: k + 1, lv: SC.LV[k], level: P, gap, held: !!held, armed: !!armed && fast && !held,
+    ladder.push({k: k + 1, lv: SC.LV[k], level: P, gap, held: !!held, was: !!((G.actA[j] >> k) & 1), armed: !!armed && fast && !held,
       qqq: q ? q.c * (1 + gap) : null, tqqq: tq ? tq.c * (1 + 3 * gap) : null,
       stop: held && L ? L.stp[k] : null, entry: held && L ? L.ent[k] : null});
   }
@@ -176,7 +176,7 @@ const wdOf = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
 
   const sig = {
     v: 1, generated: new Date(NOW).toISOString(), mode: MODE, asof, next, estimated: est.includes(asof),
-    target: tgt, prev: prevT, core: G.core[i], lad: G.lad[i], change, allocChange, alloc: alloc(i), allocPrev: alloc(j),
+    target: tgt, prev: prevT, core: G.core[i], corePrev: G.core[j], lad: G.lad[i], change, allocChange, alloc: alloc(i), allocPrev: alloc(j),
     ndx: G.C[j], s20: G.S20[j], s200: G.S200[j], v20: G.V20[j], vin: G.vinA[i], vout: G.voutA[i], gm: SC.frac(G.gmA[i]),
     lights, hot: !!G.hotA[i], early: !!G.earlyA[i], cash: !!G.cashA[i], weekCheck: !!G.wkA[i],
     high: G.HI[j], highDate: G.D[G.HIi[j]], dd: G.DD[j], fastWindow: fast, reasons,

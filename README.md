@@ -58,11 +58,21 @@ market, new signals, new themes from the radar, themes that moved up or weakened
 at about 7 AM Hong Kong time through your own Gmail, once per US trading day (the 9 PM run catches up if the morning
 one found nothing). The wording and content can change here without touching the Google script again.
 
+## Email before the US open
+
+From 8:00 AM New York until the open, `runner/premail.js` (part of the premarket job) writes `data/mail/premarket.json`
+every 10 minutes: up to 5 breaking news stories, new trends (new signals, new themes, themes that moved up at the last
+close, and quiet themes where most stocks jump this morning), themes and sectors new among the month's leaders, strong
+themes moving up, running themes under pressure, and big stock moves with their news. The headlines come from Google News
+and Alpaca, read at 8:00 and again after the 8:30 economic reports; Gemini picks and shortens them, and every story links
+to its headline. Without Gemini the headlines are picked by source and subject. The Google script emails it once, at about
+8:55 AM New York (9:55 PM Hong Kong in winter, 8:55 PM in summer).
+
 ## Daily health check
 
 The Keeper starts `.github/workflows/health.yml` 2 hours 20 minutes after each US close (about 7:20 AM Hong Kong in
-winter, 6:20 AM in summer). It checks that the prices, the premarket scan, the v8 signal, the catalyst notes and the
-morning email all updated for the last trading day, starts a missed price refresh or v8 signal once, and writes `data/health.json`.
+winter, 6:20 AM in summer). It checks that the prices, the premarket scan, the v8 signal, the catalyst notes and
+both scanner emails all updated for the last trading day, starts a missed price refresh or v8 signal once, and writes `data/health.json`.
 
 Alerts arrive as GitHub issues: when something is wrong, the check opens an issue "Website alert: ..." that mentions
 the repository owner, so GitHub emails it; later problems are added to the same issue as comments, and the issue
@@ -105,8 +115,9 @@ after the US close) and again at 12:35 UTC Tuesday to Saturday (8:35 PM Hong Kon
 
 `google/v8-signal-gmail.gs` is a Google Apps Script that emails the signal from your Google account (no secrets). It
 sends the website's own signal (`data/v8/signal.json`), so the email and the site agree; if the GitHub job is behind, it
-works the signal out by itself, from closing prices only. It also sends the scanner's morning email and warns when the
-website stops updating. The v8 page has a "複製 script" box with the setup steps.
+works the signal out by itself, from closing prices only. If you missed a ladder order, reply to a v8 email with only
+"miss 3" (tranche 3) and the emails count your own account; "miss 0" clears it. That setting stays in your Google
+project. The script also sends the two scanner emails and warns when the website stops updating. The v8 page has a "複製 script" box with the setup steps.
 
 ## Setup (once)
 
