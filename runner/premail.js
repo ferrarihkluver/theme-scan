@@ -71,14 +71,16 @@ async function headlines(since,syms){
  return out.map(n=>({...n,sc:n.sc+Math.min(4,n.c-1)})).sort((a,b)=>b.sc-a.sc)}
 
 /* ---------- Gemini ---------- */
-async function gemini(prompt,models=MODELS){let err=null,last='';
+/* opt.schema = the form of the answer; opt.fix(text) reads an answer that is not valid JSON */
+async function gemini(prompt,models=MODELS,opt={}){let err=null,last='';
  if(GKEY)for(const m of models){
   if(m===last)await sleep(process.env.GEMINI_URL?0:25e3);last=m;   /* the same model again: it was busy a moment ago */
   try{const r=await fetch(`${GBASE}/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',signal:AbortSignal.timeout((+process.env.GEMINI_TIMEOUT_S||60)*1e3),headers:{'content-type':'application/json','x-goog-api-key':GKEY},
-    body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:'application/json',maxOutputTokens:8192}})});
+    body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:'application/json',maxOutputTokens:8192,...(opt.schema?{responseSchema:opt.schema}:{})}})});
    const tx=await r.text();if(!r.ok)throw new Error(`HTTP ${r.status}: ${tx.replace(/\s+/g,' ').slice(0,120)}`);
    const c=(JSON.parse(tx).candidates||[])[0],text=((c&&c.content&&c.content.parts)||[]).filter(p=>p&&typeof p.text==='string'&&!p.thought).map(p=>p.text).join('').trim();
-   return{o:JSON.parse(text.replace(/^```(json)?\s*|\s*```$/g,'')),m}}
+   const js=text.replace(/^```(json)?\s*|\s*```$/g,'');let o;try{o=JSON.parse(js)}catch(e){o=opt.fix&&opt.fix(js);if(!o)throw e}
+   return{o,m}}
   catch(e){err=e;log(`Gemini ${m}: ${e.message}`)}}
  throw err||new Error('no Gemini key')}
 const at=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'});

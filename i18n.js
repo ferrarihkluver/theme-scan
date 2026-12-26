@@ -34,7 +34,7 @@ const LANG0 = document.documentElement.getAttribute('lang');
 let D = new Map(), RULES = [], loading = null;
 function load() {
   if (loading) return loading;
-  const seen = new Set(), map = new Map(), rules = [], nm = new Map();
+  const seen = new Set(), map = new Map(), rules = [], nm = new Map(), late = [];
   const get = async url => {
     if (seen.has(url)) return; seen.add(url);
     let j = null;
@@ -44,9 +44,11 @@ function load() {
     for (const k in t) if (typeof t[k] === 'string') map.set(k, t[k]);
     const n = j.n || {}; for (const k in n) if (typeof n[k] === 'string') { nm.set(k, n[k]); if (!map.has(k)) map.set(k, n[k]); }
     for (const r of j.re || []) { try { rules.push([new RegExp(r[0]), r[1]]); } catch (e) {} }
+    for (const u of j.late || []) late.push(new URL(u, url).href);   /* long texts: the page doesn't wait for them */
     await Promise.all((j.inc || []).map(u => get(new URL(u, url).href)));
   };
-  loading = Promise.all(DICTS.map(get)).then(() => { D = ALL ? new Map() : map; RULES = ALL ? [] : rules; names(nm); CACHE.clear(); if (EXTRA.size || EXN.size) withExtra(); });
+  loading = Promise.all(DICTS.map(get)).then(() => { D = ALL ? new Map() : map; RULES = ALL ? [] : rules; names(nm); CACHE.clear(); if (EXTRA.size || EXN.size) withExtra();
+    for (const u of late) fetch(u, {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.t) add({to: OTHER, t: j.t}); }).catch(() => {}); });
   return loading;
 }
 
@@ -146,6 +148,22 @@ function dots(k) {
   }
   return null;
 }
+/* a catalyst note: each sentence on its own (data/auto/zh.json, written by runner/zh.js). sents() is the same there. */
+function sents(s) {
+  const out = [], re = /[.!?]["”)]? (?=[A-Z0-9$"“(])/g; let a = 0, m;
+  while ((m = re.exec(s))) {
+    const e = m.index + m[0].length - 1, w = s.slice(a, e);
+    if (/(?:^|[^A-Za-z])(?:[A-Z]|Inc|Corp|Co|Ltd|vs|Dr|Mr|Ms|St|No|Jr|Sr)\.$/.test(w)) continue;
+    out.push(w); a = e + 1;
+  }
+  out.push(s.slice(a)); return out;
+}
+function para(k) {
+  if (SRC === 'zh') return null;
+  const p = sents(k); if (p.length < 2) return null;
+  const t = p.map(look); if (!t.some(x => x != null)) return null;
+  return t.map((x, n) => x == null ? (n ? ' ' : '') + p[n] + (n < p.length - 1 ? ' ' : '') : x).join('').replace(/  +/g, ' ');
+}
 const LEVELS = SRC === 'en' ? [2, 3, 4] : [2];
 const CACHE = new Map();
 function look(k) {
@@ -159,6 +177,7 @@ function look(k) {
   }
   if (r == null) r = rule(k);
   if (r == null) r = dots(k);
+  if (r == null && k.length > 40) r = para(k);
   if (CACHE.size > 8000) CACHE.clear();
   CACHE.set(k, r);
   return r;

@@ -18,7 +18,7 @@ const {ny:nyAt,hm,session:calendar,runsOf,dispatchRun,ACTIVE}=require('./market'
 const ROOT=path.resolve(__dirname,'..');
 const JOB=process.argv[2]||'refresh';
 const JOBS={
- refresh:{scripts:['runner/run.js','runner/tidy.js','runner/notes.js','runner/earnings.js','runner/daily.js','runner/score.js','runner/today.js','runner/closes.js'],from:-5,to:35,add:['data','state'],msg:'Prices',offset:4},
+ refresh:{scripts:['runner/run.js','runner/tidy.js','runner/notes.js','runner/zh.js','runner/earnings.js','runner/daily.js','runner/score.js','runner/today.js','runner/closes.js'],from:-5,to:35,add:['data','state'],msg:'Prices',offset:4},
  premarket:{scripts:['runner/premarket.js','runner/premail.js','runner/today.js'],pre:true,add:['data/live/pre.json','data/live/today.json','data/mail'],msg:'Premarket',offset:7},
 };
 const CFG=JOBS[JOB];if(!CFG){console.log(`::error::unknown job "${JOB}"`);process.exit(1)}
