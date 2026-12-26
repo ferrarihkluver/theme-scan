@@ -713,6 +713,7 @@
 ["^The scanner fired on (.+?), (\\d+)% of the way up: buying then caught ([+-]?\\d[\\d,]*%) of the ([+-]?\\d[\\d,]*%) move\\.$", "掃描器在{1:tr}發出信號，當時走了整段升幅的 {2}%：那時買入，可以賺到 {4} 升幅中的 {3}。"],
 ["^The scanner fired on (.+?), early: buying then caught ([+-]?\\d[\\d,]*%) of the ([+-]?\\d[\\d,]*%) move\\.$", "掃描器在{1:tr}早早發出信號：那時買入，可以賺到 {3} 升幅中的 {2}。"],
 ["^The exit came when ([A-Z.]+), the top leader, closed below its (\\d+) EMA on (.+?); the basket then fell to ([+-]?\\d[\\d,]*%) from its peak\\.$", "龍頭 {1} 在{3:tr}收市跌破 {2} EMA，那天便是離場日；其後組合較高位為 {4}。"],
-["^The exit came when ([A-Z.]+), the top leader, closed below its (\\d+) EMA; the basket then fell to ([+-]?\\d[\\d,]*%) from its peak\\.$", "龍頭 {1} 收市跌破 {2} EMA 時便是離場日；其後組合較高位為 {3}。"]
+["^The exit came when ([A-Z.]+), the top leader, closed below its (\\d+) EMA; the basket then fell to ([+-]?\\d[\\d,]*%) from its peak\\.$", "龍頭 {1} 收市跌破 {2} EMA 時便是離場日；其後組合較高位為 {3}。"],
+["^⟨0⟩([^⟨]+)⟨/0⟩((?: ?⟨\\d+/⟩)+)$", "⟨0⟩{1:tr}⟨/0⟩{2}"]
 ]
 }
