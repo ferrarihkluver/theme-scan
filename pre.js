@@ -40,7 +40,7 @@ const tLoc=ms=>new Date(ms).toLocaleString('en-US',{weekday:'short',hour:'numeri
 const dayName=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'});
 const ago=ms=>{const m=Math.round((Date.now()-ms)/60e3);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} days ago`};
 
-let D=null,lastKey='',showAll=false,side='up',userOpen=null;const openT=new Set();
+let D=null,last='',lastKey='',showAll=false,side='up',userOpen=null;const openT=new Set();
 try{userOpen=JSON.parse(sessionStorage.getItem('pm_open')||'null')}catch(e){}
 
 /* the panel sits under "What's new today" (today.js) */
@@ -63,7 +63,7 @@ function stockRows(list,themeName){return list.map(r=>{const tag=r.th.length?r.t
  return`<tr><td><b>${esc(r.s)}</b></td><td class="r">${pc(r.g)}</td><td class="r num">${usd(r.dv)}</td><td>${r.th.length?'<b>':''}${esc(tag||'–')}${r.th.length?'</b>':''}${nw}</td></tr>`}).join('')}
 
 function render(){const h=host();if(!h)return;
- if(!D||!D.day){h.hidden=true;return}h.hidden=false;
+ if(!D||!D.day||D.day<last){h.hidden=true;return}h.hidden=false;   /* a premarket from before the last close is no use any more */
  const now=Date.now(),today=nyDay(now)===D.day,m=nyMin(now);
  const live=today&&m<9*60+30,wd=new Date(now).toLocaleDateString('en-US',{timeZone:'America/New_York',weekday:'short'});
  const status=live?`Premarket now · ${dayName(D.day)}`:today?`Today's premarket · ${dayName(D.day)} (market open since 9:30)`:`Last premarket · ${dayName(D.day)}`;
@@ -83,7 +83,8 @@ function render(){const h=host();if(!h)return;
  ${list&&list.length?`<table><tr><th>Stock</th><th class="r">Move</th><th class="r">Traded</th><th>Theme or industry, news</th></tr>${stockRows(list,themeName)}</table>`:'<p class="small mute">None yet.</p>'}</div></div></div>`}
 
 async function load(){try{const r=await fetch('data/live/pre.json?t='+Math.floor(Date.now()/30000),{cache:'no-store'});if(!r.ok)return;const d=await r.json();
- const k=String(d.at)+d.day;if(k!==lastKey){lastKey=k;D=d;render()}}catch(e){}}
+ const t=await fetch('data/live/today.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);if(t&&/^\d{4}-\d\d-\d\d$/.test(t.asof))last=t.asof;
+ const k=String(d.at)+d.day+last;if(k!==lastKey){lastKey=k;D=d;render()}}catch(e){}}
 const start=()=>{load();setInterval(load,60e3);setInterval(()=>{if(D)render()},5*60e3)};
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',start):start();
 })();
