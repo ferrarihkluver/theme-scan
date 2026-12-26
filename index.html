@@ -216,6 +216,8 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
 .lbt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}.lbh{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
 .lbm{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;color:var(--mute)}
 .lbst{font-size:12px;font-weight:700;color:var(--core)}.lbst.one{color:var(--est)}
+.gr{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:11px;font-weight:700;line-height:17px;white-space:nowrap;vertical-align:1px;color:var(--mute)}
+.gr[data-g=A]{background:var(--yel);border-color:var(--yel);color:#101418}.gr[data-g=B]{color:var(--ink);border-color:var(--ink)}
 .lbyr{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.lbyr button.t{font-size:14px;padding:6px 10px;min-height:40px}.lbyr button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .gftb{margin:8px 0}
 .lbhd{display:flex;align-items:center;gap:10px;margin-top:18px}.lbhd h3{margin:0}#lbtog{min-height:36px}
@@ -302,7 +304,15 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
  </section>
  </div>
  <div>
- <section><h2 style="margin-top:14px">Which early signals worked, 2015 to 2026</h2>
+ <section id="grades"><h2 style="margin-top:14px">Signal grades: A, B or C</h2>
+  <p>Every new signal gets a grade from 4 checks on the day it fires. All 4 passed is <span class="gr" data-g="A">Grade A</span>, 3 is <span class="gr" data-g="B">Grade B</span>, fewer is <span class="gr" data-g="C">Grade C</span>.</p>
+  <ol style="margin:6px 0 10px;padding-left:22px"><li>The theme is within 10% of its 1-year high.</li><li>At least a third of its liquid stocks are Leading.</li><li>It is ahead of SPY over the last 60 days.</li><li>It is calm: it moves less than 2% on a normal day.</li></ol>
+  <div class="scroll"><table id="grt"></table></div>
+  <p class="small" style="margin-top:8px">775 burst signals from 2015 to 2026. Returns are the theme minus SPY, bought at the next close. <b>Grade A beat SPY about 7 times in 10</b>, in 2015 to 2020, 2021 to 2023 and 2024 to 2026 alike. B and C were close to a coin flip.</p>
+  <p class="small">The price of calm: A signals rarely turn into huge moves. Most themes that rose 25% or more within 60 days started as B or C, but those also fell 15% or more at some point about twice as often.</p>
+  <p class="small">The checks were chosen on this same history, and the theme lists were picked in 2026, so expect the live result to be weaker. New themes found by the radar were not in the test. The live score above shows each grade as results come in.</p>
+ </section>
+ <section><h2>Which early signals worked, 2015 to 2026</h2>
   <p class="small">Each row counts first-day signals for 38 themes, at least 20 days apart. Returns are the theme basket minus SPY over the next 60 trading days. "Big move" means the basket rose 40%+ at some point within 6 months.</p>
   <div class="scroll"><table id="sigt"></table></div>
   <p class="small" style="margin-top:8px">Your idea tested well: <mark>a theme beating the market while SPY is weak</mark> had the best average 60-day result. The 3-day burst on its own barely beat a random day. It works best combined with strength against SPY and a theme near its 1-year high.</p>
@@ -483,7 +493,9 @@ function scanEngine(raw,THM){
   if(rb&&(L<3||pL<0.4)&&S.basket[i]>S.be21[i])return 'early';
   return 'quiet'};
  const LET={crowded:'x',core:'c',early:'e',fading:'f',quiet:'q',na:'n'};
- const r0=v=>v==null||!isFinite(v)?null:Math.round(Math.round(v*10)/10),r1=v=>v==null||!isFinite(v)?null:Math.round(v*10)/10,r2=v=>Math.round(v*100)/100;
+ /* how much the basket moves on a normal day: standard deviation of the last 20 daily moves, in % */
+ const swing=b=>{const r=[];for(let j=last-19;j<=last;j++)if(b[j]!=null&&b[j-1])r.push(b[j]/b[j-1]-1);if(r.length<15)return null;const m=r.reduce((p,q)=>p+q,0)/r.length;return Math.sqrt(r.reduce((p,q)=>p+(q-m)**2,0)/r.length)*100};
+ const r0=v=>v==null||!isFinite(v)?null:Math.round(Math.round(v*10)/10),r1=v=>v==null||!isFinite(v)?null:Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,r2n=v=>v==null?null:r2(v);
  const lab=(d,t)=>t==='q'?d.slice(0,4)+'Q'+(Math.floor((+d.slice(5,7)-1)/3)+1):d.slice(0,7);
  const ends=t=>{const o=[last],stop=(HX0&&HX0[t])||'9';for(let j=last-1;j>0&&o.length<40&&(o.length<3||lab(cal[o[o.length-1]],t)>=stop);j--)if(lab(cal[j],t)!==lab(cal[j+1],t))o.push(j);return o};const EQ=ends('q'),EM=ends('m');
  const hxOf=a=>{const o=[];for(const [E,t] of [[EQ,'q'],[EM,'m']])for(let z=0;z+1<E.length;z++){const x=a[E[z]],y=a[E[z+1]];o.push([lab(cal[E[z]],t),x!=null&&y?Math.round((x/y-1)*100):null])}return o};
@@ -497,7 +509,7 @@ function scanEngine(raw,THM){
    const bk=x.e150[i]==null?'n':(c>x.e50[i]&&x.e50[i]>x.e150[i])?'U':(c<x.e50[i]&&x.e50[i]<x.e150[i])?'G':'M';
    const r3=R(x.c,i,3),r10=R(x.c,i,10);const fl=((r3!=null&&r3>=0.04&&x.e21[i]!=null&&c>x.e21[i])?1:0)|((r10!=null&&r10>=0.15)?2:0);
    return [s,r2(c),r0((x.dv20[i]||0)/1e6),r0(R(x.c,i,1)*100),r0(R(x.c,i,5)*100),r0(R(x.c,i,20)*100),r0(R(x.c,i,60)*100),r1((x.adr[i]||0)*100),r0(x.tobi[i]),r1((h5-l5)/c*100),r0((c/x.s10[i]-1)*100),(x.e9[i]!=null&&c>x.e9[i]?1:0)|(x.e21[i]!=null&&c>x.e21[i]?2:0),bk,r0((c/hiN(x.h,i,252)-1)*100),fl,r2(loN(x.l,i,3)),x.e50[i]!=null?r2(x.e50[i]):null]}).filter(Boolean);
-  th[k]=[stageOf(S,i),S.lead[i],S.lag[i],S.liq[i],S.burst[i],S.bonde[i],lb,r0(rs(S,i,20)*100),r0(rs(S,i,60)*100),r0((S.basket[i]/S.be50[i]-1)*100),r0((S.basket[i]/hiN(S.basket,i,252)-1)*100),S.lead[i-20],et?r0(R(et.c,i,20)*100):null,hs,bh,mem];hx[k]=hxOf(S.basket)}
+  th[k]=[stageOf(S,i),S.lead[i],S.lag[i],S.liq[i],S.burst[i],S.bonde[i],lb,r0(rs(S,i,20)*100),r0(rs(S,i,60)*100),r0((S.basket[i]/S.be50[i]-1)*100),r0((S.basket[i]/hiN(S.basket,i,252)-1)*100),S.lead[i-20],et?r0(R(et.c,i,20)*100):null,hs,bh,mem,r2n(swing(S.basket))];hx[k]=hxOf(S.basket)}
  const q=I.QQQ;
  return {asof:cal[i],spy:{r20:r1(R(spy.c,i,20)*100),above50:spy.c[i]>spy.e50[i],above21:spy.c[i]>spy.e21[i],qqqAbove21:q?q.c[i]>q.e21[i]:false,qqq10over21:q?q.e10[i]>q.e21[i]:false},th,hx};
 }
@@ -1072,7 +1084,7 @@ function cleanEXP(o){
  const num=v=>typeof v==='number'&&isFinite(v)?v:null;const STG=new Set(['early','core','crowded','fading','quiet','na']);const th={};
  for(const k in META){const a=o.th[k];if(!Array.isArray(a)||a.length<16||!STG.has(a[0]))continue;
   const mem=Array.isArray(a[15])?a[15].filter(m=>Array.isArray(m)&&typeof m[0]==='string'&&SYMOK.test(m[0])).map(m=>[m[0],...m.slice(1,12).map(num),['U','G','M','n'].includes(m[12])?m[12]:'M',num(m[13]),num(m[14])|0,num(m[15]),num(m[16])]):[];
-  th[k]=[a[0],...a.slice(1,6).map(v=>num(v)??0),typeof a[6]==='string'&&/^\d{4}-\d\d-\d\d$/.test(a[6])?a[6]:null,...a.slice(7,13).map(num),typeof a[13]==='string'?a[13].replace(/[^a-z0-9]/g,''):'',Array.isArray(a[14])?a[14].map(num):[],mem]}
+  th[k]=[a[0],...a.slice(1,6).map(v=>num(v)??0),typeof a[6]==='string'&&/^\d{4}-\d\d-\d\d$/.test(a[6])?a[6]:null,...a.slice(7,13).map(num),typeof a[13]==='string'?a[13].replace(/[^a-z0-9]/g,''):'',Array.isArray(a[14])?a[14].map(num):[],mem,num(a[16])]}
  if(Object.keys(th).length<10)return null;const s=o.spy;
  const hx={};if(o.hx&&typeof o.hx==='object')for(const k in o.hx){if(k!=='SPY'&&!META[k])continue;const a=o.hx[k];if(Array.isArray(a))hx[k]=a.filter(p=>Array.isArray(p)&&/^\d{4}(Q[1-4]|-\d\d)$/.test(p[0])).slice(0,40).map(p=>[p[0],num(p[1])])}
  return{asof:o.asof,spy:{r20:num(s.r20)??0,above50:!!s.above50,above21:!!s.above21,qqqAbove21:!!s.qqqAbove21,qqq10over21:!!s.qqq10over21},th,hx,radar:cleanRadar(o.radar)}}
@@ -1474,7 +1486,7 @@ const dnum=d=>{const [y,m,dd]=d.split('-').map(Number);return Date.UTC(y,m-1,dd)
 const months=(a,b)=>(!a||!b)?null:Math.max(0,(dnum(b)-dnum(a))/864e5/30.44);
 const mo=v=>v==null?'n/a':(v<1?Math.round(v*30.44/7)+' wk':v.toFixed(v<10?1:0)+' mo');
 let TH=EXP.th,keys=Object.keys(TH);
-const T=k=>{const a=TH[k];return{k,name:META[k].name,etf:META[k].etf,stage:a[0],lead:a[1],lag:a[2],liq:a[3],burst:a[4],bonde:a[5],lastBurst:a[6],rs20:a[7],rs60:a[8],ext:a[9],offHi:a[10],lead20:a[11],etfR20:a[12],bh:a[14],
+const T=k=>{const a=TH[k];return{k,name:META[k].name,etf:META[k].etf,stage:a[0],lead:a[1],lag:a[2],liq:a[3],burst:a[4],bonde:a[5],lastBurst:a[6],rs20:a[7],rs60:a[8],ext:a[9],offHi:a[10],lead20:a[11],etfR20:a[12],bh:a[14],swing:a[16]??null,
  mem:a[15].map(m=>({s:m[0],p:m[1],dv:m[2],r1:m[3],r5:m[4],r20:m[5],r60:m[6],adr:m[7],tobi:m[8],t5:m[9],d10:m[10],ema:m[11],bk:m[12],off:m[13],fl:m[14],lo3:m[15]??null,e50:m[16]??null}))}};
 const HIDE=new Set(['ai_chips','ai_software','cloud','covid','reopening','semis_old']);
 let themes=keys.filter(shown).map(T);
@@ -1513,17 +1525,19 @@ function score(mem){const liq=mem.filter(m=>m.dv>=50);if(!liq.length)return[];
  sc=liq.map((m,i)=>style==='martin'?dv[i]+r20[i]+r60[i]:style==='qulla'?tg[i]+nr[i]+.5*r60[i]:style==='tobi'?tb[i]:r20[i]+r60[i]+tg[i]+.5*nr[i]+.5*tb[i]);
  return liq.map((m,i)=>({...m,sc:sc[i]})).sort((x,y)=>y.sc-x.sc)}
 function curWave(k){const c=WV.filter(w=>w.k===k&&!w.fail&&!w.ancB&&!w.b50&&(w.cur||(META[k]&&META[k].auto))).sort((a,b)=>dnum(a.tr)-dnum(b.tr));return c.length?c[c.length-1]:null}
+/* the 4 grade checks: all 4 = A, 3 = B, fewer = C. The same rule as grade() in runner/daily.js, which grades each new signal */
+function gradeOf(t){if(t.swing==null||!t.liq||t.offHi==null||t.rs60==null)return null;const c=[[t.offHi>=-10,`Within 10% of its 1-year high (now ${t.offHi}%).`],[t.lead/t.liq>=1/3,`At least a third of its liquid stocks are Leading (${t.lead} of ${t.liq}).`],
+ [t.rs60>0,`Ahead of SPY over 60 days (${t.rs60>0?'+':''}${t.rs60}%).`],[t.swing<2,`Calm: it moves less than 2% on a normal day (${t.swing.toFixed(1)}%).`]];const n=c.filter(x=>x[0]).length;return{g:n===4?'A':n===3?'B':'C',n,c}}
 let waveOpen=false;   /* on a phone the running wave's card stays closed until it is tapped */
 function detail(){
  const el=document.getElementById('detail');
  if(!sel){el.innerHTML='<p class="mute">Pick a theme above to see its leaders and signals.</p>';return}
- const t=themes.find(x=>x.k===sel);const s=ST[t.stage];
+ const t=themes.find(x=>x.k===sel);const s=ST[t.stage],G=gradeOf(t);
  const ck=[
   [t.burst>=3,`3-day burst today: ${t.burst} liquid names up 4%+ in 3 days above the 21 EMA.${t.lastBurst?` Last burst with the theme beating SPY: ${fmtD(t.lastBurst)}.`:''}`],
   [t.rs20>=5,`Theme beats SPY by 5%+ over 20 days (now ${t.rs20>0?'+':''}${t.rs20}%, 60 days ${t.rs60>0?'+':''}${t.rs60}%).`],
   [weak&&t.rs20>=5,`Strong while the market is weak (best tested signal).`],
   [t.bonde>=2,`Bonde scan: ${t.bonde} liquid names up 15%+ in 10 days.`],
-  [t.offHi>=-10,`Theme basket within 10% of its 1-year high (now ${t.offHi}%).`],
   [t.lead>t.lead20,`More names Leading than 20 days ago (${t.lead20} then, ${t.lead} now).`],
   [t.ext<15,`Not stretched: basket ${t.ext>0?'+':''}${t.ext}% from its 50 EMA (above 15% means wait for a pullback).`]];
  const past=WV.filter(w=>w.k===t.k&&isH(w)&&(w.ancB||w.b50)),nfail=WV.filter(w=>w.k===t.k&&w.fail).length;
@@ -1533,7 +1547,8 @@ function detail(){
  <p style="margin-top:6px">${esc(s.d)}</p>${META[t.k].auto?`<p class="small"><span class="nt">New</span> ${META[t.k].src==='manual'?'Added by you from the new theme radar':'Found automatically by the new theme radar'} on ${esc(fmtD(META[t.k].born))}. Its wave, leaders and headlines are below and in Theme history.${window.__SITE?'':` <button type="button" class="t" data-aoff="${esc(t.k)}">Stop tracking</button>`}</p>`:''}
  <div class="grid2"><div>
   <div class="figs"><div class="fig1"><b>${t.lead} of ${t.liq}</b><span>liquid names Leading</span></div><div class="fig1"><b>${pc(t.rs20)}</b><span>vs SPY, 20 days</span></div><div class="fig1"><b>${pc(t.offHi)}</b><span>basket from 1-year high</span></div></div>
-  <h3>Signal checklist</h3><ul class="checks">${ck.map(([ok,txt])=>`<li><span class="${ok?'y':'x'}">${ok?'✓':'·'}</span><span>${esc(txt)}</span></li>`).join('')}</ul>${lbRank(t.k)}
+  ${G?`<h3>Grade checks today: ${G.n} of 4</h3><p class="small" style="margin:2px 0 6px">A signal that fires today would be <span class="gr" data-g="${G.g}">Grade ${G.g}</span>. <a href="#method" data-grade="1">How well each grade did</a></p><ul class="checks">${G.c.map(([ok,txt])=>`<li><span class="${ok?'y':'x'}">${ok?'✓':'·'}</span><span>${esc(txt)}</span></li>`).join('')}</ul>`:''}
+  <h3${G?' style="margin-top:14px"':''}>Signal checklist</h3><ul class="checks">${ck.map(([ok,txt])=>`<li><span class="${ok?'y':'x'}">${ok?'✓':'·'}</span><span>${esc(txt)}</span></li>`).join('')}</ul>${lbRank(t.k)}
   <h3 style="margin-top:14px">Basket, last 60 trading days</h3>${spark(t.bh)}
   ${(()=>{const lw=past.length?past[past.length-1]:nfail?WV.filter(w=>w.k===t.k&&w.fail).pop():null;return lw?`<p class="small" style="margin-top:14px">${cw?'Only the ongoing wave is described here. ':''}Earlier waves${nfail?` and <span class="fail">${nfail} failed signal${nfail>1?'s':''}</span>`:''} of this theme are in <a href="#history" data-w="${lw.i}">Theme history</a>.</p>`:''})()}
  </div><div>
@@ -1673,6 +1688,9 @@ document.getElementById('stagedefs').innerHTML=['early','core','crowded','fading
 const SIG=[['Any theme on a random day (baseline)',6232,3.9,0.7,51,25,2.1],['3-day burst alone (3+ names +4% in 3 days)',1693,4.9,1.1,53,29,null],['Burst while under 3 names Leading',817,3.0,-0.2,50,28,null],['Slow scan: 3+ names Leading',903,5.7,1.8,54,28,null],['Bonde: 3+ names up 15% in 10 days',717,7.3,1.7,52,38,null],['Tobi: median stock 10+ ATR above 3-month low',321,6.8,3.7,60,30,null],['Burst + theme beats SPY by 5%+ (20 days)',1074,7.2,2.5,55,33,3.8],['Bonde 3+ + beats SPY by 5%+',551,8.9,2.5,55,39,3.6],['Burst + beats SPY + within 5% of 1-year high',617,10.0,2.7,57,33,5.7],['Strong in a weak market: SPY under 50 EMA, theme beats SPY by 10%+ and is above its 50 EMA',344,10.2,2.6,55,35,null],['Strong in a weak market + theme within 10% of 1-year high',350,10.6,3.3,58,33,5.0]];
 document.getElementById('sigt').innerHTML=`<thead><tr><th class="l">Signal</th><th>Count</th><th>Avg 60d vs SPY</th><th>Median</th><th>Beat SPY</th><th>Big move</th><th>Avg since 2021</th></tr></thead><tbody>${SIG.map(r=>`<tr><td class="l">${esc(r[0])}</td><td>${r[1].toLocaleString()}</td><td>${pc(r[2])}</td><td>${pc(r[3])}</td><td>${r[4]}%</td><td>${r[5]}%</td><td>${r[6]==null?'<span class="mute">n/a</span>':pc(r[6])}</td></tr>`).join('')}</tbody>`;
 const STT=[['early',999,1.8,4.2,-1.2,48,30,-11.2],['core',3726,1.7,4.7,1.9,55,24,-6.9],['crowded',583,5.4,13.9,7.4,63,51,-9.8],['fading',3585,0.9,3.7,0.2,50,26,-9.0],['quiet',3547,0.8,1.7,-0.6,48,21,-9.9]];
+/* burst signals of the themes on the board, 2015 to December 2026: [grade, signals, beat SPY after 20 days %, middle vs SPY, beat SPY after 60 days %, middle, rose 25%+ within 60 days %, fell 15%+ %] */
+const GRT=[['A',163,69,2,60,3.5,15,16],['B',244,54,.5,53,1.8,37,34],['C',368,49,-.3,46,-1.5,34,39]];
+document.getElementById('grt').innerHTML=`<thead><tr><th class="l">Grade</th><th>Signals</th><th>Beat SPY, 20 days</th><th>Middle vs SPY</th><th>Beat SPY, 60 days</th><th>Middle vs SPY</th><th>Rose 25%+</th><th>Fell 15%+</th></tr></thead><tbody>${GRT.map(r=>`<tr><td class="l"><span class="gr" data-g="${r[0]}">Grade ${r[0]}</span></td><td>${r[1]}</td><td><b>${r[2]}%</b></td><td>${pc(r[3])}</td><td>${r[4]}%</td><td>${pc(r[5])}</td><td>${r[6]}%</td><td>${r[7]}%</td></tr>`).join('')}</tbody>`;
 document.getElementById('stt').innerHTML=`<thead><tr><th class="l">Stage</th><th>Samples</th><th>Avg 20d vs SPY</th><th>Avg 60d vs SPY</th><th>Median 60d</th><th>Beat SPY</th><th>Big move</th><th>Typical dip</th></tr></thead><tbody>${STT.map(r=>`<tr><td class="l"><span class="tag" style="--c:var(${ST[r[0]].c})">${ST[r[0]].n}</span></td><td>${r[1].toLocaleString()}</td><td>${pc(r[2])}</td><td>${pc(r[3])}</td><td>${pc(r[4])}</td><td>${r[5]}%</td><td>${r[6]}%</td><td>${pc(r[7])}</td></tr>`).join('')}</tbody>`;
 
 /* monthly leader board */
@@ -1737,6 +1755,7 @@ window.addEventListener('message',e=>{const d=e.data;if(!d||typeof d!=='object')
  if(d.ts==='ready')pgTheme(f);else if(d.ts==='monis')location.hash=d.to==='day'?'monis-day':'monis'});
 new MutationObserver(()=>document.querySelectorAll('.pg iframe').forEach(f=>{if(f.src)pgTheme(f)})).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 window.addEventListener('hashchange',route);
+document.addEventListener('click',e=>{if(e.target.closest('a[data-grade]'))setTimeout(()=>document.getElementById('grades').scrollIntoView({block:'start'}),60)});
 if(sel&&!themes.some(t=>t.k===sel&&['early','core','crowded','fading'].includes(t.stage)))sel=null;
 if(!sel){const pref=themes.filter(t=>['early','core','crowded','fading'].includes(t.stage)).sort((a,b)=>(b.stage==='early')-(a.stage==='early')||b.rs20-a.rs20)[0];sel=pref?pref.k:null}
 /* Bear market RS: scanner panel (#bearnow), Theme history section (#bearh), pale red zones on the charts */
