@@ -110,6 +110,11 @@ button.t{cursor:pointer;font-weight:700}button.t.on{background:var(--ink);color:
 .wfull{grid-column:1/-1}.wc{background:var(--panel);border-radius:8px;padding:10px 12px;margin-top:4px}.wch{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 .rp{font:inherit;font-size:13px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 .wdts{display:flex;flex-wrap:wrap;gap:6px 8px;margin:2px 0 8px;font-size:13px}.wdts span{border:1px solid var(--line);border-radius:6px;padding:2px 8px}.wdts .wdg{border-color:var(--core)}.wdts .wdf{border-color:var(--fail)}
+.chip .sd{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}.chip .sd b{color:var(--ink);font-weight:600}
+.sgl{list-style:none;margin:4px 0 0;padding:0;font-size:14px}.sgl li{display:flex;flex-wrap:wrap;gap:0 10px;padding:4px 0;border-top:1px solid var(--line)}.sgl li:first-child{border-top:0}.sgl b{min-width:104px}
+.sgt{margin:14px 0 4px}.sgt .scroll{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin-top:8px}.sgt th{position:sticky;top:0;background:var(--bg);z-index:1}.sgt td{white-space:nowrap}.sgt td:first-child{white-space:normal;min-width:130px}
+.sgt .go{background:none;border:0;padding:4px 0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.sgt .go:hover{text-decoration-color:var(--ink)}
+@media(max-width:700px){.sgt .opt{display:none}}
 .wlg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-bottom:4px}.wlg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 .wc svg{width:100%;height:auto;display:block}.cg{stroke:var(--line);stroke-width:1}.ct{font-size:11px;fill:var(--mute)}
 .bq{fill:var(--quiet);opacity:.12}.bu{fill:var(--core);opacity:.14}.bd{fill:var(--fade);opacity:.16}.bf{fill:var(--fail);opacity:.14}
@@ -260,6 +265,9 @@ mark{background:var(--yel);color:var(--yelink);padding:0 3px}
  <div class="lgd small" aria-label="Colour key"><b>Colour key</b><span><i style="background:var(--early)"></i>Early: a burst fired, few stocks Leading yet</span><span><i style="background:var(--core)"></i>Rising: 3+ stocks and 40%+ Leading</span><span><i style="background:var(--est)"></i>Established: 80%+ Leading, stretched</span><span><i style="background:var(--fade)"></i>Fading: Leading count down 40%+ or basket below 50 EMA</span><span><i style="background:var(--quiet)"></i>Quiet: no move</span><span><i style="background:var(--thin)"></i>Too few liquid stocks</span></div>
  </details>
  <div class="board" id="board"></div>
+ <details class="rhow small sgt" id="sgt"><summary>Signal date of every theme</summary>
+ <p class="small mute" style="margin-top:6px">The exact day the scanner first fired for each theme, newest on top. Click a theme to open it.</p>
+ <div class="scroll"><table><thead><tr><th>Theme</th><th>Signal date</th><th class="opt">Last fired</th><th>What happened</th><th class="opt">Stage now</th></tr></thead><tbody id="sgb"></tbody></table></div></details>
  <section class="radar" id="radar"></section>
  <section class="radar" id="mixed"></section>
  <div class="detail" id="detail"></div>
@@ -363,7 +371,7 @@ function chGeom(i){const c=CHD[i];const ser=c[3].map(decS);const n=ser[0].length
  return {c,ser,n,pw,ph,ly:v=>padT+ph-(Math.log(v)-Math.log(mn))/(Math.log(mx)-Math.log(mn))*ph,lx:j=>padL+j/(n-1)*pw,mn,mx}}
 /* the exact day of the signal and of what came after it. A theme the radar found: also the day it joined the scanner, because
    the signal day is worked out from the prices before that */
-function wdates(w){const run=!w.ancB&&!w.b50&&!w.fail,m=META[w.k]||{},D=[w.sig?['Scanner signal',w.sig,1]:null,!w.fail&&w.core?['Reached Rising',w.core]:null,w.fail?null:[run?'Peak so far':'Peak',w.pk],w.fail&&w.b50?['Breakdown',w.b50]:null,run&&m.auto&&m.born?['Added to the scanner',m.born]:null].filter(x=>x&&x[1]);
+function wdates(w){const run=!w.ancB&&!w.b50&&!w.fail,m=META[w.k]||{},D=[w.sig?['Scanner signal',w.sig,1]:null,!w.fail&&w.core?['Reached Rising',w.core]:null,run&&w.sig&&(x=>x&&x[0]>w.sig?['Newest signal',x[0],1]:null)(sigsOf(w.k)[0]),w.fail?null:[run?'Peak so far':'Peak',w.pk],w.fail&&w.b50?['Breakdown',w.b50]:null,run&&m.auto&&m.born?['Added to the scanner',m.born]:null].filter(x=>x&&x[1]);
  return `<div class="wdts">${w.sig?'':'<span>No scanner signal before the peak</span>'}${D.map(([t,d,g])=>`<span${g?` class="${w.fail?'wdf':'wdg'}"`:''}><b>${t}</b> ${esc(fmtD(d))}</span>`).join('')}</div>`}
 function wchart(w){if(!CHD[w.i])return '';const G=chGeom(w.i),{c,ser,n,pw,ph,ly,lx,mn,mx}=G;const {W,H,padL,padR,padT,padB,LH}=CG;
  const ln=[...c[4]].map(ch=>AIX[ch]);
@@ -870,15 +878,15 @@ function autoPack(def,raw,opt){
   if(back!=null){let c2=0;for(let d=back;d<=last;d++){if(d>back+2&&bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]&&bas[d]<bas[s])break;const st=stageOf(d);if(st==='core'||st==='crowded')c2++;if(c2>=5||bas[d]>=bas[s]*1.25)return[back,d]}}
   return null}
  /* the exact day of every signal, over the whole price history. A signal starts on the first day the scanner fires and lasts until
-    the basket closes under its 50 EMA and under the signal-day level, 3 or more days later (the rule of failScan). Each row:
-    [first day, last day it fired, days it fired, breakdown day or null, 0 running / 1 failed / 2 ended after a real run /
-    3 broke down and climbed back, best gain %, gain % now or on the breakdown day] */
- function sigScan(){const out=[],on=d=>burst[d]>=3&&rs(d,20)>=0.05;let j=f0+60;
+    the basket closes under its 50 EMA, 3 or more days later (the scanner's own exit). The next time it fires is a new signal. Each row:
+    [first day, last day it fired, days it fired, day it closed under the 50 EMA or null, 0 running / 1 failed (under the signal-day
+    level) / 2 ended with a gain / 3 failed, but above the signal-day level and the 50 EMA again now, best gain %, gain % now or at the end] */
+ function sigScan(){const out=[],on=d=>burst[d]>=3&&rs(d,20)>=0.05;let j=f0+60,z9=last;while(z9>0&&bas[z9]==null)z9--;
   while(j<=last){if(!on(j)){j++;continue}
-   const s=j;let brk=null;for(let d=s+3;d<=last;d++)if(bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]&&bas[d]<bas[s]){brk=d;break}
-   const end=brk??last;let ip=s,z=s,nd=0,core=0;for(let d=s;d<=end;d++){if(bas[d]!=null&&bas[d]>bas[ip])ip=d;const st=stageOf(d);if(st==='core'||st==='crowded')core++;if(on(d)){z=d;nd++}}
-   const g=bas[ip]/bas[s]-1;let e=end;while(e>s&&bas[e]==null)e--;
-   out.push([cal[s],cal[z],nd,day(brk),brk==null?0:core>=5||g>=0.25?2:climb(s,brk)?3:1,pct(g),pct(bas[e]/bas[s]-1)]);j=end+1}
+   const s=j;let brk=null;for(let d=s+3;d<=last;d++)if(bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]){brk=d;break}
+   const end=brk??last;let ip=s,z=s,nd=0;for(let d=s;d<=end;d++){if(bas[d]!=null&&bas[d]>bas[ip])ip=d;if(on(d)){z=d;nd++}}
+   const lost=brk!=null&&bas[brk]<bas[s],back=lost&&bas[z9]>bas[s]&&bas[z9]>be50[z9];
+   out.push([cal[s],cal[z],nd,day(brk),brk==null?0:!lost?2:back?3:1,pct(bas[ip]/bas[s]-1),pct(bas[brk??z9]/bas[s]-1)]);j=end+1}
   return out.slice(-8)}
  function failScan(o){const ge=d=>{let lo=0,hi=N;while(lo<hi){const h=(lo+hi)>>1;if(cal[h]<d)lo=h+1;else hi=h}return lo};const le=d=>{const i=ge(d);return i<N&&cal[i]===d?i:i-1};
   const skip=(o.skip||[]).filter(([a,e])=>ADAY.test(a)&&ADAY.test(e)).map(([a,e])=>[ge(a),le(e)]);const i0=Math.max(f0+60,ADAY.test(o.from||'')?ge(o.from):last-130);
@@ -1536,9 +1544,9 @@ const colAll=new Set();
 function board(){
  const COLS=[{n:'Early',c:'--early',s:['early'],e:'No theme is in its early stage right now.'},{n:'Rising in the wave',c:'--core',s:['core','crowded'],e:'No theme is rising right now.'},{n:'Finished or breaking down',c:'--fade',s:['fading'],e:'No theme has just finished.'}];
  const cols=COLS.map((col,ci)=>{const list=themes.filter(t=>col.s.includes(t.stage)).sort((a,b)=>b.rs20-a.rs20);
-  return `<div class="col${colAll.has(ci)?' all':''}" style="--c:var(${col.c})"><div class="colh"><b>${col.n}</b><span>${list.length}</span></div>${list.map((t,i)=>`<button class="chip${sel===t.k?' sel':''}${i>=5&&list.length>6?' mb':''}" data-k="${esc(t.k)}" style="--c:var(${ST[t.stage].c})"><span class="n">${META[t.k].auto?'<span class="nt">New</span> ':''}${esc(t.name)}${t.stage==='crowded'?' <small class="mute">· Established</small>':''}</span><span class="m"><span>vs SPY 20d ${pc(t.rs20)}</span><span>${t.lead}/${t.liq} Lead</span></span><span class="strip">${strip(t.k)}</span></button>`).join('')||`<p class="small mute">${col.e}</p>`}${list.length>6?`<button type="button" class="t mo" data-all="${ci}">${colAll.has(ci)?'Show the top 5':`Show all ${list.length} themes`}</button>`:''}</div>`}).join('');
+  return `<div class="col${colAll.has(ci)?' all':''}" style="--c:var(${col.c})"><div class="colh"><b>${col.n}</b><span>${list.length}</span></div>${list.map((t,i)=>`<button class="chip${sel===t.k?' sel':''}${i>=5&&list.length>6?' mb':''}" data-k="${esc(t.k)}" style="--c:var(${ST[t.stage].c})"><span class="n">${META[t.k].auto?'<span class="nt">New</span> ':''}${esc(t.name)}${t.stage==='crowded'?' <small class="mute">· Established</small>':''}</span><span class="m"><span>vs SPY 20d ${pc(t.rs20)}</span><span>${t.lead}/${t.liq} Lead</span></span>${(x=>x?`<span class="sd">Signal <b>${esc(fmtD(x[0]))}</b>${x[4]===1?` · <span class="fail">failed ${esc(fmtD(x[3]))}</span>`:''}</span>`:'')(sigsOf(t.k)[0])}<span class="strip">${strip(t.k)}</span></button>`).join('')||`<p class="small mute">${col.e}</p>`}${list.length>6?`<button type="button" class="t mo" data-all="${ci}">${colAll.has(ci)?'Show the top 5':`Show all ${list.length} themes`}</button>`:''}</div>`}).join('');
  const nq=themes.filter(t=>t.stage==='quiet'||t.stage==='na').length;
-  document.getElementById('board').innerHTML=cols;
+  document.getElementById('board').innerHTML=cols;sigTable();
  document.getElementById('nq').textContent=`${nq} other themes have no active move and are hidden.`;
 }
 function rank(arr,f,dir=1){const v=arr.map(f);const s=v.map((x,i)=>[x,i]).sort((a,b)=>dir*(a[0]-b[0]));const r=new Array(v.length);s.forEach(([x,i],j)=>r[i]=v.length>1?j/(v.length-1):.5);return r}
@@ -1548,7 +1556,20 @@ function score(mem){const liq=mem.filter(m=>m.dv>=50);if(!liq.length)return[];
  const r20=rank(liq,m=>m.r20),r60=rank(liq,m=>m.r60),tg=rank(liq,m=>-(m.t5/m.adr)),nr=rank(liq,m=>-Math.abs(m.d10)),tb=rank(liq,m=>m.tobi),dv=rank(liq,m=>m.dv);
  sc=liq.map((m,i)=>style==='martin'?dv[i]+r20[i]+r60[i]:style==='qulla'?tg[i]+nr[i]+.5*r60[i]:style==='tobi'?tb[i]:r20[i]+r60[i]+tg[i]+.5*nr[i]+.5*tb[i]);
  return liq.map((m,i)=>({...m,sc:sc[i]})).sort((x,y)=>y.sc-x.sc)}
+/* the last finished wave or failed signal, shown when nothing is running */
+function lastWave(k){const e=w=>w.sig||w.tr;return WV.filter(w=>w.k===k&&(w.fail||isH(w))&&(w.ancB||w.b50)).sort((a,b)=>dnum(e(a))-dnum(e(b))).pop()||null}
 function curWave(k){const c=WV.filter(w=>w.k===k&&!w.fail&&!w.ancB&&!w.b50&&(w.cur||(META[k]&&META[k].auto))).sort((a,b)=>dnum(a.tr)-dnum(b.tr));return c.length?c[c.length-1]:null}
+/* the signals of a theme, newest first (rows of sigScan). Before the first price update after a build, and for signals older than the
+   price history, they come from the wave and failed-signal cards */
+function sigsOf(k){const p=META[k]&&META[k].auto?AUTO.packs[k]:CURP[k],a=p&&p.sg?p.sg.slice():[],d0=a.length?a[0][0]:'9999',at={};
+ for(const w of WV)if(w.k===k&&w.sig&&w.sig<d0){const brk=w.fail?w.b50:w.ancB&&w.b50?(w.ancB>w.b50?w.ancB:w.b50):w.ancB||w.b50||null;if(a.length&&(!brk||brk>=d0))continue;
+  at[w.sig]=[w.sig,null,null,brk,!brk?0:w.fail?1:2,w.gs,w.fail?w.fx&&w.fx.bk:null]}
+ return a.concat(Object.values(at)).sort((x,y)=>x[0]<y[0]?1:-1)}
+const sigRes=x=>x[4]===0?`<span class="${x[6]<0?'':'pos'}">Still running${x[6]==null?'':`, ${x[6]>0?'+':''}${x[6]}% so far`}</span>`:x[4]===1?`<span class="fail">Failed on ${esc(fmtD(x[3]))}</span>`:x[4]===3?`<span>Broke down on ${esc(fmtD(x[3]))}, then climbed back</span>`:`<span>Ended on ${esc(fmtD(x[3]))}${x[5]>0?`, best +${x[5]}%`:''}</span>`;
+function sigTable(){const el=document.getElementById('sgb');if(!el)return;const rows=themes.map(t=>[t,sigsOf(t.k)[0]]).sort((a,b)=>(b[1]?b[1][0]:'').localeCompare(a[1]?a[1][0]:'')||b[0].rs20-a[0].rs20);
+ el.innerHTML=rows.map(([t,x])=>`<tr><td><button type="button" class="go" data-k="${esc(t.k)}">${esc(t.name)}</button></td><td><b>${x?esc(fmtD(x[0])):'No signal yet'}</b></td><td class="opt">${x&&x[1]?esc(fmtD(x[1])):''}</td><td>${x?sigRes(x):''}</td><td class="opt"><span class="tag" style="--c:var(${ST[t.stage].c})">${ST[t.stage].n}</span></td></tr>`).join('')}
+document.getElementById('sgt').open=!matchMedia('(max-width:700px)').matches;
+document.getElementById('sgb').addEventListener('click',e=>{const b=e.target.closest('.go');if(!b)return;sel=b.dataset.k;try{localStorage.setItem('ts_sel',sel)}catch(e){}board();detail();document.getElementById('detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
 /* the 4 grade checks: all 4 = A, 3 = B, fewer = C. The same rule as grade() in runner/daily.js, which grades each new signal */
 function gradeOf(t){if(t.swing==null||!t.liq||t.offHi==null||t.rs60==null)return null;const c=[[t.offHi>=-10,`Within 10% of its 1-year high (now ${t.offHi}%).`],[t.lead/t.liq>=1/3,`At least a third of its liquid stocks are Leading (${t.lead} of ${t.liq}).`],
  [t.rs60>0,`Ahead of SPY over 60 days (${t.rs60>0?'+':''}${t.rs60}%).`],[t.swing<2,`Calm: it moves less than 2% on a normal day (${t.swing.toFixed(1)}%).`]];const n=c.filter(x=>x[0]).length;return{g:n===4?'A':n===3?'B':'C',n,c}}
@@ -1556,7 +1577,7 @@ let waveOpen=false;   /* on a phone the running wave's card stays closed until i
 function detail(){
  const el=document.getElementById('detail');
  if(!sel){el.innerHTML='<p class="mute">Pick a theme above to see its leaders and signals.</p>';return}
- const t=themes.find(x=>x.k===sel);const s=ST[t.stage],G=gradeOf(t);
+ const t=themes.find(x=>x.k===sel);const s=ST[t.stage],G=gradeOf(t),SG=sigsOf(t.k);
  const ck=[
   [t.burst>=3,`3-day burst today: ${t.burst} liquid names up 4%+ in 3 days above the 21 EMA.${t.lastBurst?` Last burst with the theme beating SPY: ${fmtD(t.lastBurst)}.`:''}`],
   [t.rs20>=5,`Theme beats SPY by 5%+ over 20 days (now ${t.rs20>0?'+':''}${t.rs20}%, 60 days ${t.rs60>0?'+':''}${t.rs60}%).`],
@@ -1565,14 +1586,15 @@ function detail(){
   [t.lead>t.lead20,`More names Leading than 20 days ago (${t.lead20} then, ${t.lead} now).`],
   [t.ext<15,`Not stretched: basket ${t.ext>0?'+':''}${t.ext}% from its 50 EMA (above 15% means wait for a pullback).`]];
  const past=WV.filter(w=>w.k===t.k&&isH(w)&&(w.ancB||w.b50)),nfail=WV.filter(w=>w.k===t.k&&w.fail).length;
- const cw=curWave(t.k);const ranked=score(t.mem);const rk=new Set(ranked.map(m=>m.s));
+ const cw=curWave(t.k),lc=cw||lastWave(t.k);const ranked=score(t.mem);const rk=new Set(ranked.map(m=>m.s));
  const rows=ranked.concat(t.mem.filter(m=>!rk.has(m.s)).sort((a,b)=>b.dv-a.dv));
  el.innerHTML=`<div class="dh"><button type="button" class="t back" data-back="1">↑ All themes</button><h2 style="margin:0">${esc(t.name)}</h2><span class="tag" style="--c:var(${s.c})">${s.n}</span>${t.etf?`<span class="mute small">ETF ${esc(t.etf)} 20 days ${pc(t.etfR20)}</span>`:''}</div>
  <p style="margin-top:6px">${esc(s.d)}</p>${META[t.k].auto?`<p class="small"><span class="nt">New</span> ${META[t.k].src==='manual'?'Added by you from the new theme radar':'Found automatically by the new theme radar'} on ${esc(fmtD(META[t.k].born))}. Its wave, leaders and headlines are below and in Theme history.${window.__SITE?'':` <button type="button" class="t" data-aoff="${esc(t.k)}">Stop tracking</button>`}</p>`:''}
  <div class="grid2"><div>
   <div class="figs"><div class="fig1"><b>${t.lead} of ${t.liq}</b><span>liquid names Leading</span></div><div class="fig1"><b>${pc(t.rs20)}</b><span>vs SPY, 20 days</span></div><div class="fig1"><b>${pc(t.offHi)}</b><span>basket from 1-year high</span></div></div>
-  ${G?`<h3>Grade checks today: ${G.n} of 4</h3><p class="small" style="margin:2px 0 6px">A signal that fires today would be <span class="gr" data-g="${G.g}">Grade ${G.g}</span>. <a href="#method" data-grade="1">How well each grade did</a></p><ul class="checks">${G.c.map(([ok,txt])=>`<li><span class="${ok?'y':'x'}">${ok?'✓':'·'}</span><span>${esc(txt)}</span></li>`).join('')}</ul>`:''}
-  <h3${G?' style="margin-top:14px"':''}>Signal checklist</h3><ul class="checks">${ck.map(([ok,txt])=>`<li><span class="${ok?'y':'x'}">${ok?'✓':'·'}</span><span>${esc(txt)}</span></li>`).join('')}</ul>${lbRank(t.k)}
+  <h3>Signal dates</h3>${SG.length?`<ul class="sgl">${SG.slice(0,6).map(x=>`<li><b>${esc(fmtD(x[0]))}</b>${sigRes(x)}${x[2]>1?`<span class="mute">fired on ${x[2]} days, last ${esc(fmtD(x[1]))}</span>`:''}</li>`).join('')}</ul>`:'<p class="small mute">The scanner has not fired for this theme yet.</p>'}
+  ${G?`<h3 style="margin-top:14px">Grade checks today: ${G.n} of 4</h3><p class="small" style="margin:2px 0 6px">A signal that fires today would be <span class="gr" data-g="${G.g}">Grade ${G.g}</span>. <a href="#method" data-grade="1">How well each grade did</a></p><ul class="checks">${G.c.map(([ok,txt])=>`<li><span class="${ok?'y':'x'}">${ok?'✓':'·'}</span><span>${esc(txt)}</span></li>`).join('')}</ul>`:''}
+  <h3 style="margin-top:14px">Signal checklist</h3><ul class="checks">${ck.map(([ok,txt])=>`<li><span class="${ok?'y':'x'}">${ok?'✓':'·'}</span><span>${esc(txt)}</span></li>`).join('')}</ul>${lbRank(t.k)}
   <h3 style="margin-top:14px">Basket, last 60 trading days</h3>${spark(t.bh)}
   ${(()=>{const lw=past.length?past[past.length-1]:nfail?WV.filter(w=>w.k===t.k&&w.fail).pop():null;return lw?`<p class="small" style="margin-top:14px">${cw?'Only the ongoing wave is described here. ':''}Earlier waves${nfail?` and <span class="fail">${nfail} failed signal${nfail>1?'s':''}</span>`:''} of this theme are in <a href="#history" data-w="${lw.i}">Theme history</a>.</p>`:''})()}
  </div><div>
@@ -1582,7 +1604,7 @@ function detail(){
   <p class="note"><b>Tight stop</b> is the lowest price of the last 3 trading days, today included. <b>50 EMA stop</b> is the trend stop: the scanner's own exit is a close below the 50 EMA. The % is how far each stop sits below the price now, so it is your loss if you buy here and get stopped there (a gap can make it bigger). <b>Earnings</b> come from Nasdaq's calendar, 60 days ahead; am = before the open, pm = after the close, ~ = no time given yet, so the date can still move.</p>
   <p class="note">Grey rows trade under $50M a day and are left out of the ranking. ▲ fired the 3-day burst, ★ is up 15%+ in 10 days. ATR× low is how many average true ranges the price sits above its 3-month low. 5d range is the 5-day high-low range as % of price: smaller means tighter.</p>
  </div></div>`;
- if(cw){const small=matchMedia('(max-width:700px)').matches,host=document.createElement('details');host.className='curw';host.open=!small||waveOpen;host.innerHTML=`<summary><h2>${cw.cur||(META[cw.k]&&META[cw.k].auto)?'The wave is still running':'The latest wave'}</h2> <span class="small mute">${small?'chart, reason, catalyst and leaders':''}</span></summary><p class="small mute">${cw.hid?'The full card for the wave this theme is in now: the chart, why the scanner flagged it, the catalyst, the leaders and when each stock was Leading. It joins Theme history if it grows into a big wave (+100% within 4 months, or +140% at a pace of 100%+ a year).':'The same card as in Theme history, kept here so you can see the whole wave next to today\'s scan: the chart, why the scanner flagged it, the catalyst, the leaders and when each stock was Leading.'}</p><div class="wpane">${wpane(cw)}</div>`;el.appendChild(host);const play=()=>requestAnimationFrame(()=>animW(host.querySelector('.wc')));if(host.open){host.dataset.p='1';play()}host.addEventListener('toggle',()=>{if(small)waveOpen=host.open;if(host.open&&!host.dataset.p){host.dataset.p='1';play()}})}
+ if(lc){const small=matchMedia('(max-width:700px)').matches,host=document.createElement('details');host.className='curw';host.open=!small||waveOpen;host.innerHTML=`<summary><h2>${cw?'The wave is still running':lc.fail?'The last failed signal':'The last finished wave'}</h2> <span class="small mute">${small?'chart, reason, catalyst and leaders':''}</span></summary><p class="small mute">${!cw?'This theme has no running wave with a chart now. This is its last one, the same card as in Theme history.':cw.hid?'The full card for the wave this theme is in now: the chart, why the scanner flagged it, the catalyst, the leaders and when each stock was Leading. It joins Theme history if it grows into a big wave (+100% within 4 months, or +140% at a pace of 100%+ a year).':'The same card as in Theme history, kept here so you can see the whole wave next to today\'s scan: the chart, why the scanner flagged it, the catalyst, the leaders and when each stock was Leading.'}</p><div class="wpane">${wpane(lc)}</div>`;el.appendChild(host);const play=()=>requestAnimationFrame(()=>animW(host.querySelector('.wc')));if(host.open){host.dataset.p='1';play()}host.addEventListener('toggle',()=>{if(small)waveOpen=host.open;if(host.open&&!host.dataset.p){host.dataset.p='1';play()}})}
  szBind();const sy=document.getElementById('sty');sy.value=style;sy.addEventListener('change',()=>{style=sy.value;try{localStorage.setItem('ts_style',style)}catch(e){}detail()});
 }
 /* how many shares: the most you want to lose divided by the distance to the stop, rounded down, never more than the account can
