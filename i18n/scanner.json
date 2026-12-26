@@ -674,8 +674,9 @@
 "What happened": "結果",
 "Stage now": "現時階段",
 "No signal yet": "未有信號",
-"Still running": "仍在進行",
-"Still running, {0}% so far": "仍在進行，至今 {0}%",
+"Running": "進行中",
+"Running, {0}%": "進行中，{0}%",
+"Its newest signal, on {D0}, has no chart of its own yet.": "最新的信號在{D0}發出，暫時未有自己的圖。",
 "Failed on {D0}": "{D0}失敗",
 "Broke down on {D0}, then climbed back": "{D0}跌穿，其後重返信號日水平之上",
 "Ended on {D0}": "{D0}結束",
@@ -701,7 +702,9 @@
 "{L0} and {0} more were up {1}% or more in {2} days and closed above their {3} {S0} ({4} of {5} liquid names; the scanner needs {6}).": "{L0} 及另外 {0} 隻在 {2} 日內升 {1}% 以上，並收在 {3} {S0} 之上（{5} 隻高成交股票中有 {4} 隻；掃描器要求 {6} 隻）。",
 "Google News search for that week": "Google 新聞當週搜尋",
 "It fired {0} months after this theme's last big wave ended.": "這次信號在這個主題上一次大升浪結束後 {0} 個月出現。",
-"News source: Google News search for that week ↗": "新聞來源：Google 新聞當週搜尋 ↗"
+"News source: Google News search for that week ↗": "新聞來源：Google 新聞當週搜尋 ↗",
+"This theme has no running wave with a chart now.": "這個主題現時沒有可畫圖的進行中升浪。",
+"This is its last one, the same card as in Theme history.": "這是它上一次的卡片，與主題歷史中的相同。"
 },
 "re": [
 ["^(.+) (\\d{4}Q\\d): (\\S+)$", "{1:tr} {2}：{3}"],
