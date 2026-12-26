@@ -103,7 +103,7 @@ standard deviation under 2%). All 4 is A, 3 is B, fewer is C. The rule is in `gr
 
 ## English / 繁體中文
 
-The buttons at the top switch every page except Monis. The scanner is written in English and the v8 pages in Chinese; `i18n.js` swaps the text using the dictionaries in `i18n/`. Long catalyst notes stay in English. When text on a page changes, change its key in the dictionary too: see [i18n/README.md](i18n/README.md).
+The buttons at the top switch every page except Monis. The scanner is written in English and the v8 pages in Chinese; `i18n.js` swaps the text using the dictionaries in `i18n/`. The catalyst notes come from `data/auto/zh.json`: `runner/zh.js` translates every new sentence with Gemini after the notes are written, and the page puts the sentences together. A sentence without a good translation stays in English. When text on a page changes, change its key in the dictionary too: see [i18n/README.md](i18n/README.md).
 
 ## Email before the US open
 

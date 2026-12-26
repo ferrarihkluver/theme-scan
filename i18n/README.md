@@ -2,7 +2,7 @@
 
 `i18n.js` puts the EN / 中文 buttons on the page and swaps the text in place. The pages themselves are not changed: the scanner is written in English, the v8 pages in Chinese, and the dictionaries here hold the other language. The reader's choice is kept in the browser (`ts_lang`). The scanner's buttons also switch the v8 pages it shows in frames.
 
-Text without a translation stays as it is written. That is on purpose for the long catalyst notes, news headlines from the feeds and the Monis pages.
+Text without a translation stays as it is written. That is on purpose for news headlines from the feeds and the Monis pages. The catalyst notes are translated sentence by sentence by `runner/zh.js` into `data/auto/zh.json`; the page loads that file after the dictionaries (`late` in `scanner.json`).
 
 ## Files
 
