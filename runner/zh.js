@@ -1,0 +1,75 @@
+/* Traditional Chinese for the catalyst notes, sentence by sentence: the notes stored in the page, those Gemini writes
+   (runner/notes.js) and the automatic themes' stories. i18n.js puts them on the page when the reader picks 中文.
+     node runner/zh.js      after runner/notes.js; writes data/auto/zh.json {v,t:{"English sentence":"中文"},x:{sentence:tries}}
+   Only sentences without a translation are sent, a few batches per update, with Gemini's Lite model first. Sentences no
+   note uses any more are dropped. A translation is kept only if its tickers and percentages are all there; otherwise the
+   page shows that sentence in English. */
+'use strict';
+const fs=require('fs'),path=require('path');
+const {hk}=require('./market');
+const {ROOT,readJson,readDoc}=require('./daily');
+const {gemini}=require('./premail');
+
+const OUT=path.join(ROOT,'data','auto','zh.json');
+const LITE=(process.env.GEMINI_LITE_MODEL||'').trim()||'gemini-flash-lite-latest';
+const CHARS=2600,LINES=22,TRIES=4;
+const BATCHES=+process.env.ZH_BATCHES||(process.env.LOOP_MODE==='once'?60:5),LIMIT=(process.env.LOOP_MODE==='once'?8:2)*60e3,PACE=process.env.GEMINI_URL?0:4500;
+const log=m=>console.log('Chinese notes: '+m);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* the same cut as sents() in i18n.js: change both together */
+function sents(s){const out=[],re=/[.!?]["”)]? (?=[A-Z0-9$"“(])/g;let a=0,m;
+ while((m=re.exec(s))){const e=m.index+m[0].length-1,w=s.slice(a,e);if(/(?:^|[^A-Za-z])(?:[A-Z]|Inc|Corp|Co|Ltd|vs|Dr|Mr|Ms|St|No|Jr|Sr)\.$/.test(w))continue;out.push(w);a=e+1}
+ out.push(s.slice(a));return out}
+/* sentences the page's own dictionary has with any number (i18n/scanner.json) */
+const FIXED=[/^One stock carried the burst \(/,/^The basket was already up \d+% from its low when/,/^Only \d+ of \d+ names ever turned Leading/,/^It never reached Rising: at most/,/^It fired \d+ months? after this theme's last big wave/,/^It touched Rising for only/,/^The basket fell \d+%\.$/];
+const prose=x=>/[a-z]{2,} [a-z]{2,} [a-z]{2,}/.test(x)&&!/^https?:/.test(x)&&!/note (by|built)|^Google News search/.test(x);
+const NOT=new Set(['news','name','nm','zh','by','status','u','url']);
+
+/* every sentence of every note, in the order of the notes, so that a batch reads as whole notes */
+function wanted(){const S=new Set(),walk=x=>{
+  if(typeof x==='string'){if(prose(x))for(const y of sents(x.replace(/\s+/g,' ').trim()))if(/[a-z]{2,} [a-z]{2,}/.test(y)&&!FIXED.some(r=>r.test(y)))S.add(y)}
+  else if(Array.isArray(x))x.forEach(walk);else if(x&&typeof x==='object')for(const k in x)if(!NOT.has(k))walk(x[k])};
+ const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+ for(const n of ['notes','story'])walk(readDoc(n));                                     /* the newest first */
+ for(const id of ['d-cur','d-waves','d-fail','d-auto']){const m=new RegExp(`<script[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</script>`).exec(html);if(m)try{walk(JSON.parse(m[1]))}catch(e){}}
+ return[...S]}
+
+const ask=L=>`Translate these sentences from a US stock scanner's notes into Traditional Chinese, the way people write about stocks in Hong Kong. Sentences next to each other are often from the same note: use the others to understand a sentence, but translate each one on its own.
+
+Rules:
+- Natural, short written Chinese (書面語). Add nothing and leave nothing out.
+- Keep every ticker symbol, every percentage and every date's day and year. Write percentages with %, for example 21%.
+- Company names: use the name common in Hong Kong when there is one (Nvidia 輝達 is NOT used: write Nvidia; Apple 蘋果, Tesla, Pfizer 輝瑞), otherwise keep the English name.
+- Money in 億 or 萬, for example "$10.6 billion" is 106 億美元 and "$500 million" is 5 億美元.
+- Words: signal 信號, burst 爆發, basket 組合, theme 主題, wave 升浪, Leading 領先, Rising 上升, rally 升勢, names 股票, stop 止蝕, earnings 業績, guidance 業績指引, upgrade 上調評級, downgrade 下調評級, price target 目標價, chip 晶片, software 軟件, data center 數據中心, server 伺服器, takeover 收購, short squeeze 挾淡倉, Fed 聯儲局, inflation 通脹, tariff 關稅, trial 臨床試驗, short sellers 沽空者, EMA stays EMA.
+
+Reply with only a JSON object: {"zh":[{"i":1,"t":"..."}]} with one entry for every sentence.
+
+${L.map((x,i)=>`${i+1}. ${x}`).join('\n')}`;
+
+/* mainland-only characters mean that the model slipped into Simplified Chinese */
+const SIMP=/[们这为国发说对时过还动产业务长门问间关东车见风马龙电网级经线红组给绝统继续维综编缘职联脑药虽补装订认让训议记讲许论设访证评识诉词试话该详语误请诸读课谁调谈谢贵费资赛赢轮软轻载较输边达迁运进远连迟选遗]/;
+function good(en,zh){if(typeof zh!=='string')return'';let t=hk(zh.replace(/[<>⟨⟩*_`]/g,'').replace(/\s+/g,' ').trim());
+ if(!/[\u4e00-\u9fff]/.test(t)||SIMP.test(t)||t.length<en.length*.12||t.length>en.length*1.6)return'';
+ const have=(re,f=x=>x)=>[...new Set(en.match(re)||[])].every(x=>t.includes(f(x)));
+ if(!have(/\b[A-Z]{3,5}\b/g,x=>/^(CEO|CFO|THE|AND|IPO|FDA|USA|GDP|CPI|WHO|OPEC)$/.test(x)?'':x))return'';
+ if(!have(/\d[\d,.]*(?=%| percent)/g))return'';
+ if(/[.!?]["”)]?$/.test(en)&&!/[。！？」）]$/.test(t))t=t.replace(/[.．]$/,'')+'。';
+ return t}
+
+async function main(){
+ const old=readJson(OUT)||{},t={},x={},W=wanted();for(const s of W){if(old.t&&old.t[s])t[s]=old.t[s];else if(old.x&&old.x[s])x[s]=old.x[s]}
+ const todo=W.filter(s=>!t[s]&&!(x[s]>=TRIES)),save=()=>{const j=JSON.stringify({v:1,t,x});if(j!==JSON.stringify(old)){fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,j)}};
+ if(!todo.length||!process.env.GEMINI_API_KEY){save();log(todo.length?'no Gemini key.':`all ${W.length} sentences have Chinese${Object.keys(x).length?`, except ${Object.keys(x).length} kept in English`:''}.`);return}
+ const t0=Date.now();let done=0,n=0,down=0;
+ for(let i=0;i<todo.length&&n<BATCHES&&Date.now()-t0<LIMIT&&down<2;n++){
+  const L=[];let c=0;while(i<todo.length&&L.length<LINES&&(c+=todo[i].length)<=CHARS+(L.length?0:1e4))L.push(todo[i++]);
+  if(n)await sleep(PACE);
+  let o;try{({o}=await gemini(ask(L),[LITE,LITE]))}catch(e){down++;log('Gemini: '+String(e.message).slice(0,120));continue}
+  down=0;const A=new Map((Array.isArray(o)?o:Array.isArray(o&&o.zh)?o.zh:[]).filter(a=>a&&a.t).map(a=>[+a.i,a.t]));
+  L.forEach((s,j)=>{const z=good(s,A.get(j+1));if(z){t[s]=z;delete x[s];done++}else x[s]=(x[s]||0)+1})}
+ save();const left=W.filter(s=>!t[s]).length;
+ log(`${done} sentences translated in ${n} batches, ${left} of ${W.length} still in English.`)}
+module.exports={sents,good,wanted};
+if(require.main===module)main().catch(e=>{console.log('::error::Chinese notes: '+String(e&&e.stack||e).slice(0,600));process.exitCode=1});

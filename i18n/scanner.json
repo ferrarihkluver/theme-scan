@@ -2,6 +2,7 @@
 "about": "Text of the scanner page (index.html, today.js, pre.js, score.js) in Traditional Chinese for Hong Kong. How keys work: README.md in this folder.",
 "to": "zh",
 "inc": ["names.json"],
+"late": ["../data/auto/zh.json"],
 "t": {
 "Hide red failed-signal bars": "隱藏紅色失敗信號",
 "Show red failed-signal bars": "顯示紅色失敗信號",
@@ -638,7 +639,28 @@
 "Today, {T0} New York · {T1} your time": "今日紐約時間{T0}，你的時間{T1}",
 "Today, {T0} New York · {T1} your time · already out": "今日紐約時間{T0}，你的時間{T1}，已公布",
 "Tomorrow, {T0} New York": "明日紐約時間{T0}",
-"Tomorrow, {T0} New York · {T1} your time": "明日紐約時間{T0}，你的時間{T1}"
+"Tomorrow, {T0} New York · {T1} your time": "明日紐約時間{T0}，你的時間{T1}",
+"One stock carried the burst ({S0} {0}%).": "爆發只靠一隻股票（{S0} {0}%）。",
+"The basket was already up {0}% from its low when the signal fired, so most of the bounce was done.": "信號出現時組合已由低位升了 {0}%，反彈大部分已完成。",
+"Only {0} of {1} names ever turned Leading (Rising needs {2}+ and {3}%+).": "{1} 隻股票中只有 {0} 隻曾變成領先（上升要 {2} 隻以上及 {3}% 以上）。",
+"It never reached Rising: at most {0} of {1} liquid names were Leading at once.": "從未到達上升：{1} 隻高成交股票中同時最多 {0} 隻領先。",
+"It never reached Rising: at most {0} of {1} liquid names was Leading at once.": "從未到達上升：{1} 隻高成交股票中同時最多 {0} 隻領先。",
+"It fired {0} months after this theme's last big wave ended ({D0}).": "信號在這個主題上一個大升浪結束（{D0}）後 {0} 個月出現。",
+"It fired {0} month after this theme's last big wave ended ({D0}).": "信號在這個主題上一個大升浪結束（{D0}）後 {0} 個月出現。",
+"It touched Rising for only {0} days before breaking down.": "只到過上升 {0} 日就跌穿。",
+"The basket fell {0}%.": "組合跌了 {0}%。",
+"At the same time the theme basket beat SPY by {0}% over {1} days (the scanner needs {2}%).": "同時主題組合 {1} 日跑贏 SPY {0}%（掃描器要求 {2}%）。",
+"⟨0⟩{D0}: a {0}-day burst fired.⟨/0⟩ {L0} were up {1}% or more in {2} days and closed above their {3} EMA ({4} of {5} liquid names; the scanner needs {6}).": "⟨0⟩{D0}：出現 {0} 日爆發。⟨/0⟩{L0} 在 {2} 日內升 {1}% 以上，並收在 {3} EMA 之上（{5} 隻高成交股票中有 {4} 隻；掃描器要求 {6} 隻）。",
+"⟨0⟩{D0}: a {0}-day burst fired.⟨/0⟩ {L0} and {1} more were up {2}% or more in {3} days and closed above their {4} EMA ({5} of {6} liquid names; the scanner needs {7}).": "⟨0⟩{D0}：出現 {0} 日爆發。⟨/0⟩{L0} 及另外 {1} 隻在 {3} 日內升 {2}% 以上，並收在 {4} EMA 之上（{6} 隻高成交股票中有 {5} 隻；掃描器要求 {7} 隻）。",
+"Still running as of {D0}.": "截至{D0}仍在進行。",
+"The wave ends when {S0} closes below its {0} EMA or the basket loses its {1} EMA.": "當 {S0} 收市低於 {0} EMA，或組合跌穿 {1} EMA，升浪就結束。",
+"The basket is {0}% from its peak.": "組合距離頂部 {0}%。",
+"It ended when {S0} broke its {0} EMA.": "{S0} 跌穿 {0} EMA 時結束。",
+"It touched Rising for only {0} day.": "只到過上升 {0} 日。",
+"It touched Rising for only {0} days.": "只到過上升 {0} 日。",
+"An earlier wave of the same stocks, from the price history before the radar found them.": "同一批股票較早的升浪，來自雷達找到它們之前的股價紀錄。",
+"An earlier wave of the same stocks, before the radar found them.": "同一批股票較早的升浪，在雷達找到它們之前。",
+"Use this earlier wave to compare: how far it ran, how long it lasted, and which leader cracked first.": "可用這個較早的升浪作比較：升了多少、維持多久、哪隻龍頭股最先轉弱。"
 },
 "re": [
 ["^(.+) (\\d{4}Q\\d): (\\S+)$", "{1:tr} {2}：{3}"],
@@ -676,6 +698,17 @@
 ["^([A-Z]) has not broken its (\\d+) EMA$", "{1} 未跌穿 {2} EMA"],
 ["^([A-Z]) broke (.+)$", "{1} 跌穿 {2:tr}"],
 ["^Wave (\\d+) of this theme\\. Earlier: (.+)\\.$", "這個主題的第 {1} 個升浪。較早的：{2:list}。"],
-["^SPY is ⟨0⟩(\\S+)%⟨/0⟩ from its high of (.+?)\\. The scan turns on when SPY closes 15% or more below its high\\.$", "SPY 離{2:tr}的高位 ⟨0⟩{1}%⟨/0⟩。收市比高位低 15% 或以上，掃描才會開啟。"]
+["^SPY is ⟨0⟩(\\S+)%⟨/0⟩ from its high of (.+?)\\. The scan turns on when SPY closes 15% or more below its high\\.$", "SPY 離{2:tr}的高位 ⟨0⟩{1}%⟨/0⟩。收市比高位低 15% 或以上，掃描才會開啟。"],
+["^⟨0⟩Why it moved the stocks:⟨/0⟩ (.+)$", "⟨0⟩為何推動股價：⟨/0⟩{1:tr}"],
+["^([A-Z.]+), the top leader, is above its (\\d+) EMA and the basket is at its peak\\.$", "最強龍頭股 {1} 在 {2} EMA 之上，組合正在頂部。"],
+["^([A-Z.]+), the top leader, is above its (\\d+) EMA and the basket is (\\S+)% from its peak\\.$", "最強龍頭股 {1} 在 {2} EMA 之上，組合距離頂部 {3}%。"],
+["^([A-Z.]+), the top leader, is below its (\\d+) EMA and the basket is (\\S+)% from its peak\\.$", "最強龍頭股 {1} 在 {2} EMA 之下，組合距離頂部 {3}%。"],
+["^The wave ends when ([A-Z.]+) closes below its (\\d+) EMA or the basket loses its (\\d+) EMA\\.$", "當 {1} 收市低於 {2} EMA，或組合跌穿 {3} EMA，升浪就結束。"],
+["^It ended when ([A-Z.]+) broke its (\\d+) EMA\\.$", "{1} 跌穿 {2} EMA 時結束。"],
+["^The basket fell back under its (\\d+) EMA and under its signal-day level on (.+?), (\\d+) trading days? after the signal\\.$", "組合在{2:tr}跌回 {1} EMA 及信號當日水平之下，即信號後 {3} 個交易日。"],
+["^([A-Z.]+) broke its (\\d+) EMA on (.+?), and the theme basket lost its (\\d+) EMA on (.+?)\\.$", "{1} 在{3:tr}跌穿 {2} EMA，主題組合在{5:tr}跌穿 {4} EMA。"],
+["^The scanner flagged this theme on (.+?), but it broke down on (.+?) \\(basket under its (\\d+) EMA and under the signal-day level\\)\\.$", "掃描器在{1:tr}標示這個主題，但在{2:tr}跌穿（組合低於 {3} EMA 及信號當日水平）。"],
+["^It climbed back above that level on (.+?) and went on to reach Rising or \\+(\\d+)% by (.+?), so that signal now counts as part of this wave instead of a failure\\.$", "它在{1:tr}升回該水平，並在{3:tr}前到達上升或升 {2}%，所以該信號現在算作這個升浪的一部分，而不是失敗。"],
+["^⟨0⟩([^⟨]{4,40})\\.⟨/0⟩ (.+)$", "⟨0⟩{1:tr}。⟨/0⟩{2:tr}"]
 ]
 }
