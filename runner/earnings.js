@@ -46,5 +46,5 @@ async function main(){
 /* the next (or latest) report of each stock: {AAPL:{d:'2027-01-28',t:'a'}} */
 function dates(today){const E=readJson(OUT)||{},o={};for(const d of Object.keys(E.days||{}).sort())if(d>=today)for(const x of String(E.days[d]).split(',')){const i=x.lastIndexOf('.'),s=x.slice(0,i);if(!o[s])o[s]={d,t:x.slice(i+1)}}
  return o}
-module.exports={dates};
+module.exports={dates,stocks};   /* runner/closes.js uses stocks */
 if(require.main===module)main().catch(e=>{console.log('::error::Earnings dates: '+String(e&&e.stack||e).slice(0,600));process.exitCode=1});

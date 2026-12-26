@@ -104,6 +104,10 @@ function summary(md){if(process.env.GITHUB_STEP_SUMMARY)try{fs.appendFileSync(pr
  if(checks.refresh.ok){const m=readJson(path.join(ROOT,'data','live','today.json'))||{},ok=m.day===day&&m.phase==='close';
   checks.today={ok,last:+m.at||null,msg:ok?`"What's new today" shows ${dayText(day)}.`:`"What's new today" still shows ${m.day?dayText(m.day):'nothing'}.`}}
 
+ /* 8) the closing prices for his own trades (runner/closes.js) */
+ if(checks.refresh.ok){const m=readJson(path.join(ROOT,'data','live','px.json'))||{},ok=m.day===day;
+  checks.px={ok,last:+m.at||null,msg:ok?`Closing prices for ${dayText(day)} are ready.`:`Last closing prices: ${m.day?dayText(m.day):'none'}.`}}
+
  const bad=Object.entries(checks).filter(([,c])=>!c.ok);
  H.at=NOW;H.day=day;H.checks=checks;H.days[day]=Object.fromEntries(Object.entries(checks).map(([k,c])=>[k,c.ok?1:0]));
  for(const d of Object.keys(H.days).sort().slice(0,-40))delete H.days[d];
@@ -113,7 +117,7 @@ function summary(md){if(process.env.GITHUB_STEP_SUMMARY)try{fs.appendFileSync(pr
  const rr=!checks.refresh.ok&&rerun('refresh'),rv=!checks.v8.ok&&rerun('v8');
  out('rerun_refresh',String(rr));out('rerun_v8',String(rv));
 
- const NAME={refresh:'Price refresh',premarket:'Premarket scan',v8:'v8 signal',notes:'Catalyst notes',mail:'Morning email',premail:'Email before the open',today:'What\'s new today',bt:'v8 backtests',dates:'Big market dates'};
+ const NAME={refresh:'Price refresh',premarket:'Premarket scan',v8:'v8 signal',notes:'Catalyst notes',mail:'Morning email',premail:'Email before the open',today:'What\'s new today',bt:'v8 backtests',dates:'Big market dates',px:'Closing prices for your trades'};
  const fresh=bad.filter(([k])=>!H.sent[`${day}|${k}`]);
  if(fresh.length){
   const text=[`Theme scanner check for ${dayText(day)}:`,...fresh.map(([k,c])=>`• ${NAME[k]}: ${c.msg}`),
