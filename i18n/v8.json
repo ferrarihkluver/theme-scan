@@ -38,7 +38,7 @@
 "距之前最高點": "From the earlier peak",
 "返回": "Back",
 "帳戶價值和跌幅圖；用左右鍵逐月移動": "Chart of account value and drops; use the left and right keys to move month by month",
-"可以揀 {0} 至 {1} 之間任何日子；不是交易日的話，開始日會移到下一個交易日，結束日會移到上一個交易日。第一筆在開始日按當日目標買入，之後每月第一個交易日入金。": "Pick any days from {0} to {1}. If one is not a trading day, the start moves to the next trading day and the end to the one before. The first amount is invested at that day's target; after that, money is added on the first trading day of each month.",
+"可以揀 {0} 至 {1} 之間任何日子，每個美股交易日收市後會自動加多一日；不是交易日的話，開始日會移到下一個交易日，結束日會移到上一個交易日。第一筆在開始日按當日目標買入，之後每月第一個交易日入金。": "Pick any days from {0} to {1}; one more is added by itself after every US trading day. If one is not a trading day, the start moves to the next trading day and the end to the one before. The first amount is invested at that day's target; after that, money is added on the first trading day of each month.",
 "每月加（美元）⟨0/⟩": "Add each month (US$)⟨0/⟩",
 "第一筆（美元）⟨0/⟩": "First amount (US$)⟨0/⟩",
 "結束日期⟨0/⟩": "End date⟨0/⟩",
@@ -899,7 +899,16 @@
 "今日撈底成交：第 {0} 段": "Dip buys filled today: step {0}",
 "📅 {0} 是新一個月：每月入金 ${1}，按目標 {2}% 分配。": "📅 {0} starts a new month: add the monthly ${1}, split by the {2}% target.",
 "{0} 是新一個月：每月入金 ${1}，按目標 {2}% 分配。": "{0} starts a new month: add the monthly ${1}, split by the {2}% target.",
-"TQQQ 保持帳戶的 ⟨0⟩{0}%⟨/0⟩，甚麼都不用做。": "Keep TQQQ at ⟨0⟩{0}%⟨/0⟩ of the account. There is nothing to do."
+"TQQQ 保持帳戶的 ⟨0⟩{0}%⟨/0⟩，甚麼都不用做。": "Keep TQQQ at ⟨0⟩{0}%⟨/0⟩ of the account. There is nothing to do.",
+"共 {0} 次賣出 TQQQ：賺錢 {1} 次，合共 ⟨0⟩+${2}⟨/0⟩（本金的 {3}%）；蝕錢 {4} 次，合共 ⟨1⟩−${5}⟨/1⟩（本金的 {6}%）；已實現淨賺蝕 ${7}。": "{0} sales of TQQQ: {1} winners, ⟨0⟩+${2}⟨/0⟩ in all ({3}% of the money put in); {4} losers, ⟨1⟩−${5}⟨/1⟩ in all ({6}%); net realised ${7}.",
+"共 {0} 次賣出 TQQQ：賺錢 {1} 次，合共 ⟨0⟩+${2}⟨/0⟩（本金的 {3}%）；蝕錢 {4} 次，合共 ⟨1⟩${5}⟨/1⟩（本金的 {6}%）；已實現淨賺蝕 +${7}。": "{0} sales of TQQQ: {1} winners, ⟨0⟩+${2}⟨/0⟩ in all ({3}% of the money put in); {4} losers, ⟨1⟩${5}⟨/1⟩ in all ({6}%); net realised +${7}.",
+"共 {0} 次賣出 TQQQ：賺錢 {1} 次，合共 ⟨0⟩+${2}⟨/0⟩（本金的 {3}%）；蝕錢 {4} 次，合共 ⟨1⟩${5}⟨/1⟩（本金的 {6}%）；已實現淨賺蝕 −${7}。": "{0} sales of TQQQ: {1} winners, ⟨0⟩+${2}⟨/0⟩ in all ({3}% of the money put in); {4} losers, ⟨1⟩${5}⟨/1⟩ in all ({6}%); net realised −${7}.",
+"共 {0} 次賣出 TQQQ：賺錢 {1} 次，合共 ⟨0⟩+${2}⟨/0⟩（本金的 {3}%）；蝕錢 {4} 次，合共 ⟨1⟩${5}⟨/1⟩（本金的 {6}%）；已實現淨賺蝕 ${7}。": "{0} sales of TQQQ: {1} winners, ⟨0⟩+${2}⟨/0⟩ in all ({3}% of the money put in); {4} losers, ⟨1⟩${5}⟨/1⟩ in all ({6}%); net realised ${7}.",
+"共 {0} 次賣出 TQQQ：賺錢 {1} 次，合共 ⟨0⟩${2}⟨/0⟩（本金的 {3}%）；蝕錢 {4} 次，合共 ⟨1⟩−${5}⟨/1⟩（本金的 {6}%）；已實現淨賺蝕 +${7}。": "{0} sales of TQQQ: {1} winners, ⟨0⟩${2}⟨/0⟩ in all ({3}% of the money put in); {4} losers, ⟨1⟩−${5}⟨/1⟩ in all ({6}%); net realised +${7}.",
+"共 {0} 次賣出 TQQQ：賺錢 {1} 次，合共 ⟨0⟩${2}⟨/0⟩（本金的 {3}%）；蝕錢 {4} 次，合共 ⟨1⟩−${5}⟨/1⟩（本金的 {6}%）；已實現淨賺蝕 −${7}。": "{0} sales of TQQQ: {1} winners, ⟨0⟩${2}⟨/0⟩ in all ({3}% of the money put in); {4} losers, ⟨1⟩−${5}⟨/1⟩ in all ({6}%); net realised −${7}.",
+"共 {0} 次賣出 TQQQ：賺錢 {1} 次，合共 ⟨0⟩${2}⟨/0⟩（本金的 {3}%）；蝕錢 {4} 次，合共 ⟨1⟩−${5}⟨/1⟩（本金的 {6}%）；已實現淨賺蝕 ${7}。": "{0} sales of TQQQ: {1} winners, ⟨0⟩${2}⟨/0⟩ in all ({3}% of the money put in); {4} losers, ⟨1⟩−${5}⟨/1⟩ in all ({6}%); net realised ${7}.",
+"共 {0} 次賣出 TQQQ：賺錢 {1} 次，合共 ⟨0⟩${2}⟨/0⟩（本金的 {3}%）；蝕錢 {4} 次，合共 ⟨1⟩${5}⟨/1⟩（本金的 {6}%）；已實現淨賺蝕 +${7}。": "{0} sales of TQQQ: {1} winners, ⟨0⟩${2}⟨/0⟩ in all ({3}% of the money put in); {4} losers, ⟨1⟩${5}⟨/1⟩ in all ({6}%); net realised +${7}.",
+"共 {0} 次賣出 TQQQ：賺錢 {1} 次，合共 ⟨0⟩${2}⟨/0⟩（本金的 {3}%）；蝕錢 {4} 次，合共 ⟨1⟩${5}⟨/1⟩（本金的 {6}%）；已實現淨賺蝕 −${7}。": "{0} sales of TQQQ: {1} winners, ⟨0⟩${2}⟨/0⟩ in all ({3}% of the money put in); {4} losers, ⟨1⟩${5}⟨/1⟩ in all ({6}%); net realised −${7}."
 },
 "re": [
 ["^今日撈底成交：第 ([\\d、]+) 段$", "Dip buys filled today: steps {1:list}"],

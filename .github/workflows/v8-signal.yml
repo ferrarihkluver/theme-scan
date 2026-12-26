@@ -48,7 +48,17 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           V8_MODE: ${{ (github.event.schedule == '35 12 * * 2-6' || (github.event_name == 'workflow_dispatch' && inputs.confirm)) && 'confirm' || 'close' }}
           FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' && inputs.send }}
+          V8_SERIES: ${{ runner.temp }}/v8-series.json
         run: node runner/v8signal.js
+
+      # the backtests get the new day too; the signal above is already sent and is published whatever happens here
+      - name: Add the new day to the v8 backtests
+        continue-on-error: true
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          V8_SERIES: ${{ runner.temp }}/v8-series.json
+        run: node runner/v8data.js
 
       - name: Publish the signal on the website
         if: always()

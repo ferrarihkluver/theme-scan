@@ -146,6 +146,8 @@ const wdOf = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
     S.O.push(q && isFinite(k) ? q.o * k / prev : 1); S.L.push(q && isFinite(k) ? q.l * k / prev : 1);
   }
   const last = S.D.length - 1, asof = S.D[last];
+  /* the closes since the stored history ended, for the backtests (runner/v8data.js) */
+  if (process.env.V8_SERIES) { const k = S.D.indexOf(end0) + 1; fs.writeFileSync(process.env.V8_SERIES, JSON.stringify({from: end0, D: S.D.slice(k), C: S.C.slice(k), O: S.O.slice(k), L: S.L.slice(k), est, gs: S.gs.slice(-36)})); }
   if (est.some(d => d !== asof)) notes.push(`${est.filter(d => d !== asof).join('、')} 的納指收市是用 QQQ 估算的（FRED、Nasdaq、Yahoo 都未有）。`);
 
   /* the next trading day (Alpaca calendar, else the next weekday) */

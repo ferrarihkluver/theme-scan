@@ -305,7 +305,7 @@
 "v{0} Signal": "v{0} 信號",
 "Strategy v{0}": "策略 v{0}",
 "How it works⟨0⟩ and test results⟨/0⟩": "運作方法⟨0⟩和測試結果⟨/0⟩",
-"Theme history⟨0⟩ {0} to {1}⟨/0⟩": "主題歷史⟨0⟩ {0} 至 {1}⟨/0⟩",
+"Theme history⟨0⟩ since {0}⟨/0⟩": "主題歷史⟨0⟩ {0} 年起⟨/0⟩",
 "Scanner": "掃描器",
 "Data: daily prices through {D0}, updated in the cloud about every {0} minutes while the {S0} market is open. Catalyst notes for waves found after the last build are written in the cloud from news headlines. Not financial advice.": "數據：每日價格截至{D0}，美股開市時約每 {0} 分鐘在雲端更新。新發現升浪的催化劑筆記由雲端根據新聞標題撰寫（英文）。不是投資建議。",
 "{S0} stocks on {S1} and Nasdaq, {0} narrow themes. A stock counts only when it trades ${1}M or more a day. Prices as of the close on {D0} (last checked {D1}, {T0}).": "{S1} 和 Nasdaq 的美股，{0} 個細分主題。每日成交 ${1}M 以上的股票才計算。價格截至{D0}收市（上次檢查：{D1} {T0}）。",
