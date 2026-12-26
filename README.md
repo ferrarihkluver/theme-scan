@@ -140,6 +140,10 @@ after the US close) and again at 12:35 UTC Tuesday to Saturday (8:35 PM Hong Kon
     Optional `MAIL_TO` if it should go to another address.
   - **Telegram** (optional): `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
 - Actions > v8 daily signal > Run workflow sends the latest signal now.
+- `runner/v8data.js` runs next and adds the day to the backtests ("歷史回測"). `v8/data2/` is the history the page came
+  with, up to 2026-10-26; the days since are in `data/v8/bt/` (`ext.json`: closes and prices; `w1.json` to `w20.json`:
+  the starts that completed a holding period of 1 to 20 years). The page joins the two. Only official closes are stored,
+  so a day whose close was an estimate comes with the next run. The sums are done by the page's own code.
 
 `google/v8-signal-gmail.gs` is a Google Apps Script that emails the signal from your Google account (no secrets). It
 sends the website's own signal (`data/v8/signal.json`), so the email and the site agree; if the GitHub job is behind, it
