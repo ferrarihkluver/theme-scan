@@ -477,7 +477,7 @@ table.calc tr.tot td { border-top: 2px solid var(--fg); }
           <label class="field" for="dM">每月加（美元）<input type="number" id="dM" min="0" max="10000000" step="50" value="400" inputmode="numeric"></label>
           <button type="button" class="go" id="goD">開始回測</button>
         </div>
-        <p class="hint">可以揀 1990-01-02 至 2026-10-26 之間任何日子；不是交易日的話，開始日會移到下一個交易日，結束日會移到上一個交易日。第一筆在開始日按當日目標買入，之後每月第一個交易日入金。</p>
+        <p class="hint" id="btHint"></p>
       </div>
 
       <div class="qform" id="fY" role="tabpanel" hidden>
@@ -534,13 +534,13 @@ table.calc tr.tot td { border-top: 2px solid var(--fg); }
         <div class="presets" id="actFilter" role="group" aria-label="只看某幾類動作，可以同時揀幾類"></div>
         <p class="how">可以同時揀幾類，例如買入加賣出；再撳一次取消，撳「全部」看所有動作。</p>
         <p class="dnote" id="sellSum"></p>
-        <p class="hint" id="adjNote" hidden>TQQQ 價格和股數已按之後的拆股和派息調整到 2026-10-26 的單位，所以早年的價錢看起來很低、股數很多；每筆的美元金額是真實的。</p>
+        <p class="hint" id="adjNote" hidden></p>
         <p class="how">每一行都有那次之後的帳戶總值；賣出會寫這次賺或蝕幾多（對比賣出那批股票的平均成本），以及是賣出一部分還是全部賣出。撳任何一行可以打開那一次的全部資料：成交價、股數、手續費、持倉前後、賺蝕，以及觸發那次買賣的指標數值和計算。</p>
         <ol class="acts" id="acts"></ol>
         <div class="fields"><button type="button" class="btn" id="actMore" hidden></button></div>
       </section>
 
-      <p class="note">價格已按拆股和派息調整（以 2026-10-26 收市為準），所以比當年報價低；回測用碎股計，實際買賣要去掉小數。2010 年 2 月前 TQQQ 未上市，價格按納指 3 倍每日回報減費用模擬。核心倉位的買賣在信號翌日收市成交；撈底是前一晚放好的條件單，在交易時段內觸發成交。手續費按成交金額 0.05% 計；現金按 3 個月美國國庫券息率計利息；債券是 IEF（2002 年 8 月前由 10 年期國債息估算）。</p>
+      <p class="note" id="priceNote"></p>
     </section>
   </div>
 
@@ -797,6 +797,40 @@ table.calc tr.tot td { border-top: 2px solid var(--fg); }
     return {n, D, ms, msP, wT, wB, EV, RS, B, postK, end: b.end,
       W8: {wT: k => wT[k], wB: k => wB[k], ev: k => EV.get(k)}, WT: {wT: () => 1, wB: () => 0, ev: () => undefined}};
   }
+  // the days after base.json's last day (data/v8/bt/ext.json, one more after every US close, written by runner/v8data.js):
+  // extSig adds their closes to sig.json's, extBase their prices to base.json's. The targets and the ladder fills come from
+  // SigCore, by the rule base.json was made with, which gives all 9,272 stored days and 20 fill days exactly.
+  function extSig(s, x) {
+    return Object.assign({}, s, {days: s.days.concat(x.days), C: s.C.concat(x.C), O: s.O.concat(x.O), L: s.L.concat(x.L), end: x.end,
+      gs: s.gs.concat(x.gs.filter(g => g[0] > s.gs[s.gs.length - 1][0]))});
+  }
+  function extBase(b, x, G, wBof) {
+    const n0 = b.px.length, n = n0 + x.days.length, G0 = G.D.indexOf(b.d0), sc = x.scale || 1;
+    const o = Object.assign({}, b, {days: b.days.concat(x.days), px: b.px.concat(x.px).map(p => p * sc), bpx: b.bpx.concat(x.bpx), rf: b.rf.slice(0, n0 - 1).concat(x.rf),
+      wT: b.wT.slice(), wB: b.wB.slice(), ev: b.ev.slice(), end: x.end});
+    for (let k = n0; k < n; k++) { const i = G0 + k, L = G.LAD.get(i), wT = G.tgt[i], wB = wBof(G, i);
+      if (Math.abs(wT - o.wT[o.wT.length - 1][1]) > 1e-9) o.wT.push([k, wT]);
+      if (Math.abs(wB - o.wB[o.wB.length - 1][1]) > 1e-9) o.wB.push([k, wB]);
+      if (L && L.fills.length) { const c = G.C[i - 1], es = []; let held = Math.round(G.lad[i - 1] * 7); // a fill trades only when the ladder is above the target before it
+        for (const f of L.fills) { held++; if (held / 7 > G.tgt[i - 1] + 1e-9) es.push({f: 1 + 3 * (f.f / c - 1), u: held / 7, s: 0, k: f.k, t: `撈底第 ${f.k + 1} 段（每段約 14.3%）：納指跌到 52 週高位 ${((f.f / G.HI[i - 1] - 1) * 100).toFixed(1)}%，條件單成交`}); }
+        if (es.length) o.ev.push([k, es]); } }
+    return o;
+  }
+  // the starts that completed a holding period of h years after w{h}.json was made
+  const addY = (d, y) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCFullYear(t.getUTCFullYear() + y); return t.toISOString().slice(0, 10); };
+  const WK = ['e', 'f', 't', 'r', 'd', 'p', 'q', 'v', 'nd', 'td'];
+  function extW(w, x, n) { // n = days in the base series; a row that ends after it is left out (files from two different days)
+    if (!x || x.n0 !== w.n) return w;
+    let m = x.e.length; while (m > 0 && x.n0 + m - 1 + x.e[m - 1] >= n) m--;
+    const o = {h: w.h, n: w.n + m}; for (const c of WK) o[c] = w[c].concat(x[c].slice(0, m)); return o;
+  }
+  function wRow(X, Sim, k, h) {
+    const lim = addY(X.D[k], h); if (lim > X.D[X.n - 1]) return null;
+    let e = X.n - 1; while (X.D[e] > lim) e--;
+    const r = Sim.simulate(X.B, X.W8, k, e, {}), t = Sim.simulate(X.B, X.WT, k, e, {}), ep = r.eps[0];
+    return {e: e - k, f: Math.round(r.final), t: Math.round(t.final), r: Math.round(Sim.xirr(r.flows) * 1000), d: Math.round(-r.acctDD * 1000),
+      p: ep ? ep.pk - k : -1, q: ep ? ep.tr - k : -1, v: ep && ep.rec >= 0 ? ep.rec - k : -1, nd: Math.round(-r.navDD * 1000), td: Math.round(-t.acctDD * 1000)};
+  }
   // one holding period: per-start arrays (start k = index in the base series)
   function horizon(X, w) {
     const N = w.n, rows = new Array(N);
@@ -860,7 +894,7 @@ table.calc tr.tot td { border-top: 2px solid var(--fg); }
     for (const x of L) x.text = why(X, x);
     return {r, t, L, d8, dT, irr: Sim.xirr(r.flows)};
   }
-  const api = {buildBase, horizon, population, band, BANDS, BAND_ORDER, QS, at, ddSummary, coverage, why, replay, POST_FROM};
+  const api = {buildBase, extSig, extBase, extW, wRow, WK, horizon, population, band, BANDS, BAND_ORDER, QS, at, ddSummary, coverage, why, replay, POST_FROM};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ExCore = api;
 })(typeof window !== 'undefined' ? window : this);
 
@@ -1056,30 +1090,35 @@ const vcls = v => /^(好壞參半|差不多|不穩定|候選|打和)/.test(v) ? 
 // ---------- 歷史回測: data ----------
 // base.json: prices, v8 targets and ladder fills from 1990 (the trades); sig.json: Nasdaq-100 closes from 1985 (every indicator behind
 // each trade, recomputed here by SigCore and checked in Node to give the same targets on every day); w{h}.json: every start of a holding period.
+const BT_FIRST = '1990-01-02'; let BT_LAST = '2026-10-26';   // the last day of base.json; setLast moves it on
 let X = null, G = null, G0 = 0; const W = new Map(), POPS = new Map();
 async function getJSON(name) {
   if (typeof ALLDATA !== 'undefined') return ALLDATA[name];
   const r = await fetch(`data2/${name}.json`); if (!r.ok) throw new Error(r.status); return r.json();
 }
+// the days since then: one more after every US close. Without that file (or if it doesn't fit) the page shows the days it came with.
+const more = async name => { try { const r = await fetch(`../data/v8/bt/${name}.json`, {cache: 'no-cache'}); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+let EXT = null; const extReady = typeof ALLDATA !== 'undefined' ? Promise.resolve() : more('ext').then(x => { if (x && x.v === 1 && x.from === BT_LAST && x.days.length) { EXT = x; setLast(x.end); } });
 const unpackSig = s => { const D = [s.d0]; let t = Date.parse(s.d0 + 'T00:00:00Z'); for (const g of s.days) { t += g * 864e5; D.push(new Date(t).toISOString().slice(0, 10)); }
   return {D, C: s.C, O: s.O.map(x => 1 + x / 1e7), L: s.L.map(x => 1 + x / 1e7), gs: s.gs}; };
 let loading = null;
 function load() {
   if (!loading) loading = (async () => {
-    X = ExCore.buildBase(await getJSON('base'));
-    G = SigCore.build(unpackSig(await getJSON('sig'))); G0 = G.D.indexOf(X.D[0]);
+    const [b, s] = await Promise.all([getJSON('base'), getJSON('sig'), extReady]);
+    G = SigCore.build(unpackSig(EXT ? ExCore.extSig(s, EXT) : s));
+    X = ExCore.buildBase(EXT ? ExCore.extBase(b, EXT, G, SigCore.wB) : b); G0 = G.D.indexOf(X.D[0]);
     if (G0 < 0 || G.D[G0 + X.n - 1] !== X.D[X.n - 1]) throw new Error('dates');
   })().catch(e => { loading = null; throw e; });
   return loading;
 }
 async function popOf(h, pop) {
   const key = h + pop; if (POPS.has(key)) return POPS.get(key);
-  await load(); if (!W.has(h)) W.set(h, ExCore.horizon(X, await getJSON('w' + h)));
+  await load(); if (!W.has(h)) { const [w, x] = await Promise.all([getJSON('w' + h), EXT ? more('w' + h) : null]); W.set(h, ExCore.horizon(X, ExCore.extW(w, x, X.n))); }
   const L = ExCore.population(X, W.get(h), pop); POPS.set(key, L); return L;
 }
 // ---------- helpers ----------
 function tipAt(box, tip, x, y) { const bw = box.clientWidth, tw = tip.offsetWidth, th = tip.offsetHeight; let left = x + 14; if (left + tw > bw) left = Math.max(0, x - tw - 14); tip.style.left = left + 'px'; tip.style.top = Math.max(0, y - th - 8) + 'px'; }
-const BT_FIRST = '1990-01-02', BT_LAST = '2026-10-26', COST = SimCore.COST;
+const COST = SimCore.COST;
 const WD = '日一二三四五六', wday = d => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
 const iso = s8 => s8.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
 const kGE = d => { if (d > X.D[X.n - 1]) return -1; let lo = 0, hi = X.n - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (X.D[m] < d) lo = m + 1; else hi = m; } return lo; };
@@ -1105,11 +1144,19 @@ function setMode(m) {
 }
 $('btMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
 const addYears = (d, y) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCFullYear(t.getUTCFullYear() + y); return t.toISOString().slice(0, 10); };
-const PRESETS = [['TQQQ 上市至今', '2010-02-11', BT_LAST], ['最近 1 年', addYears(BT_LAST, -1), BT_LAST], ['最近 3 年', addYears(BT_LAST, -3), BT_LAST], ['最近 5 年', addYears(BT_LAST, -5), BT_LAST],
+let PRESETS;
+function presets() { PRESETS = [['TQQQ 上市至今', '2010-02-11', BT_LAST], ['最近 1 年', addYears(BT_LAST, -1), BT_LAST], ['最近 3 年', addYears(BT_LAST, -3), BT_LAST], ['最近 5 年', addYears(BT_LAST, -5), BT_LAST],
   ['最近 10 年', addYears(BT_LAST, -10), BT_LAST], ['2020 新冠股災', '2020-01-02', '2020-12-31'], ['2022 熊市', '2021-11-01', '2023-06-30'], ['2025 關稅急跌', '2025-01-02', '2025-12-31'], ['1990 至今', BT_FIRST, BT_LAST]];
-$('presets').innerHTML = PRESETS.map(([l, a, b], k) => `<button type="button" class="chip sm" data-k="${k}">${l}<small>${a.slice(0, 7)} 至 ${b.slice(0, 7)}</small></button>`).join('');
+$('presets').innerHTML = PRESETS.map(([l, a, b], k) => `<button type="button" class="chip sm" data-k="${k}">${l}<small>${a.slice(0, 7)} 至 ${b.slice(0, 7)}</small></button>`).join(''); }
+// everything on the page that names the last day of the data
+function setLast(d) {
+  const old = BT_LAST; BT_LAST = d; presets(); $('dS').max = $('dE').max = d; if ($('dE').value === old) $('dE').value = d;
+  $('btHint').textContent = `可以揀 ${BT_FIRST} 至 ${d} 之間任何日子，每個美股交易日收市後會自動加多一日；不是交易日的話，開始日會移到下一個交易日，結束日會移到上一個交易日。第一筆在開始日按當日目標買入，之後每月第一個交易日入金。`;
+  $('adjNote').textContent = `TQQQ 價格和股數已按之後的拆股和派息調整到 ${d} 的單位，所以早年的價錢看起來很低、股數很多；每筆的美元金額是真實的。`;
+  $('priceNote').textContent = `價格已按拆股和派息調整（以 ${d} 收市為準），所以比當年報價低；回測用碎股計，實際買賣要去掉小數。2010 年 2 月前 TQQQ 未上市，價格按納指 3 倍每日回報減費用模擬。核心倉位的買賣在信號翌日收市成交；撈底是前一晚放好的條件單，在交易時段內觸發成交。手續費按成交金額 0.05% 計；現金按 3 個月美國國庫券息率計利息；債券是 IEF（2002 年 8 月前由 10 年期國債息估算）。`;
+}
 $('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const [, a, z] = PRESETS[+b.dataset.k]; $('dS').value = a; $('dE').value = z; goDates(); });
-$('dS').value = '2010-02-11'; $('dE').value = BT_LAST;
+$('dS').value = '2010-02-11'; $('dE').value = BT_LAST; setLast(BT_LAST);
 function readMoney(id, def) { const v = Math.round(+$(id).value); return Number.isFinite(v) && v >= 0 ? v : def; }
 function goDates() {
   const a = $('dS').value, b = $('dE').value, A = readMoney('dA', 10000), M = readMoney('dM', 400);
