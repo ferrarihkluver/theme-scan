@@ -88,13 +88,16 @@ function write(exp,prev,R){
  const quiet=prev&&!S.length?`No new signals and no stage changes ${since}.`:'';
  S.push(['Top themes',R.top.map(lead),1]);
  if(R.early.length)S.push(['Early themes to watch',R.early.map(lead)]);
+ /* Fed, inflation and jobs dates of the 7 days after this close */
+ const {within,when}=require('./events'),dates=within(exp.asof,7).filter(e=>e.d>exp.asof);
+ if(dates.length)S.push(['Big market dates',dates.map(e=>[{n:e.n},when(e.at)])]);
  const n=(k,a,b)=>`${k} ${k===1?a:b}`;
  const head=[R.sigs.length?(R.sigs.length===1?`new signal in ${R.sigs[0].n}${R.sigs[0].g?` (grade ${R.sigs[0].g})`:''}`:n(R.sigs.length,'new signal','new signals')):prev?'no new signals':'',R.top[0]?`top theme ${R.top[0].n} ${sg(R.top[0].rs20)}`:''].filter(Boolean).join(', ');
  const subject=`Theme scanner ${dText(exp.asof)}: ${head}`;
  const note=[R.sigs,R.fresh,R.ups.map(x=>x.t).filter(t=>t.stage==='core')].flat().some(t=>t.g)?'Grade A signals beat SPY after 20 days about 7 times in 10 in the test since 2015; B and C were close to a coin flip.':'';
- const text=[`Close of ${dLong(exp.asof)}`,market,quiet,...S.map(([h,rows,num])=>`\n${h.toUpperCase()}\n`+(rows.length?rows.map(([t,x],i)=>`${num?`${i+1}.`:'-'} ${t.n}${h==='Moved up'||h==='Weaker'?'':` [${NAME[t.stage]}]`}${gradeT(t,h)?` [${gradeT(t,h)}]`:''}: ${x}`).join('\n'):'None right now.')),
+ const text=[`Close of ${dLong(exp.asof)}`,market,quiet,...S.map(([h,rows,num])=>`\n${h.toUpperCase()}\n`+(rows.length?rows.map(([t,x],i)=>`${num?`${i+1}.`:'-'} ${t.n}${h==='Moved up'||h==='Weaker'||!t.stage?'':` [${NAME[t.stage]}]`}${gradeT(t,h)?` [${gradeT(t,h)}]`:''}: ${x}`).join('\n'):'None right now.')),
   note&&`\n${note}`,`\nOpen the scanner: ${SITE}`,'Not financial advice.'].filter(Boolean).join('\n');
- const tag=t=>`<span style="display:inline-block;background:${COLOR[t.stage]};color:#fff;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;white-space:nowrap">${NAME[t.stage]}</span>`;
+ const tag=t=>!t.stage?'':`<span style="display:inline-block;background:${COLOR[t.stage]};color:#fff;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;white-space:nowrap">${NAME[t.stage]}</span>`;
  const gtag=(t,h)=>gradeT(t,h)?` <span style="display:inline-block;border:1px solid ${t.g==='A'?'#ffd84a':'#999'};background:${t.g==='A'?'#ffd84a':'transparent'};color:${t.g==='A'?'#101418':'inherit'};border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;white-space:nowrap">${gradeT(t,h)}</span>`:'';
  const html=`<div style="font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;line-height:1.45;max-width:560px">`+
   `<div style="font-size:13px;color:#777">Close of ${esc(dLong(exp.asof))}</div><p style="margin:6px 0 0">${esc(market)}</p>${quiet?`<p style="margin:10px 0 0">${esc(quiet)}</p>`:''}`+
