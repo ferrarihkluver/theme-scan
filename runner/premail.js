@@ -14,6 +14,7 @@
 const fs=require('fs'),path=require('path');
 const {ny,hk}=require('./market');
 const {ROOT,SITE,DAY,NAME,COLOR,LIVE,readJson,readDoc,dText,dLong,sg,esc,build,known,scan}=require('./daily');
+const {within,when,time:timeOf}=require('./events');
 
 const OUT=path.join(ROOT,'data','mail','premarket.json');
 const KEY=process.env.ALPACA_KEY_ID||'',SEC=process.env.ALPACA_SECRET_KEY||'';
@@ -117,7 +118,7 @@ function leaders(L,prev,name){const x=L&&Array.isArray(L.mo)&&L.mo[L.mo.length-1
   x.sec.slice(0,3).forEach((r,i)=>{if(!was.sec.includes(r[0]))rows.push({n:`${SECT[r[0]]||r[0]} sector (${r[0]})`,d:{sec:r[0],n:SECT[r[0]]||r[0],m:x.m,rk:i+1,ret:r[1],rs3:r[2]},x:`new in the top 3 sectors ${when}, now ${nth(i+1)}. ${sg(r[1])} this month, ${sg(r[2])} vs SPY in 3 months`})})}
  return{rows,now:x.sec.slice(0,3).map((r,i)=>`${i+1}. ${SECT[r[0]]||r[0]}`).join(', '),top:x.top.map((r,i)=>[r[0],i+1]),led:{day:L.asof,top,sec}}}
 
-function compose(D){const {pre,R,lead,name,nw}=D,spy=pre.idx.SPY??0,by={};for(const t of R.T)by[t.k]=t;
+function compose(D){const {pre,R,lead,name,nw,now=NOW}=D,spy=pre.idx.SPY??0,by={};for(const t of R.T)by[t.k]=t;
  const rankOf=Object.fromEntries((lead?lead.top:[]).map(([k,i])=>[k,i]));
  const why={};for(const t of R.sigs)why[t.k]=`new signal at the last close${t.g?`, grade ${t.g}`:''}`;for(const t of R.fresh)why[t.k]=`new theme found by the radar${t.g?`, grade ${t.g}`:''}`;for(const x of R.ups)why[x.t.k]=`${x.why} at the last close${x.t.g&&x.t.stage==='core'?`, grade ${x.t.g}`:''}`;
  const stocks=t=>t.m.slice(0,3).map(m=>`${m[0]} ${sg(m[1])}`).join(', '),wide=t=>`${t.up} of ${t.traded} stocks up 1% or more`;
@@ -132,6 +133,9 @@ function compose(D){const {pre,R,lead,name,nw}=D,spy=pre.idx.SPY??0,by={};for(co
   .concat(wake.filter(t=>!why[t.k]).map(t=>({n:t.name,st:t.stage,x:`waking up: ${move(t)}`})));
  const S=[];
  S.push(['Breaking news',nw&&nw.items.length?nw.items.map(n=>({n:n.what||n.h,u:n.u,src:n.src,x:n.hits,news:1})):[],nw?'No big market news since the last close.':'The news could not be read this morning.']);
+ /* Fed, inflation and jobs dates: today's first, then the next 7 days */
+ const dates=within(pre.day,7).map(e=>({n:e.n,today:e.d===pre.day,x:e.d===pre.day?`today, ${timeOf(e.at)}${e.at<=now?'. It is already out':''}`:when(e.at)}));
+ if(dates.length)S.push(['Big market dates',dates]);
  S.push(['New trends',trend,'Nothing new since the last close.']);
  S.push(['New leaders',lead?lead.rows.slice(0,5).map(r=>({n:r.n,st:r.k&&by[r.k]?by[r.k].stage:'',x:r.x})):[],'No new leader theme or sector.',lead?`Leading sectors this month: ${lead.now}.`:'']);
  S.push(['Strong themes moving up this morning',strong.map(t=>({n:t.name,st:t.stage,x:`${move(t)}${rankOf[t.k]?`. ${nth(rankOf[t.k])} theme this month`:''}`})),'None is moving much.']);
@@ -145,7 +149,8 @@ function compose(D){const {pre,R,lead,name,nw}=D,spy=pre.idx.SPY??0,by={};for(co
  const market=`${idx?`Before the open: ${idx}.`:'No index trades yet this morning.'}${sec.length>=6?` Strongest sector: ${SECT[sec[0][0]]} ${sg(sec[0][1])}. Weakest: ${SECT[sec[sec.length-1][0]]} ${sg(sec[sec.length-1][1])}.`:''}`;
  const time=pre.upto?`Prices up to ${new Date(pre.upto).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})} New York (${new Date(pre.upto).toLocaleTimeString('en-US',{timeZone:'Asia/Hong_Kong',hour:'numeric',minute:'2-digit'})} Hong Kong)`:'';
  const focus=trend[0]&&R.sigs.length?`new signal in ${R.sigs[0].n}${R.sigs[0].g?` (grade ${R.sigs[0].g})`:''}`:wake[0]?`${wake[0].name} waking up ${sg(wake[0].avg)}`:lead&&lead.rows[0]?`new leader ${lead.rows[0].n}`:R.fresh[0]?`new theme ${R.fresh[0].n}`:strong[0]?`${strong[0].name} ${sg(strong[0].avg)}`:'nothing new';
- const subject=`Before the open ${dText(pre.day)}: ${focus}${pre.idx.SPY!=null?`, SPY ${sg(pre.idx.SPY)}`:''}`;
+ const big=dates.find(e=>e.today);
+ const subject=`Before the open ${dText(pre.day)}: ${big?`${big.n.replace(/ for \w+$/,'')} today, `:''}${focus}${pre.idx.SPY!=null?`, SPY ${sg(pre.idx.SPY)}`:''}`;
  const Up=s=>s?s[0].toUpperCase()+s.slice(1):'';
  const text=[dLong(pre.day),market,time?time+'.':'',...S.map(([h,rows,none,foot])=>`\n${h.toUpperCase()}\n`+(rows.length?rows.map((r,i)=>`${r.news?`${i+1}.`:'-'} ${r.n}${r.st?` [${NAME[r.st]}]`:''}${r.x?`${r.news?`\n   Moves: `:': '}${r.x}`:''}${r.news?`\n   ${r.src}: ${r.u}`:''}`).join('\n'):none)+(foot?`\n${foot}`:'')),
   `\nOpen the scanner: ${SITE}`,nw&&/gemini/i.test(nw.by)?'News chosen and shortened by Gemini from the linked headlines. Not financial advice.':'Not financial advice.'].filter(Boolean).join('\n');

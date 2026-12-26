@@ -85,6 +85,8 @@ function summary(md){if(process.env.GITHUB_STEP_SUMMARY)try{fs.appendFileSync(pr
  {const ok=v8.asof===day;checks.v8={ok,last:v8.generated?Date.parse(v8.generated):null,msg:ok?`v8 signal for ${dayText(day)} is out.`:`Last v8 signal: ${v8.asof?dayText(v8.asof):'none'}.`}}
  /* the v8 backtests get each day once its official close is out, so the last day may still be missing; two weeks behind means it stopped */
  {const bt=readJson(path.join(ROOT,'data','v8','bt','ext.json'));if(bt&&bt.end){const ok=(Date.parse(day)-Date.parse(bt.end))/864e5<=14;checks.bt={ok,last:null,msg:`v8 backtests go up to ${dayText(bt.end)}.`}}}
+ /* the big market dates (data/events.json) are written by hand once a year */
+ {const L=(readJson(path.join(ROOT,'data','events.json'))||{}).list||[],end=L.length?L[L.length-1][0]:'';checks.dates={ok:end>=addDays(day,21),last:null,msg:end?`The Fed, inflation and jobs dates go up to ${dayText(end)}.`:'There are no Fed, inflation and jobs dates.'}}
  /* 4) catalyst notes: anything still waiting for a note after 2 days */
  const notes=inner(readJson(path.join(ROOT,'data','auto','notes.json')));
  if(notes&&notes.status){const late=(notes.status.waiting||[]).filter(w=>w&&w.since&&w.since<=addDays(day,-2));const ok=!late.length;
@@ -111,7 +113,7 @@ function summary(md){if(process.env.GITHUB_STEP_SUMMARY)try{fs.appendFileSync(pr
  const rr=!checks.refresh.ok&&rerun('refresh'),rv=!checks.v8.ok&&rerun('v8');
  out('rerun_refresh',String(rr));out('rerun_v8',String(rv));
 
- const NAME={refresh:'Price refresh',premarket:'Premarket scan',v8:'v8 signal',notes:'Catalyst notes',mail:'Morning email',premail:'Email before the open',today:'What\'s new today',bt:'v8 backtests'};
+ const NAME={refresh:'Price refresh',premarket:'Premarket scan',v8:'v8 signal',notes:'Catalyst notes',mail:'Morning email',premail:'Email before the open',today:'What\'s new today',bt:'v8 backtests',dates:'Big market dates'};
  const fresh=bad.filter(([k])=>!H.sent[`${day}|${k}`]);
  if(fresh.length){
   const text=[`Theme scanner check for ${dayText(day)}:`,...fresh.map(([k,c])=>`• ${NAME[k]}: ${c.msg}`),

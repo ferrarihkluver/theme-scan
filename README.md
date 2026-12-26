@@ -80,6 +80,13 @@ Above the table the reader can enter an account size and the most to lose per tr
 most to lose divided by the distance to the stop, rounded down, never more than the account can buy. Both numbers stay in the
 reader's browser (`ts_size` in localStorage) and are never sent anywhere.
 
+## Big market dates
+
+`data/events.json` holds the Fed rate decisions, inflation (CPI) and jobs reports of 2027, taken by hand from the official
+schedules of the Federal Reserve and the Bureau of Labor Statistics. "What's new today" shows those of the next 7 days (or the
+next one), and both emails list them through `runner/events.js`. On the day itself the date is also in the subject of the email
+before the open. New dates have to be added once a year; the health check warns 3 weeks before the list runs out.
+
 ## Live score
 
 After each close `runner/score.js` adds the day's signals to `data/auto/score.json` and never removes one. It then fills in
