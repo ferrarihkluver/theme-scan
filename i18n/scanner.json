@@ -610,7 +610,16 @@
 "Calm: it moves less than {0}% on a normal day ({1}%).": "平穩：平日每日波幅少於 {0}%（{1}%）。",
 "New signals ⟨0⟩What the grade means⟨/0⟩": "新信號 ⟨0⟩級別的意思⟨/0⟩",
 "What the grade means": "級別的意思",
-"How well each grade did": "各級別的成績"
+"How well each grade did": "各級別的成績",
+"How many shares": "買幾多股",
+"Account size (US$)": "戶口總值（美元）",
+"Most you want to lose per trade (%)": "每次最多願意蝕（%）",
+"Enter both to see a share count under each stop. They stay in this browser.": "兩項都填好，每個止蝕位下面就會顯示股數。數字只留在這個瀏覽器。",
+"Loses about ${0} at most if you sell at the stop. A gap can make it bigger.": "在止蝕位賣出最多約蝕 ${0}。裂口低開可能蝕更多。",
+"{0} shares": "{0} 股",
+"{0} share": "{0} 股",
+"⟨0⟩{0} shares⟨/0⟩ ⟨1⟩${1}⟨/1⟩": "⟨0⟩{0} 股⟨/0⟩ ⟨1⟩${1}⟨/1⟩",
+"⟨0⟩{0} share⟨/0⟩ ⟨1⟩${1}⟨/1⟩": "⟨0⟩{0} 股⟨/0⟩ ⟨1⟩${1}⟨/1⟩"
 },
 "re": [
 ["^(.+) (\\d{4}Q\\d): (\\S+)$", "{1:tr} {2}：{3}"],
