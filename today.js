@@ -22,6 +22,8 @@ button.tdr{cursor:pointer}button.tdr:hover b{text-decoration:underline}.tdr a{di
 .tdr .s{display:inline-block;border-radius:4px;padding:0 6px;font-size:11px;font-weight:700;line-height:17px;color:#fff;background:var(--c);white-space:nowrap;vertical-align:1px}
 .tdr .s[data-s=early]{color:#101418}:root[data-theme=dark] .tdr .s{color:#101418}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .tdr .s{color:#101418}}
+
+.tdy .gr,.sco .gr{margin-left:2px}
 .tdr small{display:block;font-size:13px;line-height:1.4}.tdm{font:inherit;font-size:13px;font-weight:700;background:none;border:0;color:var(--mute);cursor:pointer;padding:6px 0;min-height:36px;text-decoration:underline}
 .tdv{margin:12px 0 0;padding-top:8px;border-top:1px solid var(--line)}
 @media(max-width:900px){.tdg{grid-template-columns:minmax(0,1fr)}}`;
@@ -29,7 +31,8 @@ document.head.appendChild(css);
 
 const onBoard=k=>document.querySelector(`#board .chip[data-k="${CSS.escape(k)}"]`);
 const chip=s=>NAME[s]?` <span class="s" data-s="${s}" style="--c:var(${HUE[s]})">${NAME[s]}</span>`:'';
-const row=(t,sub,noStage)=>{const go=t.k&&onBoard(t.k),tag=go?'button':'div';return`<${tag} class="tdr"${go?` type="button" data-k="${esc(t.k)}"`:''}><b>${esc(t.n)}</b>${noStage?'':chip(t.st)}<small class="mute">${sub}</small></${tag}>`};
+const gr=t=>/^[ABC]$/.test(t.g||'')?` <span class="gr" data-g="${t.g}">Grade ${t.g}</span>`:'';
+const row=(t,sub,noStage)=>{const go=t.k&&onBoard(t.k),tag=go?'button':'div';return`<${tag} class="tdr"${go?` type="button" data-k="${esc(t.k)}"`:''}><b>${esc(t.n)}</b>${noStage?'':chip(t.st)}${gr(t)}<small class="mute">${sub}</small></${tag}>`};
 const info=t=>`${pc(t.rs)} vs SPY in 20 days · ${esc(t.ld)} of ${esc(t.lq)} Leading`;
 const tops=t=>t.top&&t.top.length?` · Leaders: ${esc(t.top.join(', '))}`:'';
 const group=(id,h,rows)=>{if(!rows.length)return'';const SHOW=SMALL.matches?3:5,all=open[id]||rows.length<=SHOW+1;
@@ -47,7 +50,7 @@ function render(){const h=document.getElementById('tdy');if(!h)return;if(!D||!D.
  const status=D.phase==='pre'?`Before the open · changes at the ${dT(D.asof)} close`:D.phase==='live'&&today?`Live, a stage can change until the close${since}`:`${dT(D.asof,{weekday:'short'})} close${since}`;
  const L=(D.lead||[]).map(r=>r.sec?row({n:`${r.n} sector (${r.sec})`},`Now the #${esc(r.rk)} sector · ${pc(r.ret)} in ${mT(r.m)} · ${pc(r.rs3)} vs SPY in 3 months`,true)
   :row({k:r.k,n:r.n},`Now the #${esc(r.rk)} theme · ${pc(r.ret)} in ${mT(r.m)} · ${esc(r.ld)} of ${esc(r.lq)} Leading`,true));
- const left=group('sigs','New signals',(D.sigs||[]).map(t=>row(t,info(t)+(t.up&&t.up.length?` · Moving in 5 days: ${esc(t.up.join(', '))}`:''))))
+ const left=group('sigs',`New signals${(D.sigs||[]).some(t=>t.g)?' <a href="#method" data-grade="1" class="small mute" style="font-weight:400">What the grade means</a>':''}`,(D.sigs||[]).map(t=>row(t,info(t)+(t.up&&t.up.length?` · Moving in 5 days: ${esc(t.up.join(', '))}`:''))))
   +group('fresh','New themes',(D.fresh||[]).map(t=>row(t,info(t)+tops(t))))
   +group('ups','Moved up',(D.ups||[]).map(t=>row(t,`${NAME[t.was]||''} to ${NAME[t.st]||''} · ${info(t)}`,true)))
   +group('downs','Weaker',(D.downs||[]).map(t=>row(t,t.fail?`The ${dT(t.fail)} signal failed`:`${NAME[t.was]||''} to ${NAME[t.st]||''}`,true)));

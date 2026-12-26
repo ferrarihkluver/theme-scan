@@ -82,6 +82,14 @@ After each close `runner/score.js` adds the day's signals to `data/auto/score.js
 what happened: the theme's liquid stocks bought at the next open and held to the close of trading day 5, 20 and 60, next
 to SPY over the same days. `score.js` shows it at the top of "How it works and test results".
 
+## Signal grades
+
+Every new signal, new theme and theme that turns Rising gets a grade on that day from 4 checks: within 10% of the 1-year
+high, a third of the liquid stocks Leading, ahead of SPY over 60 days, and calm (the daily moves of the last 20 days have a
+standard deviation under 2%). All 4 is A, 3 is B, fewer is C. The rule is in `grade()` in `runner/daily.js` and `gradeOf()` in
+`index.html`: change both together. The calm number is place 16 of a theme's row in the scan. "How it works" has the test on
+775 burst signals since 2015; the live score adds up each grade.
+
 ## English / 繁體中文
 
 The buttons at the top switch every page except Monis. The scanner is written in English and the v8 pages in Chinese; `i18n.js` swaps the text using the dictionaries in `i18n/`. Long catalyst notes stay in English. When text on a page changes, change its key in the dictionary too: see [i18n/README.md](i18n/README.md).

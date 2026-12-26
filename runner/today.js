@@ -28,6 +28,8 @@ function soon(R,day){const E=dates(day),end=new Date(Date.parse(day+'T12:00:00Z'
  for(const t of R.T.filter(x=>LIVE.has(x.stage)).sort((a,b)=>(b.rs20??-99)-(a.rs20??-99)))for(const s of t.top){const e=E[s];if(e&&e.d<=end&&!out.has(s))out.set(s,{s,d:e.d,t:e.t,k:t.k,n:t.n})}
  return[...out.values()].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0).slice(0,12)}
 const item=t=>({k:t.k,n:t.n,st:t.stage,rs:t.rs20,ld:t.lead,lq:t.liq,top:t.top});
+/* the grade only where a signal starts: a new signal, a new theme, a theme that turned Rising */
+const graded=t=>({...item(t),...(t.g?{g:t.g}:{})});
 
 /* the news to show: what is already there, or a new read when that is old. When Gemini is down, the picks it made earlier
    today stay for up to 4 hours (better than plain headlines), and it is asked again about every 25 minutes. */
@@ -59,8 +61,8 @@ async function main(){
   const since=t.day!==exp.asof?close:prev?await closeOf(prev.day):close-864e5;
   nw=await freshNews(have,{phase,close,since,R,pre})}
  const out={v:1,day:before?t.day:exp.asof,asof:exp.asof,since:prev?prev.day:'',phase,at:NOW,
-  sigs:R.sigs.map(x=>({...item(x),up:x.up})),fresh:R.fresh.map(item),
-  ups:R.ups.map(x=>({...item(x.t),was:x.was})),downs:R.downs.map(x=>({...item(x.t),was:x.was,fail:x.fail})),
+  sigs:R.sigs.map(x=>({...graded(x),up:x.up})),fresh:R.fresh.map(graded),
+  ups:R.ups.map(x=>({...(x.t.stage==='core'?graded:item)(x.t),was:x.was})),downs:R.downs.map(x=>({...item(x.t),was:x.was,fail:x.fail})),
   early:R.early.map(item),soon:soon(R,t.day),lead:lead?lead.rows.slice(0,5).map(r=>r.d):[],
   news:nw,led:lead&&lead.led,prevLed:was};
  const same=o=>JSON.stringify({...o,at:0});

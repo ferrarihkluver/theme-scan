@@ -5,7 +5,7 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dT=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
 const pc=v=>v==null?'<span class="mute">–</span>':`<span class="${v>0?'pos':v<0?'neg':'mute'}">${v>0?'+':''}${esc(v)}%</span>`;
-const KIND={sig:'Burst signal',new:'New theme',up:'Turned Rising'},ROWS=[['all','All signals'],['sig','Burst signals'],['new','New themes'],['up','Turned Rising']],H=[5,20,60],FIRST=15;
+const KIND={sig:'Burst signal',new:'New theme',up:'Turned Rising'},ROWS=[['all','All signals'],['sig','Burst signals'],['new','New themes'],['up','Turned Rising'],['A','Grade A'],['B','Grade B'],['C','Grade C']],H=[5,20,60],FIRST=15;
 let D=null,lead=false,all=false,key='';
 
 const css=document.createElement('style');css.textContent=`
@@ -19,7 +19,7 @@ function cell(r,days){if(!r)return'<td><span class="mute">–</span></td>';const
 function render(){const h=document.getElementById('sco');if(!h)return;if(!D||!Array.isArray(D.list)||!D.list.length){h.hidden=true;return}h.hidden=false;
  const L=D.list.slice().reverse(),S=D.sum||{},n20=((S.all||{})[20]||{}).n||0;
  const sum=ROWS.filter(([k])=>S[k]&&S[k].n).map(([k,n])=>`<tr><td class="l"><b>${n}</b></td><td>${esc(S[k].n)}</td>${H.map(x=>{const r=S[k][x];return r?`<td>${esc(r.win)} of ${esc(r.n)}</td><td>${pc(lead?r.ld:r.med)}</td>`:'<td><span class="mute">–</span></td><td><span class="mute">–</span></td>'}).join('')}</tr>`).join('');
- const rows=(all?L:L.slice(0,FIRST)).map(x=>{const r=x.r||{};return`<tr><td class="l"><b>${esc(x.n)}</b><small>${dT(x.d)} · ${KIND[x.t]||''}<br>${esc((lead?x.l:x.m).join(', '))}</small></td>${H.map(k=>cell(r[k])).join('')}${x.now?cell(x.now.slice(1),x.now[0]):`<td><span class="mute">${x.end?'finished':'waits for the next open'}</span></td>`}</tr>`}).join('');
+ const rows=(all?L:L.slice(0,FIRST)).map(x=>{const r=x.r||{};return`<tr><td class="l"><b>${esc(x.n)}</b>${/^[ABC]$/.test(x.g||'')?` <span class="gr" data-g="${x.g}">Grade ${x.g}</span>`:''}<small>${dT(x.d)} · ${KIND[x.t]||''}<br>${esc((lead?x.l:x.m).join(', '))}</small></td>${H.map(k=>cell(r[k])).join('')}${x.now?cell(x.now.slice(1),x.now[0]):`<td><span class="mute">${x.end?'finished':'waits for the next open'}</span></td>`}</tr>`}).join('');
  h.innerHTML=`<h2>Live score since ${dT(D.list[0].d)}</h2>
  <p class="small">Every signal the scanner gives is written down on the day it fires and stays in the list, good or bad. So there is no hindsight here, unlike in the tests below. The result is what you would have made by buying ${lead?'the 3 leaders it named':'all of the theme\'s liquid stocks'} at the next day's open and holding.${D.priced?` Prices through ${dT(D.priced)}.`:''}${n20<30?` <b>So far ${n20||'no'} signal${n20===1?' has':'s have'} a 20-day result. Under 30 is too few to judge.</b>`:''}</p>
  <div class="sg" role="group" aria-label="What to buy"><button type="button" class="t${lead?'':' on'}" data-l="0" aria-pressed="${!lead}">Whole theme</button><button type="button" class="t${lead?' on':''}" data-l="1" aria-pressed="${lead}">3 leaders only</button></div>

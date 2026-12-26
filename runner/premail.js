@@ -119,7 +119,7 @@ function leaders(L,prev,name){const x=L&&Array.isArray(L.mo)&&L.mo[L.mo.length-1
 
 function compose(D){const {pre,R,lead,name,nw}=D,spy=pre.idx.SPY??0,by={};for(const t of R.T)by[t.k]=t;
  const rankOf=Object.fromEntries((lead?lead.top:[]).map(([k,i])=>[k,i]));
- const why={};for(const t of R.sigs)why[t.k]='new signal at the last close';for(const t of R.fresh)why[t.k]='new theme found by the radar';for(const x of R.ups)why[x.t.k]=`${x.why} at the last close`;
+ const why={};for(const t of R.sigs)why[t.k]=`new signal at the last close${t.g?`, grade ${t.g}`:''}`;for(const t of R.fresh)why[t.k]=`new theme found by the radar${t.g?`, grade ${t.g}`:''}`;for(const x of R.ups)why[x.t.k]=`${x.why} at the last close${x.t.g&&x.t.stage==='core'?`, grade ${x.t.g}`:''}`;
  const stocks=t=>t.m.slice(0,3).map(m=>`${m[0]} ${sg(m[1])}`).join(', '),wide=t=>`${t.up} of ${t.traded} stocks up 1% or more`;
  const move=t=>`${sg(t.avg)} this morning, ${wide(t)}: ${stocks(t)}`;
  const P=pre.themes.map(t=>({...t,name:name(t.k)||t.name})),ok=t=>t.traded>=3&&t.dv>=1e6;
@@ -144,7 +144,7 @@ function compose(D){const {pre,R,lead,name,nw}=D,spy=pre.idx.SPY??0,by={};for(co
  const idx=['SPY','QQQ','IWM'].filter(s=>pre.idx[s]!=null).map(s=>`${s} ${sg(pre.idx[s])}`).join(', ');
  const market=`${idx?`Before the open: ${idx}.`:'No index trades yet this morning.'}${sec.length>=6?` Strongest sector: ${SECT[sec[0][0]]} ${sg(sec[0][1])}. Weakest: ${SECT[sec[sec.length-1][0]]} ${sg(sec[sec.length-1][1])}.`:''}`;
  const time=pre.upto?`Prices up to ${new Date(pre.upto).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})} New York (${new Date(pre.upto).toLocaleTimeString('en-US',{timeZone:'Asia/Hong_Kong',hour:'numeric',minute:'2-digit'})} Hong Kong)`:'';
- const focus=trend[0]&&R.sigs.length?`new signal in ${R.sigs[0].n}`:wake[0]?`${wake[0].name} waking up ${sg(wake[0].avg)}`:lead&&lead.rows[0]?`new leader ${lead.rows[0].n}`:R.fresh[0]?`new theme ${R.fresh[0].n}`:strong[0]?`${strong[0].name} ${sg(strong[0].avg)}`:'nothing new';
+ const focus=trend[0]&&R.sigs.length?`new signal in ${R.sigs[0].n}${R.sigs[0].g?` (grade ${R.sigs[0].g})`:''}`:wake[0]?`${wake[0].name} waking up ${sg(wake[0].avg)}`:lead&&lead.rows[0]?`new leader ${lead.rows[0].n}`:R.fresh[0]?`new theme ${R.fresh[0].n}`:strong[0]?`${strong[0].name} ${sg(strong[0].avg)}`:'nothing new';
  const subject=`Before the open ${dText(pre.day)}: ${focus}${pre.idx.SPY!=null?`, SPY ${sg(pre.idx.SPY)}`:''}`;
  const Up=s=>s?s[0].toUpperCase()+s.slice(1):'';
  const text=[dLong(pre.day),market,time?time+'.':'',...S.map(([h,rows,none,foot])=>`\n${h.toUpperCase()}\n`+(rows.length?rows.map((r,i)=>`${r.news?`${i+1}.`:'-'} ${r.n}${r.st?` [${NAME[r.st]}]`:''}${r.x?`${r.news?`\n   Moves: `:': '}${r.x}`:''}${r.news?`\n   ${r.src}: ${r.u}`:''}`).join('\n'):none)+(foot?`\n${foot}`:'')),

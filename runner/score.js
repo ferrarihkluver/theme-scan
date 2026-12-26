@@ -26,7 +26,7 @@ const toAp=s=>s.replace('-','.'),fromAp=s=>s.replace('.','-');
 const r1=x=>Math.round(x*10)/10;
 
 /* today's signals, with the stocks and leaders of that day */
-function events(exp,R){const liquid=t=>(exp.th[t.k][15]||[]).filter(m=>m[2]>=50).map(m=>m[0]),e=(t,kind)=>({d:exp.asof,k:t.k,n:t.n,t:kind,m:liquid(t),l:t.top});
+function events(exp,R){const liquid=t=>(exp.th[t.k][15]||[]).filter(m=>m[2]>=50).map(m=>m[0]),e=(t,kind)=>({d:exp.asof,k:t.k,n:t.n,t:kind,...(t.g?{g:t.g}:{}),m:liquid(t),l:t.top});
  return[...R.sigs.map(t=>e(t,'sig')),...R.fresh.map(t=>e(t,'new')),...R.ups.filter(x=>x.t.stage==='core'&&x.was!=='crowded').map(x=>e(x.t,'up'))].filter(x=>x.m.length)}
 /* one signal a day for a theme; the same kind again only after 20 trading days */
 function record(list,add){let n=0;for(const x of add){if(list.some(o=>o.k===x.k&&(o.d===x.d||(o.t===x.t&&gap(o.d,x.d)<AGAIN*1.4))))continue;list.push(x);n++}return n}
@@ -58,7 +58,7 @@ function results(list,B){const cal=[...(B.SPY||new Map()).keys()].sort();let n=0
 
 /* per kind and horizon: how many, how many beat SPY, the middle result against SPY */
 function summary(list){const med=a=>{a=a.slice().sort((x,y)=>x-y);const h=a.length>>1;return a.length?r1(a.length%2?a[h]:(a[h-1]+a[h])/2):null},o={};
- for(const t of ['all','sig','new','up']){const L=list.filter(x=>t==='all'||x.t===t),s={n:L.length};
+ for(const t of ['all','sig','new','up','A','B','C']){const L=list.filter(x=>t==='all'||x.t===t||x.g===t),s={n:L.length};
   for(const h of DAYS){const R=L.map(x=>x.r&&x.r[h]).filter(r=>r&&r[0]!=null&&r[2]!=null),L3=R.filter(r=>r[1]!=null);
    if(R.length)s[h]={n:R.length,win:R.filter(r=>r[0]>r[2]).length,med:med(R.map(r=>r[0]-r[2])),up:R.filter(r=>r[0]>0).length,ld:med(L3.map(r=>r[1]-r[2]))}}
   o[t]=s}
