@@ -38,38 +38,53 @@ function wanted(){const S=new Set(),walk=x=>{
 const ask=L=>`Translate these sentences from a US stock scanner's notes into Traditional Chinese, the way people write about stocks in Hong Kong. Sentences next to each other are often from the same note: use the others to understand a sentence, but translate each one on its own.
 
 Rules:
-- Natural, short written Chinese (書面語). Add nothing and leave nothing out.
+- Natural, short written Chinese (書面語), never spoken Cantonese (no 嘅, 喺, 咗, 係, 唔) and never Simplified characters. Add nothing and leave nothing out.
 - Keep every ticker symbol, every percentage and every date's day and year. Write percentages with %, for example 21%.
 - Company names: use the name common in Hong Kong when there is one (Nvidia 輝達 is NOT used: write Nvidia; Apple 蘋果, Tesla, Pfizer 輝瑞), otherwise keep the English name.
-- Money in 億 or 萬, for example "$10.6 billion" is 106 億美元 and "$500 million" is 5 億美元.
-- Words: signal 信號, burst 爆發, basket 組合, theme 主題, wave 升浪, Leading 領先, Rising 上升, rally 升勢, names 股票, stop 止蝕, earnings 業績, guidance 業績指引, upgrade 上調評級, downgrade 下調評級, price target 目標價, chip 晶片, software 軟件, data center 數據中心, server 伺服器, takeover 收購, short squeeze 挾淡倉, Fed 聯儲局, inflation 通脹, tariff 關稅, trial 臨床試驗, short sellers 沽空者, EMA stays EMA.
+- Money in 億 or 萬. 1 billion is 10 億, so multiply billions by 10: "$1.3 billion" is 13 億美元, "$10 billion" is 100 億美元, "$500 billion" is 5,000 億美元, "$500 million" is 5 億美元, "$50M" is 5,000 萬美元, "$5K" is 5,000 美元.
+- Never leave these labels in English: Leading 領先, Mediocre 一般, Lagging 落後, Rising 上升.
+- Words: signal 信號, burst 爆發, basket 組合, theme 主題, wave 升浪, rally 升勢, names 股票, stop 止蝕, earnings 業績, guidance 業績指引, upgrade 上調評級, downgrade 下調評級, price target 目標價, chip 晶片, software 軟件, data center 數據中心, server 伺服器, takeover 收購, short squeeze 挾淡倉, Fed 聯儲局, inflation 通脹, tariff 關稅, trial 臨床試驗, short sellers 沽空者, EMA stays EMA.
 
 Reply with only a JSON object: {"zh":[{"i":1,"t":"..."}]} with one entry for every sentence.
 
 ${L.map((x,i)=>`${i+1}. ${x}`).join('\n')}`;
 
+/* every amount of money must be the same amount in Chinese (Gemini sometimes writes $10 billion as 10 億), and every other number must be there */
+const UNIT={t:1e12,b:1e9,m:1e6,'萬億':1e12,'兆':1e12,'億':1e8,'千萬':1e7,'百萬':1e6,'萬':1e4};
+const MONEY=/(\$?)(\d+(?:\.\d+)?)[ -]?(trillion|billion|million|[TBMK]\b)/gi;
+function numbers(en,zh){const e=en.replace(/(\d),(?=\d{3})/g,'$1'),z=zh.replace(/(\d),(?=\d{3})/g,'$1');
+ const Z=[...z.matchAll(/(\d+(?:\.\d+)?)\s*(萬億|兆|億|千萬|百萬|萬)?/g)].map(m=>+m[1]*(UNIT[m[2]]||1));
+ for(const m of e.matchAll(MONEY)){const u=m[3].toLowerCase();if(u==='k'||(u.length===1&&!m[1]))continue;const v=+m[2]*UNIT[u[0]];if(!Z.some(x=>Math.abs(x/v-1)<.006))return false}
+ return(e.replace(MONEY,' ').replace(/\bQ[1-4]\b/g,' ').match(/\d+(?:\.\d+)?/g)||[]).every(x=>Z.some(y=>y===+x||(MONEY.lastIndex=0,MONEY.test(e))&&[1e6,1e9,1e12].some(u=>Math.abs(y/(x*u)-1)<.006))||new RegExp('(^|[^\\d.])'+x.replace('.','\\.')+'(?!\\d|\\.\\d)').test(z))}
+
 /* mainland-only characters mean that the model slipped into Simplified Chinese */
-const SIMP=/[们这为国发说对时过还动产业务长门问间关东车见风马龙电网级经线红组给绝统继续维综编缘职联脑药虽补装订认让训议记讲许论设访证评识诉词试话该详语误请诸读课谁调谈谢贵费资赛赢轮软轻载较输边达迁运进远连迟选遗]/;
-function good(en,zh){if(typeof zh!=='string')return'';let t=hk(zh.replace(/[<>⟨⟩*_`]/g,'').replace(/\s+/g,' ').trim());
- if(!/[\u4e00-\u9fff]/.test(t)||SIMP.test(t)||t.length<en.length*.12||t.length>en.length*1.6)return'';
+const SIMP=/[们这随为国发说对时过还动产业务长门问间关东车见风马龙电网级经线红组给绝统继续维综编缘职联脑药虽补装订认让训议记讲许论设访证评识诉词试话该详语误请诸读课谁调谈谢贵费资赛赢轮软轻载较输边达迁运进远连迟选遗]/;
+const TALK=/[喺嘅咗嘢唔啲冇佢哋嚟]/;   /* spoken Cantonese */
+function good(en,zh){if(typeof zh!=='string')return'';let t=hk(zh.replace(/[<>⟨⟩*_`]/g,'').replace(/\s+/g,' ').trim()).replace(/([隨之以最今背其])后/g,'$1後').replace(/(上升|領先|一般|落後)\s?[（(](?:Rising|Leading|Mediocre|Lagging)[)）]/g,'$1');
+ if(/\bMediocre\b/.test(en))t=t.replace(/平庸|中等|普通/g,'一般');
+ if(!/[\u4e00-\u9fff]/.test(t)||SIMP.test(t)||TALK.test(t)||/\b(?:Rising|Leading|Mediocre|Lagging)\b/.test(t)||t.length<en.length*.12||t.length>en.length*1.6)return'';
  const have=(re,f=x=>x)=>[...new Set(en.match(re)||[])].every(x=>t.includes(f(x)));
  if(!have(/\b[A-Z]{3,5}\b/g,x=>/^(CEO|CFO|THE|AND|IPO|FDA|USA|GDP|CPI|WHO|OPEC)$/.test(x)?'':x))return'';
- if(!have(/\d[\d,.]*(?=%| percent)/g))return'';
+ if(!numbers(en,t))return'';
  if(/[.!?]["”)]?$/.test(en)&&!/[。！？」）]$/.test(t))t=t.replace(/[.．]$/,'')+'。';
  return t}
 
+const SCHEMA={type:'OBJECT',properties:{zh:{type:'ARRAY',items:{type:'OBJECT',properties:{i:{type:'INTEGER'},t:{type:'STRING'}},required:['i','t']}}},required:['zh']};
+/* an answer with a small mistake in its JSON, such as a quotation mark inside a sentence: take the sentences out one by one */
+const fix=s=>{const zh=[...s.matchAll(/"?i"?\s*:\s*"?(\d+)"?\s*,\s*"?t"?\s*:\s*"((?:[^"\\]|\\.|"(?!\s*[,}]))*)"/g)].map(m=>({i:+m[1],t:m[2].replace(/\\"/g,'"').replace(/\\n/g,' ')}));return zh.length?{zh}:null};
+
 async function main(){
- const old=readJson(OUT)||{},t={},x={},W=wanted();for(const s of W){if(old.t&&old.t[s])t[s]=old.t[s];else if(old.x&&old.x[s])x[s]=old.x[s]}
+ const old=readJson(OUT)||{},t={},x={},W=wanted();for(const s of W){const o=old.t&&good(s,old.t[s]);if(o)t[s]=o;else if(old.x&&old.x[s])x[s]=old.x[s]}
  const todo=W.filter(s=>!t[s]&&!(x[s]>=TRIES)),save=()=>{const j=JSON.stringify({v:1,t,x});if(j!==JSON.stringify(old)){fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,j)}};
  if(!todo.length||!process.env.GEMINI_API_KEY){save();log(todo.length?'no Gemini key.':`all ${W.length} sentences have Chinese${Object.keys(x).length?`, except ${Object.keys(x).length} kept in English`:''}.`);return}
  const t0=Date.now();let done=0,n=0,down=0;
  for(let i=0;i<todo.length&&n<BATCHES&&Date.now()-t0<LIMIT&&down<2;n++){
   const L=[];let c=0;while(i<todo.length&&L.length<LINES&&(c+=todo[i].length)<=CHARS+(L.length?0:1e4))L.push(todo[i++]);
   if(n)await sleep(PACE);
-  let o;try{({o}=await gemini(ask(L),[LITE,LITE]))}catch(e){down++;log('Gemini: '+String(e.message).slice(0,120));continue}
+  let o;try{({o}=await gemini(ask(L),[LITE,LITE],{schema:SCHEMA,fix}))}catch(e){down++;log('Gemini: '+String(e.message).slice(0,120));continue}
   down=0;const A=new Map((Array.isArray(o)?o:Array.isArray(o&&o.zh)?o.zh:[]).filter(a=>a&&a.t).map(a=>[+a.i,a.t]));
   L.forEach((s,j)=>{const z=good(s,A.get(j+1));if(z){t[s]=z;delete x[s];done++}else x[s]=(x[s]||0)+1})}
  save();const left=W.filter(s=>!t[s]).length;
  log(`${done} sentences translated in ${n} batches, ${left} of ${W.length} still in English.`)}
-module.exports={sents,good,wanted};
+module.exports={sents,good,wanted,fix,numbers};
 if(require.main===module)main().catch(e=>{console.log('::error::Chinese notes: '+String(e&&e.stack||e).slice(0,600));process.exitCode=1});
