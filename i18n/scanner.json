@@ -660,7 +660,12 @@
 "It touched Rising for only {0} days.": "只到過上升 {0} 日。",
 "An earlier wave of the same stocks, from the price history before the radar found them.": "同一批股票較早的升浪，來自雷達找到它們之前的股價紀錄。",
 "An earlier wave of the same stocks, before the radar found them.": "同一批股票較早的升浪，在雷達找到它們之前。",
-"Use this earlier wave to compare: how far it ran, how long it lasted, and which leader cracked first.": "可用這個較早的升浪作比較：升了多少、維持多久、哪隻龍頭股最先轉弱。"
+"Use this earlier wave to compare: how far it ran, how long it lasted, and which leader cracked first.": "可用這個較早的升浪作比較：升了多少、維持多久、哪隻龍頭股最先轉弱。",
+"⟨0⟩Scanner signal⟨/0⟩ {D0}": "⟨0⟩掃描器信號⟨/0⟩ {D0}",
+"⟨0⟩Reached Rising⟨/0⟩ {D0}": "⟨0⟩達到上升⟨/0⟩ {D0}",
+"⟨0⟩Peak so far⟨/0⟩ {D0}": "⟨0⟩暫時頂部⟨/0⟩ {D0}",
+"⟨0⟩Added to the scanner⟨/0⟩ {D0}": "⟨0⟩加入掃描器⟨/0⟩ {D0}",
+"No scanner signal before the peak": "見頂前沒有掃描器信號"
 },
 "re": [
 ["^(.+) (\\d{4}Q\\d): (\\S+)$", "{1:tr} {2}：{3}"],
