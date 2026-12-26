@@ -48,10 +48,10 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           V8_MODE: ${{ (github.event.schedule == '35 12 * * 2-6' || (github.event_name == 'workflow_dispatch' && inputs.confirm)) && 'confirm' || 'close' }}
           FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' && inputs.send }}
-        run: node runner/v8signal.js
+        run: node runner/_probe.js
 
       - name: Publish the signal on the website
-        if: always()
+        if: false
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
