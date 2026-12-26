@@ -112,7 +112,7 @@ button.t{cursor:pointer;font-weight:700}button.t.on{background:var(--ink);color:
 .wdts{display:flex;flex-wrap:wrap;gap:6px 8px;margin:2px 0 8px;font-size:13px}.wdts span{border:1px solid var(--line);border-radius:6px;padding:2px 8px}.wdts .wdg{border-color:var(--core)}.wdts .wdf{border-color:var(--fail)}
 .chip .sd{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}.chip .sd b{color:var(--ink);font-weight:600}
 .sgl{list-style:none;margin:4px 0 0;padding:0;font-size:14px}.sgl li{display:flex;flex-wrap:wrap;gap:0 10px;padding:4px 0;border-top:1px solid var(--line)}.sgl li:first-child{border-top:0}.sgl b{min-width:104px}
-.sgt{margin:14px 0 4px}.sgt .scroll{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin-top:8px}.sgt th{position:sticky;top:0;background:var(--bg);z-index:1}.sgt td{white-space:nowrap}.sgt td:first-child{white-space:normal;min-width:130px}
+.sgt{margin:14px 0 4px}.sgt .scroll{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin-top:8px}.sgt th{position:sticky;top:0;background:var(--bg);z-index:1}.sgt th,.sgt td{text-align:left}.sgt td{white-space:nowrap}.sgt td i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}.sgt td:first-child{white-space:normal;min-width:130px}
 .sgt .go{background:none;border:0;padding:4px 0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.sgt .go:hover{text-decoration-color:var(--ink)}
 @media(max-width:700px){.sgt .opt{display:none}}
 .wlg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-bottom:4px}.wlg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
@@ -874,16 +874,14 @@ function autoPack(def,raw,opt){
   return{w,ch,rw:[R0,R1,[]],brk}};
   /* signals that fired but broke down, re-checked on every run (Mac app). A failure that climbs back above its
     signal-day level and then reaches Rising for 5 days or gains 25% counts as recovered: it joins the wave. */
- function climb(s,brk){let back=null;for(let d=brk+1;d<=last;d++)if(bas[d]!=null&&bas[d]>bas[s]){back=d;break}
-  if(back!=null){let c2=0;for(let d=back;d<=last;d++){if(d>back+2&&bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]&&bas[d]<bas[s])break;const st=stageOf(d);if(st==='core'||st==='crowded')c2++;if(c2>=5||bas[d]>=bas[s]*1.25)return[back,d]}}
-  return null}
  /* the exact day of every signal, over the whole price history. A signal starts on the first day the scanner fires and lasts until
-    the basket closes under its 50 EMA, 3 or more days later (the scanner's own exit). The next time it fires is a new signal. Each row:
+    the basket closes under its 50 EMA, 3 or more days later (the scanner's own exit). A signal that fires under the 50 EMA gets time to
+    climb over it: until then only a close under the signal-day level ends it. The next time it fires is a new signal. Each row:
     [first day, last day it fired, days it fired, day it closed under the 50 EMA or null, 0 running / 1 failed (under the signal-day
     level) / 2 ended with a gain / 3 failed, but above the signal-day level and the 50 EMA again now, best gain %, gain % now or at the end] */
  function sigScan(){const out=[],on=d=>burst[d]>=3&&rs(d,20)>=0.05;let j=f0+60,z9=last;while(z9>0&&bas[z9]==null)z9--;
   while(j<=last){if(!on(j)){j++;continue}
-   const s=j;let brk=null;for(let d=s+3;d<=last;d++)if(bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]){brk=d;break}
+   const s=j;let brk=null,up=false;for(let d=s;d<=last;d++){if(bas[d]==null||be50[d]==null)continue;if(bas[d]>=be50[d])up=true;else if(d>=s+3&&(up||bas[d]<bas[s])){brk=d;break}}
    const end=brk??last;let ip=s,z=s,nd=0;for(let d=s;d<=end;d++){if(bas[d]!=null&&bas[d]>bas[ip])ip=d;if(on(d)){z=d;nd++}}
    const lost=brk!=null&&bas[brk]<bas[s],back=lost&&bas[z9]>bas[s]&&bas[z9]>be50[z9];
    out.push([cal[s],cal[z],nd,day(brk),brk==null?0:!lost?2:back?3:1,pct(bas[ip]/bas[s]-1),pct(bas[brk??z9]/bas[s]-1)]);j=end+1}
@@ -895,7 +893,9 @@ function autoPack(def,raw,opt){
    const s=j;let brk=null;for(let d=s+3;d<=last;d++)if(bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]&&bas[d]<bas[s]){brk=d;break}
    const end=brk??last;let ip=s,core=0,nsig=0,mxL=0,mxP=0;for(let d=s;d<=end;d++){if(bas[d]!=null&&bas[d]>bas[ip])ip=d;const st=stageOf(d);if(st==='core'||st==='crowded')core++;if(isSig(d))nsig++;mxL=Math.max(mxL,lead[d]);if(liq[d])mxP=Math.max(mxP,lead[d]/liq[d])}
    const g=bas[ip]/bas[s]-1;j=end+1;if(brk==null||core>=5||g>=0.25)continue;
-   const cb=climb(s,brk);if(cb){rec.push([cal[s],cal[brk],cal[cb[0]],cal[cb[1]]]);continue}
+   let back=null,ok=null;for(let d=brk+1;d<=last;d++)if(bas[d]!=null&&bas[d]>bas[s]){back=d;break}
+   if(back!=null){let c2=0;for(let d=back;d<=last;d++){if(d>back+2&&bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]&&bas[d]<bas[s])break;const st=stageOf(d);if(st==='core'||st==='crowded')c2++;if(c2>=5||bas[d]>=bas[s]*1.25){ok=d;break}}}
+   if(ok!=null){rec.push([cal[s],cal[brk],cal[back],cal[ok]]);continue}
    let it=s;for(let d=Math.max(0,s-30);d<=s;d++)if(bas[d]!=null&&bas[d]<bas[it])it=d;
    let after=null;for(const [a,e] of skip)if(e<s&&s-e<=126)after=cal[e];
    const c=fk(it,s,ip,brk);if(!c)continue;
@@ -1567,7 +1567,7 @@ function sigsOf(k){const p=META[k]&&META[k].auto?AUTO.packs[k]:CURP[k],a=p&&p.sg
  return a.concat(Object.values(at)).sort((x,y)=>x[0]<y[0]?1:-1)}
 const sigRes=x=>x[4]===0?`<span class="${x[6]<0?'':'pos'}">Still running${x[6]==null?'':`, ${x[6]>0?'+':''}${x[6]}% so far`}</span>`:x[4]===1?`<span class="fail">Failed on ${esc(fmtD(x[3]))}</span>`:x[4]===3?`<span>Broke down on ${esc(fmtD(x[3]))}, then climbed back</span>`:`<span>Ended on ${esc(fmtD(x[3]))}${x[5]>0?`, best +${x[5]}%`:''}</span>`;
 function sigTable(){const el=document.getElementById('sgb');if(!el)return;const rows=themes.map(t=>[t,sigsOf(t.k)[0]]).sort((a,b)=>(b[1]?b[1][0]:'').localeCompare(a[1]?a[1][0]:'')||b[0].rs20-a[0].rs20);
- el.innerHTML=rows.map(([t,x])=>`<tr><td><button type="button" class="go" data-k="${esc(t.k)}">${esc(t.name)}</button></td><td><b>${x?esc(fmtD(x[0])):'No signal yet'}</b></td><td class="opt">${x&&x[1]?esc(fmtD(x[1])):''}</td><td>${x?sigRes(x):''}</td><td class="opt"><span class="tag" style="--c:var(${ST[t.stage].c})">${ST[t.stage].n}</span></td></tr>`).join('')}
+ el.innerHTML=rows.map(([t,x])=>`<tr><td><button type="button" class="go" data-k="${esc(t.k)}">${esc(t.name)}</button></td><td><b>${x?esc(fmtD(x[0])):'No signal yet'}</b></td><td class="opt">${x&&x[1]?esc(fmtD(x[1])):''}</td><td>${x?sigRes(x):''}</td><td class="opt"><i style="background:var(${ST[t.stage].c})"></i>${ST[t.stage].n}</td></tr>`).join('')}
 document.getElementById('sgt').open=!matchMedia('(max-width:700px)').matches;
 document.getElementById('sgb').addEventListener('click',e=>{const b=e.target.closest('.go');if(!b)return;sel=b.dataset.k;try{localStorage.setItem('ts_sel',sel)}catch(e){}board();detail();document.getElementById('detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
 /* the 4 grade checks: all 4 = A, 3 = B, fewer = C. The same rule as grade() in runner/daily.js, which grades each new signal */
