@@ -76,6 +76,10 @@ emails. The decision is kept in `data/auto/list.json`; when the radar adds a sto
 The leader table shows two stops per stock: the lowest price of the last 3 trading days (tight) and the 50 EMA (trend).
 `runner/earnings.js` reads Nasdaq's public earnings calendar once a day, 60 days ahead, into `data/live/earn.json`.
 
+Above the table the reader can enter an account size and the most to lose per trade. Each stop then shows a share count: the
+most to lose divided by the distance to the stop, rounded down, never more than the account can buy. Both numbers stay in the
+reader's browser (`ts_size` in localStorage) and are never sent anywhere.
+
 ## Live score
 
 After each close `runner/score.js` adds the day's signals to `data/auto/score.json` and never removes one. It then fills in
