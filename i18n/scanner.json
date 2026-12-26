@@ -663,7 +663,7 @@
 ["^(\\d+\\. )?(.+?) ⟨(\\d+)⟩(\\S+)%⟨/\\d+⟩ \\((\\d+) mo vs SPY ⟨(\\d+)⟩(\\S+)%⟨/\\d+⟩\\)$", "{1}{2:tr} ⟨{3}⟩{4}%⟨/{3}⟩（{5} 個月對 SPY ⟨{6}⟩{7}%⟨/{6}⟩）"],
 ["^(\\d+\\. )(.+?)( ⟨\\d+⟩\\S+%⟨/\\d+⟩)$", "{1}{2:tr}{3}"],
 ["^Biggest % gainers, which are often smaller names: (.+?)\\.?$", "升幅最大（通常是較小的股票）：{1:semi}"],
-["^(.+), (just now|\\d+ min ago|\\d+ h ago|\\d+ days ago)$", "{1}，{2:tr}"],
+["^(.+), (just now|\\d+ min ago|\\d+ h ago|\\d+ days ago)$", "{1:tr}，{2:tr}"],
 ["^(Early|Rising|Established|Fading|Quiet|Too thin) to (Early|Rising|Established|Fading|Quiet|Too thin)$", "{1:tr} → {2:tr}"],
 ["^(Leaders|Moving in 5 days|Also moving with it): (.+)$", "{1:tr}：{2:list}"],
 ["^Already in your themes: (.+)$", "已在你的主題中：{1}"],

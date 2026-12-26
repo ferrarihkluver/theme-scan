@@ -115,6 +115,14 @@ and Alpaca, read at 8:00 and again after the 8:30 economic reports; Gemini picks
 to its headline. Without Gemini the headlines are picked by source and subject. The Google script emails it once, at about
 8:55 AM New York (9:55 PM Hong Kong in winter, 8:55 PM in summer).
 
+## Your own trades
+
+Reply to any of the emails with `buy NVDA 182.5 100` (price, then shares; `stop 171` after it sets your own stop) and the Google
+script follows the trade: it emails you when the stock closes below its stop, and lists your trades in the morning email.
+`sell`, `stop`, `trades` and `undo` work the same way. Without a stop of your own it uses both of the scanner's: the lowest price
+of the last 3 days and the 50 EMA. The trades live only in that private Google project. This repository gives it the same closing
+prices for everybody: `runner/closes.js` writes about 2,000 stocks and ETFs to `data/live/px.json` once after each close.
+
 ## Daily health check
 
 The Keeper starts `.github/workflows/health.yml` 2 hours 20 minutes after each US close (about 7:20 AM Hong Kong in

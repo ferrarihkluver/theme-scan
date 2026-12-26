@@ -84,5 +84,5 @@ async function main(){
  if(JSON.stringify(out)===before){log('no change.');return}
  fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,JSON.stringify(out));
  log(`${add} new, ${list.length} signals since ${out.from}, results through ${priced||'none yet'}.`)}
-module.exports={events,record,results,summary};
+module.exports={events,record,results,summary,bars};   /* runner/closes.js uses bars */
 if(require.main===module)main().catch(e=>{console.log('::error::Live score: '+String(e&&e.stack||e).slice(0,600));process.exitCode=1});
