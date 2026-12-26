@@ -791,6 +791,7 @@ function autoCleanStory(o){const out={};if(!o||typeof o!=='object')return out;
   out[k]={name:aStr(s.name,50),cx:cx(s.cx),lesson:aStr(s.lesson,400),at:aNum(s.at),prev:pv,tr:ADAY.test(s.tr||'')?s.tr:null}}return out}
 const TK=/^[a-z][a-z0-9_]{1,24}$/;
 const sxC=(x,D,S)=>Array.isArray(x)&&D(x[0])?[x[0],aNum(x[1])??0,(Array.isArray(x[2])?x[2]:[]).slice(0,20).filter(b=>Array.isArray(b)&&S(b[0])).map(b=>[b[0],aNum(b[1])??0]),aNum(x[3])??0,aNum(x[4])??0,aNum(x[5]),x[6]?1:0]:null;
+const sgC=a=>(Array.isArray(a)?a:[]).filter(x=>Array.isArray(x)&&ADAY.test(x[0])&&ADAY.test(x[1])&&(x[3]==null||ADAY.test(x[3]))).slice(-8).map(x=>[x[0],x[1],aNum(x[2])??1,x[3]??null,[0,1,2,3].includes(x[4])?x[4]:0,aNum(x[5])??0,aNum(x[6])??0]);
 function autoCleanPack(p,re=AK){if(!p||typeof p!=='object'||!re.test(p.k)||!Array.isArray(p.ws)||!p.ws.length)return null;
  const D=v=>typeof v==='string'&&ADAY.test(v)?v:null,S=v=>typeof v==='string'&&SYMOK.test(v)?v:null;
  const ser=s=>typeof s==='string'?s.replace(/[^#-}]/g,'').slice(0,240):'';
@@ -802,7 +803,7 @@ function autoCleanPack(p,re=AK){if(!p||typeof p!=='object'||!re.test(p.k)||!Arra
    ch:[ch[0],ch[1],ch[2].slice(0,6).map(v=>aNum(v)??-1),ch[3].slice(0,4).map(ser),ser(ch[4]).slice(0,60),(Array.isArray(ch[5])?ch[5]:[]).slice(0,3).map(l=>Array.isArray(l)&&S(l[0])?[l[0],aNum(l[1])??0,aNum(l[2])??0,aNum(l[3])??0]:null).filter(Boolean)],
    rw:[(x.rw[0]||[]).slice(0,3).map(row).filter(Boolean),(x.rw[1]||[]).slice(0,20).map(row).filter(Boolean),[]]}}).filter(Boolean);
  if(!ws.length)return null;
- return{k:p.k,asof:D(p.asof),run:!!p.run,stage:aStr(p.stage,10),ws,hq:obj(p.hq,/^\d{4}Q[1-4]$/),hm:obj(p.hm,/^\d{4}-\d\d$/),
+ return{k:p.k,asof:D(p.asof),run:!!p.run,stage:aStr(p.stage,10),ws,sg:sgC(p.sg),hq:obj(p.hq,/^\d{4}Q[1-4]$/),hm:obj(p.hm,/^\d{4}-\d\d$/),
   news:(Array.isArray(p.news)?p.news:[]).slice(0,12).filter(n=>Array.isArray(n)&&/^https:\/\//.test(n[3]||'')).map(n=>[aStr(n[0],200),aStr(n[1],60),D(n[2]),aStr(n[3],400),aStr(n[4],40)])}}
 const LW=p=>p.ws[p.ws.length-1];
 
@@ -865,6 +866,20 @@ function autoPack(def,raw,opt){
   return{w,ch,rw:[R0,R1,[]],brk}};
   /* signals that fired but broke down, re-checked on every run (Mac app). A failure that climbs back above its
     signal-day level and then reaches Rising for 5 days or gains 25% counts as recovered: it joins the wave. */
+ function climb(s,brk){let back=null;for(let d=brk+1;d<=last;d++)if(bas[d]!=null&&bas[d]>bas[s]){back=d;break}
+  if(back!=null){let c2=0;for(let d=back;d<=last;d++){if(d>back+2&&bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]&&bas[d]<bas[s])break;const st=stageOf(d);if(st==='core'||st==='crowded')c2++;if(c2>=5||bas[d]>=bas[s]*1.25)return[back,d]}}
+  return null}
+ /* the exact day of every signal, over the whole price history. A signal starts on the first day the scanner fires and lasts until
+    the basket closes under its 50 EMA and under the signal-day level, 3 or more days later (the rule of failScan). Each row:
+    [first day, last day it fired, days it fired, breakdown day or null, 0 running / 1 failed / 2 ended after a real run /
+    3 broke down and climbed back, best gain %, gain % now or on the breakdown day] */
+ function sigScan(){const out=[],on=d=>burst[d]>=3&&rs(d,20)>=0.05;let j=f0+60;
+  while(j<=last){if(!on(j)){j++;continue}
+   const s=j;let brk=null;for(let d=s+3;d<=last;d++)if(bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]&&bas[d]<bas[s]){brk=d;break}
+   const end=brk??last;let ip=s,z=s,nd=0,core=0;for(let d=s;d<=end;d++){if(bas[d]!=null&&bas[d]>bas[ip])ip=d;const st=stageOf(d);if(st==='core'||st==='crowded')core++;if(on(d)){z=d;nd++}}
+   const g=bas[ip]/bas[s]-1;let e=end;while(e>s&&bas[e]==null)e--;
+   out.push([cal[s],cal[z],nd,day(brk),brk==null?0:core>=5||g>=0.25?2:climb(s,brk)?3:1,pct(g),pct(bas[e]/bas[s]-1)]);j=end+1}
+  return out.slice(-8)}
  function failScan(o){const ge=d=>{let lo=0,hi=N;while(lo<hi){const h=(lo+hi)>>1;if(cal[h]<d)lo=h+1;else hi=h}return lo};const le=d=>{const i=ge(d);return i<N&&cal[i]===d?i:i-1};
   const skip=(o.skip||[]).filter(([a,e])=>ADAY.test(a)&&ADAY.test(e)).map(([a,e])=>[ge(a),le(e)]);const i0=Math.max(f0+60,ADAY.test(o.from||'')?ge(o.from):last-130);
   const fails=[],rec=[];let j=i0;const isSig=d=>burst[d]>=3&&rs(d,20)>=0.05;
@@ -872,9 +887,7 @@ function autoPack(def,raw,opt){
    const s=j;let brk=null;for(let d=s+3;d<=last;d++)if(bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]&&bas[d]<bas[s]){brk=d;break}
    const end=brk??last;let ip=s,core=0,nsig=0,mxL=0,mxP=0;for(let d=s;d<=end;d++){if(bas[d]!=null&&bas[d]>bas[ip])ip=d;const st=stageOf(d);if(st==='core'||st==='crowded')core++;if(isSig(d))nsig++;mxL=Math.max(mxL,lead[d]);if(liq[d])mxP=Math.max(mxP,lead[d]/liq[d])}
    const g=bas[ip]/bas[s]-1;j=end+1;if(brk==null||core>=5||g>=0.25)continue;
-   let back=null,ok=null;for(let d=brk+1;d<=last;d++)if(bas[d]!=null&&bas[d]>bas[s]){back=d;break}
-   if(back!=null){let c2=0;for(let d=back;d<=last;d++){if(d>back+2&&bas[d]!=null&&be50[d]!=null&&bas[d]<be50[d]&&bas[d]<bas[s])break;const st=stageOf(d);if(st==='core'||st==='crowded')c2++;if(c2>=5||bas[d]>=bas[s]*1.25){ok=d;break}}}
-   if(ok!=null){rec.push([cal[s],cal[brk],cal[back],cal[ok]]);continue}
+   const cb=climb(s,brk);if(cb){rec.push([cal[s],cal[brk],cal[cb[0]],cal[cb[1]]]);continue}
    let it=s;for(let d=Math.max(0,s-30);d<=s;d++)if(bas[d]!=null&&bas[d]<bas[it])it=d;
    let after=null;for(const [a,e] of skip)if(e<s&&s-e<=126)after=cal[e];
    const c=fk(it,s,ip,brk);if(!c)continue;
@@ -913,7 +926,7 @@ function autoPack(def,raw,opt){
  const per=lab=>{const o={};let pe=null;for(let i=f0;i<=last;i++){const L=lab(cal[i]);const nx=i<last?lab(cal[i+1]):null;
    if(L!==nx){if(pe!=null&&bas[pe]!=null&&bas[i]!=null)o[L]=Math.round((bas[i]/bas[pe]-1)*100);pe=i}}return o};
  return{k:def.k,asof:cal[last],run:W.brk==null,stage:stageOf(last),ws:ws.map(x=>({w:x.w,ch:x.ch,rw:x.rw})),
-  hq:per(d=>d.slice(0,4)+'Q'+(Math.floor((+d.slice(5,7)-1)/3)+1)),hm:per(d=>d.slice(0,7)),news:[],...(FX||{})}}
+  hq:per(d=>d.slice(0,4)+'Q'+(Math.floor((+d.slice(5,7)-1)/3)+1)),hm:per(d=>d.slice(0,7)),news:[],sg:sigScan(),...(FX||{})}}
 
 /* turn confirmed radar groups into themes (Mac app) */
 function autoPromote(R,day){if(!R||!Array.isArray(R.groups))return false;let ch=false;const L=AUTO.list;
@@ -969,7 +982,7 @@ function curRun(raw){const cp={};for(const k of Object.keys(THM)){if(HIDE.has(k)
  const e=THM[k].etf,ec=e&&RAW[e],at=d=>{if(!ec||!ec.t)return null;const i=ec.t.indexOf(d);return i<0?null:ec.c[i]};
  for(const f of p.fails||[]){const a=at(f.w[2]),b=at(f.w[7]);f.w[15]=e||null;if(f.w[27])f.w[27].ebk=a&&b?Math.round((b/a-1)*100):null}
  const x=LW(p);if(p.run&&x.w[2]){const a=at(x.w[1]),s2=at(x.w[2]),q=at(x.w[4]);if(a&&q){x.w[15]=e;x.w[16]=Math.round((q/a-1)*100);x.w[17]=s2?Math.round((q/s2-1)*100):null}}
- cp[k]={k,asof:p.asof,run:!!(p.run&&x.w[2]),stage:p.stage,ws:[x],hq:p.hq,hm:p.hm,news:[],fails:p.fails||[],rec:p.rec||[],fwin:p.fwin||null}}return cp}
+ cp[k]={k,asof:p.asof,run:!!(p.run&&x.w[2]),stage:p.stage,ws:[x],hq:p.hq,hm:p.hm,news:[],sg:p.sg||[],fails:p.fails||[],rec:p.rec||[],fwin:p.fwin||null}}return cp}
 const dshift=(d,n)=>{const t=new Date(dnum(d)+n*864e5);return t.toISOString().slice(0,10)};
 
 /* shared storage: auto/list (themes), auto/packs (computed history), auto/story (Claude's catalyst notes) */
